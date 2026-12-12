@@ -44,6 +44,22 @@ describe('toEntry', () => {
       artist: null,
     })
   })
+  it('keeps a valid neck shape and drops a broken one', () => {
+    const shape = {
+      bars: 8,
+      meter: [3, 4],
+      notes: 3,
+      maxFret: 7,
+      positions: [
+        [1, 7, 2],
+        [2, 0, 1],
+      ],
+    }
+    const ref = { ...romanza, title: 'Romanza · tradycyjna' }
+    expect(toEntry({ ...ref, shape }).shape).toEqual(shape)
+    expect(toEntry({ ...ref, shape: { bars: 'x' } })).toEqual(romanza)
+    expect(toEntry(ref)).not.toHaveProperty('shape')
+  })
   it('splits on the last separator only', () => {
     expect(toEntry({ id: 'a', title: 'A · B · C' })).toMatchObject({
       name: 'A · B',

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { Link, Outlet } from 'react-router'
+import { type ReactNode, useCallback, useState } from 'react'
+import { Link, Outlet, useLocation } from 'react-router'
 import { AnimateIcon } from '@animate-ui/react/icons'
 import {
   BottomNavigation,
@@ -21,15 +21,16 @@ import {
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
 } from '@/components/ui/sidebar'
 import { practicePath } from '../library/songs'
+import { SettingsOpenContext } from '../settings/settings-context'
+import { SettingsSheet } from '../settings/SettingsSheet'
 import { practiceTarget } from './lastSong'
-import { BrandMark } from './BrandMark'
+import { BrandMark, Wordmark } from './BrandMark'
 import { songsOf, useSongs } from './songs-context'
 import { modKey } from './platform'
 
@@ -40,14 +41,19 @@ function sidebarOpenAtStart(): boolean {
 }
 
 export function LibraryLayout() {
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const openSettings = useCallback(() => setSettingsOpen(true), [])
   return (
-    <SidebarProvider defaultOpen={sidebarOpenAtStart()} className="h-svh">
-      <AppSidebar />
-      <SidebarInset className="min-h-0 overflow-hidden">
-        <Outlet />
-      </SidebarInset>
-      <MobileNav />
-    </SidebarProvider>
+    <SettingsOpenContext.Provider value={openSettings}>
+      <SidebarProvider defaultOpen={sidebarOpenAtStart()} className="h-svh">
+        <AppSidebar onSettings={openSettings} />
+        <SidebarInset className="min-h-0 overflow-hidden">
+          <Outlet />
+        </SidebarInset>
+        <MobileNav />
+      </SidebarProvider>
+      <SettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} />
+    </SettingsOpenContext.Provider>
   )
 }
 
@@ -65,25 +71,29 @@ function NavButton({
   )
 }
 
-function AppSidebar() {
+function AppSidebar({ onSettings }: { onSettings: () => void }) {
   const { state } = useSongs()
   const target = practiceTarget(songsOf(state))
+  const { pathname } = useLocation()
+  const here = (path: string) => (pathname === path ? 'page' : undefined)
 
   return (
-    <Sidebar collapsible="icon" aria-label="Nawigacja">
+    <Sidebar
+      collapsible="icon"
+      aria-label="Nawigacja"
+      className="[--brand-ink:var(--sidebar)]"
+    >
       <SidebarHeader className="h-16 justify-center border-b border-sidebar-border px-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
               tooltip="fretvision"
-              className="text-sidebar-foreground"
+              className="brand-hover gap-3 text-sidebar-foreground hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:p-2.5!"
             >
               <Link to="/" aria-label="fretvision, biblioteka">
-                <BrandMark />
-                <span className="text-base font-semibold tracking-tight">
-                  fretvision
-                </span>
+                <BrandMark small className="size-6!" />
+                <Wordmark className="h-[15px] w-auto! group-data-[collapsible=icon]:hidden" />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -109,21 +119,28 @@ function AppSidebar() {
               )}
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <NavButton asChild isActive tooltip="Biblioteka">
-                <Link to="/" aria-current="page">
+              <NavButton
+                asChild
+                isActive={pathname === '/'}
+                tooltip="Biblioteka"
+              >
+                <Link to="/" aria-current={here('/')}>
                   <LibraryBig />
                   <span>Biblioteka</span>
                 </Link>
               </NavButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <NavButton aria-disabled tooltip="Postępy pojawią się później">
-                <ChartLine />
-                <span>Postępy</span>
+              <NavButton
+                asChild
+                isActive={pathname === '/progress'}
+                tooltip="Postępy"
+              >
+                <Link to="/progress" aria-current={here('/progress')}>
+                  <ChartLine />
+                  <span>Postępy</span>
+                </Link>
               </NavButton>
-              <SidebarMenuBadge className="font-normal text-subtle">
-                wkrótce
-              </SidebarMenuBadge>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
@@ -136,13 +153,14 @@ function AppSidebar() {
         </p>
         <SidebarMenu>
           <SidebarMenuItem>
-            <NavButton aria-disabled tooltip="Ustawienia pojawią się później">
+            <NavButton
+              tooltip="Ustawienia"
+              onClick={onSettings}
+              data-testid="sidebar-settings"
+            >
               <Settings02 />
               <span>Ustawienia</span>
             </NavButton>
-            <SidebarMenuBadge className="font-normal text-subtle">
-              wkrótce
-            </SidebarMenuBadge>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
@@ -155,6 +173,7 @@ function AppSidebar() {
 function MobileNav() {
   const { state } = useSongs()
   const target = practiceTarget(songsOf(state))
+  const { pathname } = useLocation()
   const items = [
     {
       value: 'library',
@@ -172,11 +191,17 @@ function MobileNav() {
           },
         ]
       : []),
+    {
+      value: 'progress',
+      to: '/progress',
+      label: 'Postępy',
+      icon: <ChartLine className="size-5" />,
+    },
   ]
 
   return (
     <BottomNavigation
-      value="library"
+      value={pathname === '/progress' ? 'progress' : 'library'}
       aria-label="Nawigacja"
       className="fixed inset-x-0 bottom-3 z-30 mx-auto flex w-fit md:hidden"
     >

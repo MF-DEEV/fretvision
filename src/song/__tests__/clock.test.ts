@@ -124,6 +124,59 @@ describe('PracticeClock: loop', () => {
   })
 })
 
+describe('PracticeClock: end of the song', () => {
+  it('stops at the top when the song ends and counts it', () => {
+    const c = clock(romanza, (c) => (c.stopAtEnd = true))
+    c.play(0)
+    c.advance(romanza.lengthMs - 10)
+    expect(c.playing).toBe(true)
+    c.advance(romanza.lengthMs + 300)
+    expect(c.playing).toBe(false)
+    expect(c.time).toBe(0)
+    expect(c.ends).toBe(1)
+    expect(c.wraps).toBe(0)
+    c.advance(romanza.lengthMs + 900) // stays put
+    expect(c.time).toBe(0)
+  })
+
+  it('keeps looping when the loop ends on the last bar', () => {
+    const c = clock(romanza, (c) => {
+      c.stopAtEnd = true
+      c.setLoop({ first: romanza.bars, last: romanza.bars }, 0)
+    })
+    const start = c.time
+    c.play(0)
+    c.advance(2250 + 100)
+    expect(c.playing).toBe(true)
+    expect(c.ends).toBe(0)
+    expect(c.wraps).toBe(1)
+    expect(c.time).toBeCloseTo(start + 100, 6)
+  })
+
+  it('counts every loop pass', () => {
+    const c = clock(romanza, (c) => {
+      c.stopAtEnd = true
+      c.setLoop({ first: 1, last: 1 }, 0)
+    })
+    c.play(0)
+    c.advance(2250 * 3 + 100)
+    expect(c.wraps).toBe(3)
+    expect(c.ends).toBe(0)
+  })
+
+  it('books no clicks past the end of the song', () => {
+    const c = clock(romanza, (c) => {
+      c.stopAtEnd = true
+      c.setMetronome(true)
+    })
+    c.play(0)
+    c.advance(romanza.lengthMs - 1000)
+    const clicks = c.upcomingClicks(romanza.lengthMs - 1000, 2000)
+    expect(clicks.length).toBeGreaterThan(0)
+    expect(clicks.every((k) => k.wall < romanza.lengthMs)).toBe(true)
+  })
+})
+
 describe('PracticeClock: count-in', () => {
   it('counts the beats of the bar before the song moves', () => {
     const c = clock(romanza, (c) => c.setCountIn(true))

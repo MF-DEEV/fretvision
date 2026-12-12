@@ -12,6 +12,8 @@ export type PracticeView = {
   playing: boolean
   counting: CountIn | null // the count-in beat while counting in
   holding: boolean // wait mode: the clock waits for the player
+  ends: number // times the song played to its end (it then stops at the top)
+  wraps: number // loop passes completed
 }
 
 const COUNT_IN_KEY = 'fretvision.countIn'
@@ -24,6 +26,8 @@ const START: PracticeView = {
   playing: false,
   counting: null,
   holding: false,
+  ends: 0,
+  wraps: 0,
 }
 
 const sameView = (a: PracticeView, b: PracticeView) =>
@@ -31,6 +35,8 @@ const sameView = (a: PracticeView, b: PracticeView) =>
   a.bar === b.bar &&
   a.playing === b.playing &&
   a.holding === b.holding &&
+  a.ends === b.ends &&
+  a.wraps === b.wraps &&
   a.counting?.beat === b.counting?.beat &&
   a.counting?.of === b.counting?.of
 
@@ -76,6 +82,7 @@ export function usePractice(song: Song | null, tempoPct: number) {
     c.countInEnabled = loadString(COUNT_IN_KEY) === '1'
     c.metronome = loadString(METRONOME_KEY) === '1'
     c.waitMode = loadString(WAIT_KEY) === '1'
+    c.stopAtEnd = true
     return c
   })
   const [metronomeOut] = useState(() => new Metronome(clock))
@@ -98,6 +105,8 @@ export function usePractice(song: Song | null, tempoPct: number) {
         playing: clock.playing,
         counting: clock.countIn(now),
         holding: clock.holding !== null,
+        ends: clock.ends,
+        wraps: clock.wraps,
       }
       setView((v) => (sameView(v, next) ? v : next))
     },
@@ -108,7 +117,7 @@ export function usePractice(song: Song | null, tempoPct: number) {
   const [shownSong, setShownSong] = useState(song)
   if (song !== shownSong) {
     setShownSong(song)
-    setView(START)
+    setView({ ...START, ends: clock.ends, wraps: clock.wraps })
     setLoopState(null)
   }
   useEffect(() => {
@@ -123,9 +132,12 @@ export function usePractice(song: Song | null, tempoPct: number) {
 
   useEffect(() => {
     let raf = 0
+    let ends = clock.ends
     const loop = (now: number) => {
       clock.advance(now)
-      if (clock.playing) publish(now)
+      // the frame the song ended on still has to show the stop
+      if (clock.playing || clock.ends !== ends) publish(now)
+      ends = clock.ends
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)

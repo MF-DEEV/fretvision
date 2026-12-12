@@ -90,6 +90,7 @@ export function StateToggle({
   shortcut,
   labelClassName = 'hidden lg:inline',
   testId,
+  grouped = false,
 }: {
   label: string
   hint: string
@@ -100,20 +101,24 @@ export function StateToggle({
   shortcut?: string
   labelClassName?: string
   testId?: string
+  grouped?: boolean // inside a ControlGroup: no border of its own
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <AnimateIcon animateOnHover asChild>
           <Toggle
-            variant="outline"
+            variant={grouped ? 'default' : 'outline'}
             pressed={pressed}
             onPressedChange={onPressedChange}
             disabled={disabled}
             aria-label={label}
             aria-keyshortcuts={shortcut}
             data-testid={testId}
-            className="gap-2 px-2.5 transition-[color,background-color,border-color,scale] active:scale-[0.97] sm:px-3"
+            className={cn(
+              'gap-2 px-2.5 transition-[color,background-color,border-color,scale] active:scale-[0.97] sm:px-3',
+              grouped && 'rounded-[10px]',
+            )}
           >
             {icon}
             <span className={labelClassName}>{label}</span>
@@ -131,21 +136,57 @@ export function Stat({
   value,
   testId,
   className,
+  glyph,
 }: {
   label: string
   value: string
   testId?: string
   className?: string
+  glyph?: ReactNode // a small state mark before the value
 }) {
   return (
-    <div className={cn('flex items-baseline gap-1.5', className)}>
-      <dt className="text-subtle">{label}</dt>
+    <div className={cn('flex items-center gap-1.5', className)}>
+      <dt className="label-mono text-micro">{label}</dt>
       <dd
         data-testid={testId}
-        className="m-0 min-w-[3ch] font-mono text-foreground tabular-nums"
+        className="m-0 flex min-w-[3ch] items-center gap-1.5 font-mono text-xs text-foreground tabular-nums"
       >
+        {glyph}
         {value}
       </dd>
     </div>
+  )
+}
+
+// Related toggles in one frame with hairline dividers, instead of a border each
+export function ControlGroup({
+  label,
+  children,
+  className,
+}: {
+  label: string
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(
+        'flex items-center rounded-xl border border-line bg-black/25',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+export function Divider({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('h-5 w-px shrink-0 bg-line', className)}
+    />
   )
 }

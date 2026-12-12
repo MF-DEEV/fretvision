@@ -1,0 +1,71 @@
+import { cn } from '@/lib/utils'
+import { counted, percent } from './format'
+import { useProgress } from './progress'
+
+// Three segments for the best accuracy, monochrome: 18% one, 62% two, 96% all three
+export function AccuracyMeter({
+  value,
+  className,
+}: {
+  value: number
+  className?: string
+}) {
+  const filled = Math.min(3, Math.max(0, Math.round(value * 3)))
+  return (
+    <span aria-hidden="true" className={cn('flex gap-0.5', className)}>
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className={cn(
+            'h-2 w-1.5 rounded-[2px] transition-colors duration-(--dur-state)',
+            i < filled ? 'bg-foreground' : 'bg-line-strong',
+          )}
+        />
+      ))}
+    </span>
+  )
+}
+
+// A song's practice record for its library row: nothing at all until it has one
+export function SongStats({
+  songId,
+  className,
+}: {
+  songId: string
+  className?: string
+}) {
+  const p = useProgress().songs[songId]
+  if (!p) return null
+  const sessions = counted(p.sessions, 'sesja', 'sesje', 'sesji')
+  return (
+    <span
+      className={cn(
+        'flex shrink-0 flex-col items-end font-mono tabular-nums',
+        className,
+      )}
+      data-testid="song-stats"
+    >
+      <span className="sr-only">
+        {p.best === null
+          ? `, ${sessions}, trafność jeszcze niezmierzona`
+          : `, ${sessions}, najlepsza trafność ${percent(p.best)}`}
+      </span>
+      <span
+        aria-hidden="true"
+        className="flex items-center gap-1.5 text-row leading-tight text-foreground"
+      >
+        {p.best === null ? (
+          <span className="text-meta text-subtle">bez oceny</span>
+        ) : (
+          <>
+            <AccuracyMeter value={p.best} />
+            {percent(p.best)}
+          </>
+        )}
+      </span>
+      <span aria-hidden="true" className="label-mono text-micro leading-tight">
+        {sessions}
+      </span>
+    </span>
+  )
+}

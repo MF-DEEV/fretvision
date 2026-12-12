@@ -21,6 +21,7 @@ import { Mic } from '@/components/animate-ui/icons/hugeicons/mic'
 import { MicOff } from '@/components/animate-ui/icons/hugeicons/mic-off'
 import { PanelRightClose } from '@/components/animate-ui/icons/hugeicons/panel-right-close'
 import { PanelRightOpen } from '@/components/animate-ui/icons/hugeicons/panel-right-open'
+import { Settings02 } from '@/components/animate-ui/icons/hugeicons/settings-02'
 import { Target01 } from '@/components/animate-ui/icons/hugeicons/target-01'
 import {
   Select,
@@ -29,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 import {
   Sheet,
   SheetContent,
@@ -36,6 +38,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { EmptyNeck } from '../app/EmptyNeck'
 import { rememberSong } from '../app/lastSong'
 import { songsOf, useSongs } from '../app/songs-context'
 import type {
@@ -60,10 +63,19 @@ import { nextBeatIndex, usePractice } from '../song/usePractice'
 import {
   type DetectionState,
   type NeckLock,
+  type OverlayDraw,
   useFretDetection,
 } from '../vision/useFretDetection'
-import { ActionButton, Stat, StateToggle } from './controls'
+import {
+  ActionButton,
+  ControlGroup,
+  Divider,
+  Stat,
+  StateToggle,
+} from './controls'
+import { bootSteps } from './bootSteps'
 import { CountInOverlay } from './CountInOverlay'
+import { PracticeBoot } from './PracticeBoot'
 import { clampTempo, practiceKeyAction, TEMPO_STEP } from './keys'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { SidePanel } from './SidePanel'
@@ -73,17 +85,20 @@ import { Transport } from './Transport'
 import { useFullscreen } from './useFullscreen'
 import { mergeChecks, type SoundMarks, soundChecks } from './noteMarks'
 import { type Calibrating, TuningControl } from './TuningControl'
+import { TuningCalibration } from './tuningSetting'
+import { SettingsSheet } from '../settings/SettingsSheet'
 import {
-  parseTuning,
-  serializeTuning,
-  TUNING_KEY,
-  TuningCalibration,
-} from './tuningSetting'
+  tuningStore,
+  updateSettings,
+  useSettings,
+  useTuning,
+} from '../settings/store'
+import { SessionSummaryDialog } from './SessionSummary'
+import { useSession } from './useSession'
 import { useMediaQuery } from './useMediaQuery'
 import { useSong } from './useSong'
 import { useWaitConfirm } from './useWaitConfirm'
 
-const MIRROR_KEY = 'fretvision.mirror'
 const NECK_KEY = 'fretvision.neck'
 const PANEL_KEY = 'fretvision.panel'
 const BEAT_ID = 100000 // sound check ids: visit * BEAT_ID + beat index
@@ -135,6 +150,36 @@ function soundText(s: NoteCheckStatus): string {
   }
 }
 
+// "07" next to "/12": the count keeps its width while it runs
+const pad = (n: number, of: number) =>
+  String(n).padStart(String(of).length, '0')
+
+// the neck state as a mark: a ring while searching, half while unsure, a dot when held
+function PhaseGlyph({
+  phase,
+}: {
+  phase: 'searching' | 'locked' | 'unsure' | null
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      data-phase={phase ?? 'off'}
+      className="relative grid size-2.5 shrink-0 place-items-center overflow-hidden rounded-full border border-current text-foreground data-[phase=off]:text-subtle"
+    >
+      <span
+        className={cn(
+          'absolute inset-0 origin-left bg-current transition-transform duration-(--dur-state) ease-(--ease-out-ui)',
+          phase === 'locked'
+            ? 'scale-x-100'
+            : phase === 'unsure'
+              ? 'scale-x-50'
+              : 'scale-x-0',
+        )}
+      />
+    </span>
+  )
+}
+
 const PHASE_TEXT = {
   searching: 'szukam',
   locked: 'złapany',
@@ -160,7 +205,12 @@ export default function PracticePage() {
   const stageRef = useRef<HTMLElement>(null)
   const neckRef = useRef<NeckLock | null>(null)
   const tabStripId = useId()
-  const [mirror, setMirror] = useState(() => loadString(MIRROR_KEY) !== '0')
+  const appSettings = useSettings()
+  const { mirror, handedness } = appSettings
+  const setMirror = useCallback(
+    (on: boolean) => updateSettings({ mirror: on }),
+    [],
+  )
   const [neck, setNeck] = useState(() => loadString(NECK_KEY) !== '0')
   const { state, cameras, activeId, selectCamera } = useCamera()
   const mic = useMicLevel(meterRef)
@@ -171,10 +221,13 @@ export default function PracticePage() {
   const [tempo, setTempo] = useState(60)
   const practice = usePractice(song, tempo)
   const mirrorRef = useRef(mirror)
+  const flipRef = useRef(handedness === 'left')
   const { clock, notesRef } = practice
   const fingers = useFingerCheck(videoRef, live && neck, {
     neck: neckRef,
     notes: notesRef,
+    // the hand on the neck: the left one for a right-handed guitar
+    fretHand: handedness === 'left' ? 'Right' : 'Left',
   })
   // the dots show the sound check where it judged a note, the finger check elsewhere
   const soundRef = useRef<SoundMarks | null>(null)
@@ -194,11 +247,15 @@ export default function PracticePage() {
     }),
     [clock, notesRef, fingerChecks],
   )
+  const tuning = useTuning()
+  const overlayDrawRef = useRef<OverlayDraw | null>(null)
   const detection = useFretDetection(videoRef, overlayRef, live && neck, {
     notes: notesRef,
     mirror: mirrorRef,
     neck: neckRef,
     checks: overlayChecks,
+    options: overlayDrawRef,
+    flip: flipRef,
   })
   useWaitConfirm(practice, fingerChecks)
 
@@ -207,8 +264,11 @@ export default function PracticePage() {
     () => loadString(PANEL_KEY) !== '0',
   )
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [fullscreen, toggleFullscreen] = useFullscreen(stageRef)
+  const [booted, setBooted] = useState(false)
+  const onBooted = useCallback(() => setBooted(true), [])
 
   const sections = useMemo(() => (song ? songSections(song) : []), [song])
   const { view, loop, setLoop, seekBar, confirmBeat, toggle } = practice
@@ -217,9 +277,6 @@ export default function PracticePage() {
   // Sound check on the level meter's stream (one microphone, opened once). Every visit
   // of a beat is a new expectation; its id carries the beat index.
   const micStream = mic.state.status === 'live' ? mic.state.stream : null
-  const [tuning, setTuning] = useState(() =>
-    parseTuning(loadString(TUNING_KEY)),
-  )
   const [tuningOpen, setTuningOpen] = useState(false)
   const calibRef = useRef<TuningCalibration | null>(null)
   const [calibrating, setCalibrating] = useState<Calibrating | null>(null)
@@ -227,18 +284,50 @@ export default function PracticePage() {
   if (visit.beat !== view.beat || visit.song !== song)
     setVisit({ beat: view.beat, n: visit.n + 1, song })
   const soundId = visit.n * BEAT_ID + view.beat
-  const onSoundResult = useCallback((r: NoteCheckResult) => {
-    soundRef.current = {
-      beat: r.id % BEAT_ID,
-      at: performance.now(),
-      verdict: r.verdict,
-      notes: r.notes.map((n) => ({
-        string: n.string,
-        fret: n.fret,
-        heard: n.heard,
-      })),
-    }
-  }, [])
+  const session = useSession({
+    songId,
+    song,
+    practice,
+    soundId,
+    micLive: mic.state.status === 'live',
+    fingerChecks,
+    tempo,
+  })
+  const [spoken, setSpoken] = useState('')
+  const spokenAt = useRef({ at: 0, kind: '' })
+  const { onSound } = session
+  const onSoundResult = useCallback(
+    (r: NoteCheckResult) => {
+      soundRef.current = {
+        beat: r.id % BEAT_ID,
+        at: performance.now(),
+        verdict: r.verdict,
+        notes: r.notes.map((n) => ({
+          string: n.string,
+          fret: n.fret,
+          heard: n.heard,
+        })),
+      }
+      onSound(r.id, r.verdict)
+      // screen readers hear the verdicts: a change (hit after a miss or the other way)
+      // right away, the same verdict again at most once a second
+      const now = performance.now()
+      const kind = r.verdict === 'hit' ? 'hit' : 'miss'
+      if (
+        r.verdict !== 'silence' &&
+        (kind !== spokenAt.current.kind || now - spokenAt.current.at > 1000)
+      ) {
+        spokenAt.current = { at: now, kind }
+        const beat = (r.id % BEAT_ID) + 1
+        setSpoken(
+          kind === 'hit'
+            ? `Trafione, nuta ${beat}`
+            : `Nie trafione, nuta ${beat}`,
+        )
+      }
+    },
+    [onSound],
+  )
   // wait mode: a clean hit on the beat the clock waits on moves it on
   const onSoundHit = useCallback(
     (r: NoteCheckResult) => {
@@ -246,10 +335,7 @@ export default function PracticePage() {
     },
     [clock, confirmBeat],
   )
-  const saveTuning = useCallback((t: Tuning) => {
-    setTuning(t)
-    saveString(TUNING_KEY, serializeTuning(t))
-  }, [])
+  const saveTuning = useCallback((t: Tuning) => tuningStore.set(t), [])
   const endCalibration = useCallback(() => {
     calibRef.current = null
     setCalibrating(null)
@@ -302,20 +388,16 @@ export default function PracticePage() {
     [endCalibration],
   )
   const onStandardTuning = useCallback(() => saveTuning(STANDARD), [saveTuning])
-  const tuningControl = useMemo(
-    () => (
-      <TuningControl
-        tuning={tuning}
-        calibrating={calibrating}
-        micReady={!!micStream}
-        onCalibrate={onCalibrate}
-        onSave={onSaveCalibration}
-        onCancel={endCalibration}
-        onStandard={onStandardTuning}
-        open={tuningOpen}
-        onOpenChange={onTuningOpen}
-      />
-    ),
+  const tuningPanel = useMemo(
+    () => ({
+      tuning,
+      calibrating,
+      micReady: !!micStream,
+      onCalibrate,
+      onSave: onSaveCalibration,
+      onCancel: endCalibration,
+      onStandard: onStandardTuning,
+    }),
     [
       tuning,
       calibrating,
@@ -324,14 +406,43 @@ export default function PracticePage() {
       onSaveCalibration,
       endCalibration,
       onStandardTuning,
-      tuningOpen,
-      onTuningOpen,
     ],
+  )
+  const tuningControl = useMemo(
+    () => (
+      <TuningControl
+        {...tuningPanel}
+        open={tuningOpen}
+        onOpenChange={onTuningOpen}
+      />
+    ),
+    [tuningPanel, tuningOpen, onTuningOpen],
+  )
+  // the settings sheet shares the calibration; closing it stops a calibration
+  const onSettingsOpen = useCallback(
+    (open: boolean) => {
+      setSettingsOpen(open)
+      if (!open) endCalibration()
+    },
+    [endCalibration],
   )
 
   useEffect(() => {
     mirrorRef.current = mirror
   }, [mirror])
+  useEffect(() => {
+    flipRef.current = handedness === 'left'
+  }, [handedness])
+  useEffect(() => {
+    const o = appSettings.overlay
+    overlayDrawRef.current = {
+      stringLines: o.strings,
+      fretNumbers: o.fretNumbers,
+      fingerNumbers: o.fingerNumbers,
+      noteNames: o.noteNames,
+      tuning: tuning.open,
+    }
+  }, [appSettings.overlay, tuning.open])
 
   useEffect(() => {
     if (songId) rememberSong(songId)
@@ -445,7 +556,6 @@ export default function PracticePage() {
     video.srcObject = state.status === 'live' ? state.stream : null
   }, [state])
 
-  useEffect(() => saveString(MIRROR_KEY, mirror ? '1' : '0'), [mirror])
   useEffect(() => saveString(NECK_KEY, neck ? '1' : '0'), [neck])
   useEffect(() => saveString(PANEL_KEY, panelOpen ? '1' : '0'), [panelOpen])
 
@@ -472,9 +582,46 @@ export default function PracticePage() {
   }, [wide])
 
   const settings = live ? state.settings : null
+  const { seek } = practice
+  const closeSummary = session.close
+  const playAgain = useCallback(() => {
+    closeSummary()
+    const s = clock.song
+    if (!s) return
+    if (clock.loop) seekBar(clock.loop.first)
+    else seek(s.beats[0]?.startMs ?? 0)
+    if (!clock.playing) toggle()
+  }, [closeSummary, clock, seekBar, seek, toggle])
+  const playSlower = useCallback(() => {
+    setTempo((t) => clampTempo(t - 10))
+    playAgain()
+  }, [playAgain])
+  const loopHardBar = useCallback(
+    (bar: number) => {
+      closeSummary()
+      setLoop({ first: bar, last: bar })
+    },
+    [closeSummary, setLoop],
+  )
+  const camera = useMemo(
+    () => ({ cameras, activeId, select: selectCamera }),
+    [cameras, activeId, selectCamera],
+  )
+  const model = useMemo(
+    () => ({ detection, hand: fingers.state }),
+    [detection, fingers.state],
+  )
+  const openSettings = useCallback(() => setSettingsOpen(true), [])
   const micLive = mic.state.status === 'live'
   const name = entry?.name ?? song?.title ?? ''
   const artist = entry?.artist ?? song?.artist ?? null
+  const meter = entry?.shape?.meter
+  const details = [
+    (entry?.tempo ?? song?.tempo) && `${entry?.tempo ?? song?.tempo} BPM`,
+    meter && `${meter[0]}/${meter[1]}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const notes = practice.notesRef.current
   // next beat for the panel: the same rule as the overlay ring
   const nextBeat = nextBeatIndex(clock, view.beat)
@@ -497,12 +644,14 @@ export default function PracticePage() {
 
   return (
     <div className="flex h-svh flex-col bg-background">
+      <title>{`${name || 'Ćwiczenie'} · fretvision`}</title>
       <PracticeHeader
         songId={songId ?? ''}
         name={
           name || (songLoad.status === 'error' ? 'Nie ma takiej piosenki' : ' ')
         }
         artist={artist}
+        details={details}
         onBack={goBack}
         cameras={cameras}
         activeId={activeId}
@@ -518,6 +667,7 @@ export default function PracticePage() {
         panelOpen={wide ? panelOpen : sheetOpen}
         onPanel={onPanel}
         hasSong={!!song}
+        onSettings={openSettings}
       >
         {tuningControl}
       </PracticeHeader>
@@ -555,8 +705,22 @@ export default function PracticePage() {
             }
             onRetryCamera={activeId ? retryCamera : null}
             waiting={view.holding}
+            spoken={spoken}
+            booting={!booted}
           />
           <CountInOverlay counting={view.counting} />
+          {!booted && (
+            <PracticeBoot
+              steps={bootSteps({
+                camera: state,
+                detection,
+                hand: fingers.state,
+                song: songLoad,
+                neck: neck && state.status !== 'error',
+              })}
+              onDone={onBooted}
+            />
+          )}
         </main>
 
         <AnimatePresence initial={false}>
@@ -582,19 +746,44 @@ export default function PracticePage() {
         data-slot="tab-strip"
         className="shrink-0 border-t bg-surface"
       >
-        <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-3 py-1 text-xs md:px-4">
-          <span className="font-medium tracking-wide text-subtle uppercase">
-            Tabulatura
-          </span>
-          <span
-            className="font-mono text-muted-foreground tabular-nums"
-            data-testid="position"
-          >
+        <div className="relative flex min-h-9 flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-3 py-1.5 md:px-4">
+          <span className="sr-only" data-testid="position">
             {song
               ? `takt ${view.bar}/${song.bars} · ${view.beat + 1}/${song.beats.length}`
               : '-'}
           </span>
-          <dl className="m-0 ml-auto flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <dl
+            className="m-0 flex items-center gap-x-5 text-xs"
+            aria-hidden="true"
+          >
+            <Stat
+              label="Takt"
+              value={song ? `${pad(view.bar, song.bars)}/${song.bars}` : '-'}
+            />
+            <Stat
+              label="Nuta"
+              value={
+                song
+                  ? `${pad(view.beat + 1, song.beats.length)}/${song.beats.length}`
+                  : '-'
+              }
+            />
+          </dl>
+          {song && (
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-0 -bottom-px h-px overflow-hidden"
+            >
+              <span
+                data-testid="song-progress"
+                className="block h-full origin-left bg-foreground/60 transition-transform duration-(--dur-state) ease-(--ease-out-ui)"
+                style={{
+                  transform: `scaleX(${song.beats.length > 1 ? view.beat / (song.beats.length - 1) : 1})`,
+                }}
+              />
+            </span>
+          )}
+          <dl className="m-0 ml-auto flex flex-wrap items-center gap-x-5 gap-y-1">
             <Stat
               className="hidden md:flex"
               label="Obraz"
@@ -624,6 +813,13 @@ export default function PracticePage() {
             <Stat
               label="Gryf"
               testId="phase"
+              glyph={
+                <PhaseGlyph
+                  phase={
+                    detection.status === 'running' ? detection.phase : null
+                  }
+                />
+              }
               value={
                 detection.status === 'running'
                   ? PHASE_TEXT[detection.phase]
@@ -649,11 +845,17 @@ export default function PracticePage() {
               onLoop={setLoop}
             />
           ) : (
-            <p className="m-0 grid size-full place-items-center px-4 text-center text-sm text-subtle">
-              {songLoad.status === 'error'
-                ? 'Nie mogę wczytać tej piosenki. Wróć do biblioteki i wybierz inną.'
-                : ''}
-            </p>
+            <div className="flex size-full flex-col items-center justify-center gap-3 px-4 text-center text-sm text-subtle">
+              {songLoad.status === 'error' && (
+                <>
+                  <EmptyNeck variant="error" className="w-28" />
+                  <p className="m-0 text-pretty">
+                    Nie mogę wczytać tej piosenki. Wróć do biblioteki i wybierz
+                    inną.
+                  </p>
+                </>
+              )}
+            </div>
           )}
         </div>
       </section>
@@ -692,6 +894,21 @@ export default function PracticePage() {
         </Sheet>
       )}
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <SettingsSheet
+        open={settingsOpen}
+        onOpenChange={onSettingsOpen}
+        camera={camera}
+        tuning={tuningPanel}
+        model={model}
+      />
+      <SessionSummaryDialog
+        shown={session.summary}
+        songName={name}
+        onClose={closeSummary}
+        onAgain={playAgain}
+        onSlower={playSlower}
+        onLoopBar={loopHardBar}
+      />
     </div>
   )
 }
@@ -700,6 +917,7 @@ const PracticeHeader = memo(function PracticeHeader({
   songId,
   name,
   artist,
+  details,
   onBack,
   cameras,
   activeId,
@@ -715,11 +933,13 @@ const PracticeHeader = memo(function PracticeHeader({
   panelOpen,
   onPanel,
   hasSong,
+  onSettings,
   children,
 }: {
   songId: string
   name: string
   artist: string | null
+  details: string // "80 BPM · 3/4"
   onBack: () => void
   cameras: CameraInfo[]
   activeId: string | null
@@ -735,6 +955,7 @@ const PracticeHeader = memo(function PracticeHeader({
   panelOpen: boolean
   onPanel: () => void
   hasSong: boolean
+  onSettings: () => void
   children: React.ReactNode
 }) {
   return (
@@ -746,11 +967,16 @@ const PracticeHeader = memo(function PracticeHeader({
         name={sharedTitleName(songId)}
         className="min-w-0 flex-1 basis-40"
       >
-        <h1 className="truncate text-base leading-tight font-semibold">
+        <h1 className="truncate text-row leading-tight font-semibold tracking-[-0.01em]">
           {name}
         </h1>
-        <p className="truncate text-sm text-muted-foreground">
-          {artist ?? ' '}
+        <p className="mt-0.5 flex min-w-0 items-baseline gap-1.5 truncate text-meta text-muted-foreground">
+          <span className="truncate">{artist ?? ' '}</span>
+          {details && (
+            <span className="hidden shrink-0 font-mono text-xs text-subtle before:mr-1.5 before:content-['·'_/_''] sm:inline">
+              {details}
+            </span>
+          )}
         </p>
       </PageTransitionShared>
 
@@ -763,10 +989,13 @@ const PracticeHeader = memo(function PracticeHeader({
           <AnimateIcon animateOnHover asChild>
             <SelectTrigger
               aria-label="Kamera"
-              className="min-w-0 flex-1 gap-2 md:w-48 md:flex-none xl:w-56"
+              className="min-w-0 flex-1 gap-2 max-sm:*:data-[slot=select-value]:hidden md:w-48 md:flex-none xl:w-56"
             >
               <Camera size={18} className="shrink-0 text-muted-foreground" />
-              <SelectValue placeholder="Brak kamery" />
+              <SelectValue
+                placeholder="Brak kamery"
+                className="max-sm:hidden"
+              />
             </SelectTrigger>
           </AnimateIcon>
           <SelectContent position="popper" align="end">
@@ -778,40 +1007,47 @@ const PracticeHeader = memo(function PracticeHeader({
           </SelectContent>
         </Select>
 
-        <StateToggle
-          label="Lustro"
-          hint="Odbij obraz jak w lustrze"
-          pressed={mirror}
-          onPressedChange={setMirror}
-          icon={<ChevronLeftRight size={18} />}
-        />
-        <StateToggle
-          label="Gryf"
-          hint="Pokazuj palce na gryfie i sprawdzaj chwyt"
-          pressed={neck}
-          onPressedChange={setNeck}
-          icon={<Target01 size={18} />}
-        />
-        <StateToggle
-          label="Mikrofon"
-          hint="Słuchaj gitary przez mikrofon"
-          pressed={micLive}
-          disabled={micStarting}
-          onPressedChange={onMic}
-          icon={micLive ? <Mic size={18} /> : <MicOff size={18} />}
-        />
-        <span
-          role="meter"
-          aria-label="Poziom mikrofonu"
-          aria-valuemin={0}
-          aria-valuemax={1}
-          className="block h-1.5 w-8 shrink-0 overflow-hidden rounded-full bg-line-strong sm:w-10 lg:w-14"
-        >
-          <span
-            ref={meterRef}
-            className="block h-full origin-left scale-x-0 bg-foreground"
+        <ControlGroup label="Obraz i dźwięk" className="shrink-0">
+          <StateToggle
+            grouped
+            label="Lustro"
+            hint="Odbij obraz jak w lustrze"
+            pressed={mirror}
+            onPressedChange={setMirror}
+            icon={<ChevronLeftRight size={18} />}
           />
-        </span>
+          <Divider />
+          <StateToggle
+            grouped
+            label="Gryf"
+            hint="Pokazuj palce na gryfie i sprawdzaj chwyt"
+            pressed={neck}
+            onPressedChange={setNeck}
+            icon={<Target01 size={18} />}
+          />
+          <Divider />
+          <StateToggle
+            grouped
+            label="Mikrofon"
+            hint="Słuchaj gitary przez mikrofon"
+            pressed={micLive}
+            disabled={micStarting}
+            onPressedChange={onMic}
+            icon={micLive ? <Mic size={18} /> : <MicOff size={18} />}
+          />
+          <span
+            role="meter"
+            aria-label="Poziom mikrofonu"
+            aria-valuemin={0}
+            aria-valuemax={1}
+            className="mr-3 ml-0.5 block h-1 w-6 shrink-0 overflow-hidden rounded-full bg-line-strong sm:w-8 lg:w-10"
+          >
+            <span
+              ref={meterRef}
+              className="block h-full origin-left scale-x-0 bg-foreground"
+            />
+          </span>
+        </ControlGroup>
         {children}
         <ActionButton
           label={panelOpen ? 'Schowaj panel' : 'Pokaż sekcje i chwyty'}
@@ -825,6 +1061,13 @@ const PracticeHeader = memo(function PracticeHeader({
           ) : (
             <PanelRightOpen size={20} />
           )}
+        </ActionButton>
+        <ActionButton
+          label="Ustawienia"
+          onClick={onSettings}
+          data-testid="settings-open"
+        >
+          <Settings02 size={20} />
         </ActionButton>
       </div>
     </header>

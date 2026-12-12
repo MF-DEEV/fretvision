@@ -10,9 +10,14 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
+import { Kbd } from '@/components/ui/kbd'
+import { SongFingerprint } from '../library/SongFingerprint'
 import { practicePath, type SongEntry, splitPinned } from '../library/songs'
+import { EmptyNeck } from './EmptyNeck'
 import { PaletteContext } from './palette-context'
 import { songsOf, useSongs } from './songs-context'
+
+const HEADING = '**:[[cmdk-group-heading]]:label-mono'
 
 // ⌘K / Ctrl+K anywhere: find a song and open it for practice
 export function SongPalette({ children }: { children: ReactNode }) {
@@ -45,7 +50,13 @@ export function SongPalette({ children }: { children: ReactNode }) {
       value={song.id}
       keywords={[song.name, song.artist ?? '']}
       onSelect={() => pick(song)}
+      className="gap-4"
     >
+      <span className="hidden w-16 shrink-0 opacity-70 group-data-[selected=true]/command-item:opacity-100 sm:block [&_[data-slot=song-fingerprint]]:h-auto! [&_[data-slot=song-fingerprint]]:w-full!">
+        {song.shape && (
+          <SongFingerprint shape={song.shape} className="w-full" />
+        )}
+      </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-foreground">{song.name}</span>
         {song.artist && (
@@ -78,22 +89,40 @@ export function SongPalette({ children }: { children: ReactNode }) {
         <Command loop>
           <CommandInput placeholder="Tytuł albo wykonawca…" />
           <CommandList className="max-h-80 p-1">
-            <CommandEmpty className="px-4 py-8 text-muted-foreground">
+            <CommandEmpty className="flex flex-col items-center gap-4 px-4 py-8 text-muted-foreground">
+              {state.status !== 'loading' && (
+                <EmptyNeck variant="search" className="w-32" />
+              )}
               {state.status === 'loading'
                 ? 'Wczytuję piosenki…'
                 : 'Nic tu nie pasuje. Spróbuj samego tytułu albo wykonawcy.'}
             </CommandEmpty>
             {groups.pinned.length > 0 && (
-              <CommandGroup heading="Przypięte">
+              <CommandGroup heading="Przypięte" className={HEADING}>
                 {groups.pinned.map((s) => item(s, true))}
               </CommandGroup>
             )}
             {groups.rest.length > 0 && (
-              <CommandGroup heading="Wszystkie">
+              <CommandGroup heading="Wszystkie" className={HEADING}>
                 {groups.rest.map((s) => item(s, false))}
               </CommandGroup>
             )}
           </CommandList>
+          <footer className="flex items-center gap-4 border-t border-line px-4 py-2.5 text-xs text-subtle">
+            <span className="flex items-center gap-1.5">
+              <Kbd className="font-mono">↑</Kbd>
+              <Kbd className="font-mono">↓</Kbd>
+              wybierz
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Kbd className="font-mono">↵</Kbd>
+              ćwicz
+            </span>
+            <span className="ml-auto flex items-center gap-1.5">
+              <Kbd className="font-mono">esc</Kbd>
+              zamknij
+            </span>
+          </footer>
         </Command>
       </CommandDialog>
     </PaletteContext.Provider>

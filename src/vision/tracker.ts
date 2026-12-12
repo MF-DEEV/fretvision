@@ -4,6 +4,7 @@ import {
   type Homography,
   type Vec2,
 } from '../geometry/fretboard'
+import type { StringShift } from './neckGeometry'
 import {
   TEMPLATE,
   acquire,
@@ -16,6 +17,7 @@ import {
   type Refined,
   type Warp,
 } from './refine'
+import { readNeck } from './stringFit'
 
 export type TrackPhase = 'searching' | 'locked' | 'unsure'
 
@@ -23,6 +25,8 @@ export type TrackResult = {
   phase: TrackPhase
   points: Vec2[] | null // raw, camera pixels
   nut: NutState | null
+  strings: StringShift | null // where this view's strings sit (smoothed), see stringFit
+  cover: number[] | null // share of each fret space the hand covers (smoothed)
 }
 
 // Network guess in camera pixels (26 points) or null when nothing was found
@@ -31,6 +35,7 @@ export type Detect = () => Promise<Vec2[] | null>
 export const SLIDE_FRACTION = 0.4 // of the smallest fret spacing
 export const MAX_MISSES = 6 // frames without a good snap before searching again
 export const CHECK_EVERY = 30 // frames between nut checks while locked
+export const VIEW_SMOOTH = 0.3 // weight of a new string reading (the view changes slowly)
 // Without the nut a whole-fret slide fits the wires just as well, so an acquisition the
 // nut does not confirm locks only after consecutive ones agree on the frets for this
 // many frames and this long (replay of 3 held-out clips at 5 fps, ml/replay_lock.py:
@@ -64,10 +69,20 @@ export function acceptUpdate(prev: Homography, r: Refined): boolean {
   return medianMove(r.points, before) < SLIDE_FRACTION * minFretSpacing(before)
 }
 
+const LOST: TrackResult = {
+  phase: 'searching',
+  points: null,
+  nut: null,
+  strings: null,
+  cover: null,
+}
+
 export class FretTracker {
   private h: Homography | null = null
   private misses = 0
   private frames = 0
+  private strings: StringShift | null = null
+  private cover: number[] | null = null
   private pending: { h: Homography; count: number; since: number } | null = null
 
   private detect: Detect
@@ -87,7 +102,31 @@ export class FretTracker {
   reset() {
     this.h = null
     this.misses = 0
+    this.strings = null
+    this.cover = null
     this.pending = null
+  }
+
+  // strings and hand from the rectified view of an accepted fit, smoothed over frames
+  private read(r: Refined) {
+    if (!r.canon) return
+    const v = readNeck(r.canon)
+    const k = VIEW_SMOOTH
+    const s = this.strings
+    if (v.shift)
+      this.strings = s
+        ? { a: s.a + k * (v.shift.a - s.a), b: s.b + k * (v.shift.b - s.b) }
+        : v.shift
+    const c = this.cover
+    this.cover = c ? c.map((x, i) => x + 0.5 * (v.cover[i] - x)) : v.cover
+  }
+
+  private result(
+    phase: TrackPhase,
+    points: Vec2[],
+    nut: NutState | null,
+  ): TrackResult {
+    return { phase, points, nut, strings: this.strings, cover: this.cover }
   }
 
   // warp must already show the current frame
@@ -109,28 +148,24 @@ export class FretTracker {
     if (acceptUpdate(prev, r)) {
       this.h = r.h
       this.misses = 0
-      return { phase: 'locked', points: r.points, nut: r.nut }
+      this.read(r)
+      return this.result('locked', r.points, r.nut)
     }
     this.misses++
     if (this.misses > MAX_MISSES) {
       this.reset()
-      return { phase: 'searching', points: null, nut: null }
+      return LOST
     }
-    return { phase: 'unsure', points: projectAll(prev), nut: null }
+    return this.result('unsure', projectAll(prev), null)
   }
 
   private async search(warp: Warp): Promise<TrackResult> {
-    const searching: TrackResult = {
-      phase: 'searching',
-      points: null,
-      nut: null,
-    }
     const guess = await this.detect()
     const hg = guess && fitHomography(TEMPLATE, guess)
     const r = hg ? acquire(warp, hg) : null
     if (!r || !r.ok) {
       this.pending = null // the streak has to be consecutive
-      return searching
+      return LOST
     }
     if (r.nut !== 'ok') {
       const p = this.pending
@@ -139,11 +174,12 @@ export class FretTracker {
       const count = agree ? p.count + 1 : 1
       const since = agree ? p.since : t
       this.pending = { h: r.h, count, since }
-      if (count < CONFIRM_FRAMES || t - since < CONFIRM_MS) return searching
+      if (count < CONFIRM_FRAMES || t - since < CONFIRM_MS) return LOST
     }
     this.pending = null
     this.h = r.h
     this.misses = 0
-    return { phase: 'locked', points: r.points, nut: r.nut }
+    this.read(r)
+    return this.result('locked', r.points, r.nut)
   }
 }

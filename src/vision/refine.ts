@@ -444,6 +444,7 @@ export type Refined = {
   wires: number
   nut: NutState
   ok: boolean
+  canon?: Canon // the rectified view at h (strings and hand are read from it)
 }
 
 // Homography from template points to observations, robust to a few bad wires
@@ -547,7 +548,8 @@ export function refine(warp: Warp, h: Homography, rounds = 3): Refined {
     wires = out.wires
     if (shift < 0.1) break
   }
-  const nut = nutStateOf(nutScore(warp(cur)))
+  const canon = warp(cur)
+  const nut = nutStateOf(nutScore(canon))
   return {
     h: cur,
     points: projectAll(cur),
@@ -555,6 +557,7 @@ export function refine(warp: Warp, h: Homography, rounds = 3): Refined {
     wires,
     nut,
     ok: wires >= 5 && rms < 2,
+    canon,
   }
 }
 

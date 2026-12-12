@@ -79,12 +79,16 @@ export function StageNotices({
   mic,
   onRetryCamera,
   waiting = false,
+  spoken = '',
+  booting = false,
 }: {
   camera: CameraState
   detection: DetectionState
   mic: MicState
   onRetryCamera: (() => void) | null
   waiting?: boolean // wait mode holds the clock until the beat is played
+  spoken?: string // the latest verdict for screen readers ("Trafione, nuta 5")
+  booting?: boolean // the boot card shows the start-up, so no loading pills
 }) {
   const running = detection.status === 'running'
   const searching = running && detection.phase === 'searching'
@@ -92,12 +96,13 @@ export function StageNotices({
   const scanning = useScanning(searching)
 
   let bottom: React.ReactNode = null
-  if (detection.status === 'loading')
+  if (detection.status === 'loading' && !booting)
     bottom = (
       <Notice key="loading" id="loading" place="bottom">
         <ShimmeringText text="Ładuję model gryfu…" {...SHIMMER} />
       </Notice>
     )
+  else if (detection.status === 'loading') bottom = null
   else if (searching)
     bottom = (
       <Notice key="searching" id="searching" place="bottom">
@@ -155,7 +160,7 @@ export function StageNotices({
       </div>
 
       <AnimatePresence>
-        {camera.status === 'starting' && (
+        {camera.status === 'starting' && !booting && (
           <Notice key="camera-starting" id="camera-starting" place="center">
             <ShimmeringText text="Włączam kamerę…" {...SHIMMER} />
           </Notice>
@@ -185,6 +190,9 @@ export function StageNotices({
 
       <p className="sr-only" aria-live="polite">
         {running ? PHASE_SPOKEN[detection.phase] : ''}
+      </p>
+      <p className="sr-only" aria-live="polite" data-testid="spoken-verdict">
+        {spoken}
       </p>
     </div>
   )
