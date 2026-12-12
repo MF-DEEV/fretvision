@@ -2,12 +2,11 @@
 import {
   CLASSICAL,
   fretDistance,
-  neckWidthAt,
   project,
   type Homography,
   type Vec2,
 } from '../geometry/fretboard'
-import { STRING_INSET } from '../vision/neckGeometry'
+import { stringCoordMm } from '../vision/neckGeometry'
 import { inv } from '../vision/refine'
 import { cameraCentre, type CameraCentre } from './camera'
 
@@ -25,16 +24,9 @@ export const DIP: Record<Finger, number> = { 1: 7, 2: 11, 3: 15, 4: 19 }
 export const MAX_FRET = 15 // the template reaches fret 12, the rest is extrapolated
 
 const fx = (n: number) => fretDistance(n, CLASSICAL.scaleMm)
-const X12 = fx(12)
 
-// Continuous string coordinate: 1 = high E line, 6 = low E line, ~0.55 / ~6.45 the board edges
-export function stringCoord([x, y]: Vec2): number {
-  const half = neckWidthAt(Math.max(0, x), CLASSICAL) / 2
-  const frac = (y + half) / (2 * half)
-  const t = Math.min(1, Math.max(0, x / X12))
-  const inset = STRING_INSET[0] + (STRING_INSET[1] - STRING_INSET[0]) * t
-  return 6 - ((frac - inset) * 5) / (1 - 2 * inset)
-}
+// Continuous string coordinate: 1 = high E line, 6 = low E line, ~0.3 / ~6.3 the board edges
+export const stringCoord = stringCoordMm
 
 // Fret space holding x: n when fret wire n-1 < x <= fret wire n, 0 behind the nut
 export function fretAt(x: number): number {
