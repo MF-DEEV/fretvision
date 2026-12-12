@@ -107,6 +107,7 @@ export const TabStrip = memo(function TabStrip({
     let lastSystem = -1
     let lastLayout: TabLayout | null = null
     let lastBeat = -1
+    let wantLeft = -1
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
       const el = cursorRef.current
@@ -141,12 +142,17 @@ export const TabStrip = memo(function TabStrip({
             scroller.scrollTo({ top, behavior })
         }
       } else {
-        const left = scrollLeftFor(
-          spot.x,
-          scroller.scrollLeft,
-          scroller.clientWidth,
+        // measured against where a running smooth scroll is going, not where it is,
+        // so it is started once instead of again on every frame
+        if (wantLeft >= 0 && Math.abs(scroller.scrollLeft - wantLeft) < 2)
+          wantLeft = -1
+        const base = wantLeft >= 0 ? wantLeft : scroller.scrollLeft
+        const left = Math.min(
+          scroller.scrollWidth - scroller.clientWidth,
+          scrollLeftFor(spot.x, base, scroller.clientWidth),
         )
-        if (left !== scroller.scrollLeft) {
+        if (Math.abs(left - base) > 1) {
+          wantLeft = left
           scroller.scrollTo({ left, behavior })
         }
       }

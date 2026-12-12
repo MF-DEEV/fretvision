@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { AnimateIcon } from '@animate-ui/react/icons'
 import { AutoHeight } from '@animate-ui/react/primitives/effects/auto-height'
@@ -174,8 +174,18 @@ const SectionTabs = memo(function SectionTabs({
   tabStripId: string
 }) {
   const active = sections.findIndex((s) => s.id === activeSection)
+  const listRef = useRef<HTMLElement>(null)
+  // a long song: the part playing now stays in view while the list scrolls
+  useEffect(() => {
+    const row = listRef.current?.querySelectorAll('[role="tab"]')[active]
+    row?.scrollIntoView?.({ block: 'nearest' })
+  }, [active])
   return (
-    <section aria-labelledby="sections-title">
+    <section
+      ref={listRef}
+      aria-labelledby="sections-title"
+      className="min-h-28 shrink overflow-y-auto p-4"
+    >
       <h2
         id="sections-title"
         className="m-0 mb-2 text-xs font-medium tracking-wide text-subtle uppercase"
@@ -276,7 +286,7 @@ export const SidePanel = memo(function SidePanel({
   tabStripId: string
 }) {
   return (
-    <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4">
+    <div className="flex h-full min-h-0 flex-col">
       <SectionTabs
         sections={sections}
         activeSection={activeSection}
@@ -286,7 +296,7 @@ export const SidePanel = memo(function SidePanel({
         tabStripId={tabStripId}
       />
 
-      <div className="flex flex-col gap-4">
+      <div className="flex shrink-0 flex-col gap-4 border-t border-line p-4">
         <div className="flex items-baseline justify-between">
           <h2 className="m-0 text-xs font-medium tracking-wide text-subtle uppercase">
             Chwyt
