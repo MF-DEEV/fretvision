@@ -146,9 +146,7 @@ export function Stat({
 }) {
   return (
     <div className={cn('flex items-center gap-1.5', className)}>
-      <dt className="font-mono text-[10px] tracking-[0.08em] text-subtle uppercase">
-        {label}
-      </dt>
+      <dt className="label-mono text-micro">{label}</dt>
       <dd
         data-testid={testId}
         className="m-0 flex min-w-[3ch] items-center gap-1.5 font-mono text-xs text-foreground tabular-nums"

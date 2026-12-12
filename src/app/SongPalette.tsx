@@ -18,7 +18,7 @@ import { PaletteContext } from './palette-context'
 import { songsOf, useSongs } from './songs-context'
 
 const HEADING =
-  '**:[[cmdk-group-heading]]:font-mono **:[[cmdk-group-heading]]:text-[11px] **:[[cmdk-group-heading]]:tracking-[0.08em] **:[[cmdk-group-heading]]:text-subtle **:[[cmdk-group-heading]]:uppercase'
+  '**:[[cmdk-group-heading]]:label-mono'
 
 // ⌘K / Ctrl+K anywhere: find a song and open it for practice
 export function SongPalette({ children }: { children: ReactNode }) {

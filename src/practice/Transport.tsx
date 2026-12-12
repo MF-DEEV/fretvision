@@ -95,7 +95,7 @@ function TempoControl({
           <AnimateIcon animateOnHover asChild>
             <span className="flex h-11 cursor-default items-center gap-1.5 text-muted-foreground">
               <Gauge size={18} />
-              <span className="hidden font-mono text-[10px] tracking-[0.08em] text-subtle uppercase sm:inline">
+              <span className="hidden label-mono text-micro sm:inline">
                 Tempo
               </span>
             </span>
@@ -115,7 +115,7 @@ function TempoControl({
       />
       <span
         data-testid="tempo"
-        className="inline-flex w-12 items-baseline justify-end font-mono text-[15px] text-foreground tabular-nums"
+        className="inline-flex w-12 items-baseline justify-end font-mono text-row text-foreground tabular-nums"
         aria-hidden="true"
       >
         <SlidingNumber number={tempo} initiallyStable />

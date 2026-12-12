@@ -51,7 +51,7 @@ export function PracticeBoot({
             <header className="mb-4 flex items-center gap-3 [--brand-ink:var(--surface)]">
               <BrandMark small className="size-7" />
               <div className="min-w-0">
-                <h2 className="m-0 text-[15px] leading-tight font-semibold">
+                <h2 className="m-0 text-row leading-tight font-semibold">
                   Przygotowuję ćwiczenie
                 </h2>
                 <p className="m-0 mt-0.5 text-xs text-subtle">
@@ -81,7 +81,7 @@ function BootRow({ step, index }: { step: Step; index: number }) {
       data-state={step.state}
       className="relative grid min-h-10 grid-cols-[1.75rem_1fr_auto] items-center gap-x-2 rounded-lg px-2"
     >
-      <span className="font-mono text-[11px] text-subtle tabular-nums">
+      <span className="font-mono text-label text-subtle tabular-nums">
         {String(index).padStart(2, '0')}
       </span>
       <span
@@ -94,7 +94,7 @@ function BootRow({ step, index }: { step: Step; index: number }) {
       </span>
       <span className="flex items-center gap-2.5">
         {step.size && (
-          <span className="hidden font-mono text-[11px] text-subtle tabular-nums sm:inline">
+          <span className="hidden font-mono text-label text-subtle tabular-nums sm:inline">
             {step.size}
           </span>
         )}

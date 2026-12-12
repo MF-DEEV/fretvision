@@ -107,6 +107,18 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
+  /* type roles between Tailwind's steps (docs/DESIGN.md, Typografia) */
+  --text-display: 1.375rem;
+  --text-display--line-height: 1.75rem;
+  --text-row: 0.9375rem;
+  --text-row--line-height: 1.25rem;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.125rem;
+  --text-label: 0.6875rem;
+  --text-label--line-height: 1rem;
+  --text-micro: 0.625rem;
+  --text-micro--line-height: 0.875rem;
+
   /* 4 px grid, radii 10 and 14 px */
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -115,6 +127,17 @@
   --radius-2xl: 18px;
   --radius-3xl: 22px;
   --radius-4xl: 26px;
+}
+
+/* the instrument-legend label: mono capitals, slightly spaced (SEKCJE, TAKT, TEMPO) */
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--subtle);
 }
 
 @layer base {

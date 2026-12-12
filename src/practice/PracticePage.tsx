@@ -849,10 +849,10 @@ const PracticeHeader = memo(function PracticeHeader({
         name={sharedTitleName(songId)}
         className="min-w-0 flex-1 basis-40"
       >
-        <h1 className="truncate text-[15px] leading-tight font-semibold tracking-[-0.01em]">
+        <h1 className="truncate text-row leading-tight font-semibold tracking-[-0.01em]">
           {name}
         </h1>
-        <p className="mt-0.5 flex min-w-0 items-baseline gap-1.5 truncate text-[13px] text-muted-foreground">
+        <p className="mt-0.5 flex min-w-0 items-baseline gap-1.5 truncate text-meta text-muted-foreground">
           <span className="truncate">{artist ?? ' '}</span>
           {details && (
             <span className="hidden shrink-0 font-mono text-xs text-subtle before:mr-1.5 before:content-['·'] sm:inline">

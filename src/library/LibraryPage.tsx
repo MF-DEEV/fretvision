@@ -55,8 +55,7 @@ import { barCount, fretRange } from './songShape'
 import { SongFingerprint } from './SongFingerprint'
 
 const STAGGER_MS = 40
-const GROUP_LABEL =
-  'flex items-baseline gap-2 px-3 pb-2 font-mono text-[11px] font-medium tracking-[0.08em] text-subtle uppercase'
+const GROUP_LABEL = 'flex items-baseline gap-2 px-3 pb-2 label-mono'
 const ENTER = { duration: 0.26, ease: ease.out }
 const CODE =
   'rounded-md border border-line bg-surface px-1.5 py-0.5 font-mono text-xs text-muted-foreground'
@@ -122,7 +121,7 @@ export default function LibraryPage() {
             <>
               <ContinueCard songs={state.songs} />
               <SongList songs={state.songs} />
-              <p className="mt-12 px-3 text-[13px] leading-relaxed text-pretty text-subtle">
+              <p className="mt-12 px-3 text-meta leading-relaxed text-pretty text-subtle">
                 Piosenki to pliki .alphatex z folderów{' '}
                 <code className={CODE}>songs/public</code> i{' '}
                 <code className={CODE}>songs/private</code>.
@@ -168,7 +167,7 @@ function SongList({ songs }: { songs: SongEntry[] }) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1, transition: ENTER }}
                 exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                className="mx-1 flex min-h-12 items-center gap-2.5 rounded-xl border border-dashed border-line px-3 text-[13px] text-subtle"
+                className="mx-1 flex min-h-12 items-center gap-2.5 rounded-xl border border-dashed border-line px-3 text-meta text-subtle"
               >
                 <Pin size={16} className="shrink-0" />
                 Przypnij piosenkę, a zostanie na górze listy.
@@ -252,7 +251,7 @@ function SongRow({
                       animate={stagger}
                       className="w-full opacity-85 transition-opacity duration-(--dur-state) group-hover/row:opacity-100"
                     />
-                    <span className="pl-[8%] font-mono text-[10px] leading-none tracking-wide text-subtle">
+                    <span className="pl-[8%] font-mono text-micro leading-none tracking-wide text-subtle">
                       {fretRange(shape)}
                     </span>
                   </>
@@ -263,10 +262,10 @@ function SongRow({
                   name={sharedTitleName(song.id)}
                   className="min-w-0 flex-1"
                 >
-                  <span className="block truncate text-[15px] leading-snug font-medium text-foreground">
+                  <span className="block truncate text-row leading-snug font-medium text-foreground">
                     {song.name}
                   </span>
-                  <span className="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-[13px] text-muted-foreground">
+                  <span className="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-meta text-muted-foreground">
                     {song.artist && (
                       <span className="truncate">{song.artist}</span>
                     )}
@@ -287,10 +286,10 @@ function SongRow({
                 >
                   {song.tempo !== null && (
                     <span className="flex w-10 flex-col items-end font-mono tabular-nums">
-                      <span className="text-[15px] leading-tight text-foreground">
+                      <span className="text-row leading-tight text-foreground">
                         {song.tempo}
                       </span>
-                      <span className="text-[10px] leading-tight tracking-[0.08em] text-subtle">
+                      <span className="label-mono text-micro leading-tight">
                         BPM
                       </span>
                     </span>
@@ -377,7 +376,7 @@ function ContinueCard({ songs }: { songs: SongEntry[] }) {
             >
               <span className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <span className="min-w-0">
-                  <span className="block truncate text-[22px] leading-tight font-semibold tracking-[-0.015em] text-foreground">
+                  <span className="block truncate text-display leading-tight font-semibold tracking-[-0.015em] text-foreground">
                     {song.name}
                   </span>
                   <span className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm text-muted-foreground">
