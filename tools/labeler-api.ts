@@ -17,8 +17,16 @@ const DATA = fileURLToPath(new URL('../ml/data', import.meta.url))
 const SONGS = fileURLToPath(new URL('../songs', import.meta.url))
 const SONG_DIRS = ['public', 'private']
 
+type SongListItem = {
+  id: string
+  title: string // "Title · Artist", kept for older callers
+  name: string
+  artist: string | null
+  tempo: number | null // written BPM
+}
+
 async function listSongs() {
-  const out: { id: string; title: string }[] = []
+  const out: SongListItem[] = []
   for (const dir of SONG_DIRS) {
     const files = await fs
       .readdir(path.join(SONGS, dir))
@@ -27,9 +35,13 @@ async function listSongs() {
       const text = await fs.readFile(path.join(SONGS, dir, f), 'utf8')
       const title = /\\title\s+"([^"]*)"/.exec(text)?.[1] ?? f
       const artist = /\\artist\s+"([^"]*)"/.exec(text)?.[1]
+      const tempo = Number(/\\tempo\s+(\d+)/.exec(text)?.[1])
       out.push({
         id: `${dir}/${f.replace(/\.alphatex$/, '')}`,
         title: artist ? `${title} · ${artist}` : title,
+        name: title,
+        artist: artist ?? null,
+        tempo: tempo > 0 ? tempo : null,
       })
     }
   }
