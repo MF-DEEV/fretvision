@@ -251,7 +251,10 @@ function SongRow({
                       animate={stagger}
                       className="w-full opacity-85 transition-opacity duration-(--dur-state) group-hover/row:opacity-100"
                     />
-                    <span className="pl-[8%] font-mono text-micro leading-none tracking-wide text-subtle">
+                    <span
+                      aria-hidden="true"
+                      className="pl-[8%] font-mono text-micro leading-none tracking-wide text-subtle"
+                    >
                       {fretRange(shape)}
                     </span>
                   </>
@@ -272,11 +275,14 @@ function SongRow({
                     {details.map((d) => (
                       <span
                         key={d as string}
-                        className="hidden shrink-0 font-mono text-xs text-subtle before:mr-1.5 before:content-['·'] first:before:hidden sm:inline"
+                        className="hidden shrink-0 font-mono text-xs text-subtle before:mr-1.5 before:content-['·'_/_''] first:before:hidden sm:inline"
                       >
                         {d}
                       </span>
                     ))}
+                    {shape && (
+                      <span className="sr-only">{`, ${fretRange(shape)}`}</span>
+                    )}
                   </span>
                 </PageTransitionShared>
                 {/* right-aligned meta: per-song practice stats go first in this group */}
@@ -286,10 +292,17 @@ function SongRow({
                 >
                   {song.tempo !== null && (
                     <span className="flex w-10 flex-col items-end font-mono tabular-nums">
-                      <span className="text-row leading-tight text-foreground">
+                      <span className="sr-only">{`, ${song.tempo} BPM`}</span>
+                      <span
+                        aria-hidden="true"
+                        className="text-row leading-tight text-foreground"
+                      >
                         {song.tempo}
                       </span>
-                      <span className="label-mono text-micro leading-tight">
+                      <span
+                        aria-hidden="true"
+                        className="label-mono text-micro leading-tight"
+                      >
                         BPM
                       </span>
                     </span>
@@ -384,7 +397,7 @@ function ContinueCard({ songs }: { songs: SongEntry[] }) {
                     {details.map((d) => (
                       <span
                         key={d as string}
-                        className="font-mono text-xs text-subtle before:mr-1.5 before:content-['·'] first:before:hidden"
+                        className="font-mono text-xs text-subtle before:mr-1.5 before:content-['·'_/_''] first:before:hidden"
                       >
                         {d}
                       </span>

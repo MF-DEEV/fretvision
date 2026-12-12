@@ -855,7 +855,7 @@ const PracticeHeader = memo(function PracticeHeader({
         <p className="mt-0.5 flex min-w-0 items-baseline gap-1.5 truncate text-meta text-muted-foreground">
           <span className="truncate">{artist ?? ' '}</span>
           {details && (
-            <span className="hidden shrink-0 font-mono text-xs text-subtle before:mr-1.5 before:content-['·'] sm:inline">
+            <span className="hidden shrink-0 font-mono text-xs text-subtle before:mr-1.5 before:content-['·'_/_''] sm:inline">
               {details}
             </span>
           )}
