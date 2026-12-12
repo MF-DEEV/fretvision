@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
+import type { model } from '@coderline/alphatab'
 import type { Song } from '../song/score'
 import { songApiPath } from '../library/songs'
 
 export type SongLoad =
-  { status: 'loading' } | { status: 'error' } | { status: 'ready'; song: Song }
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; song: Song; score: model.Score }
 
-// Loads the alphaTex text and parses it with alphaTab (imported lazily, it is big)
+// Loads the alphaTex text and parses it with alphaTab (imported lazily, it is big). The
+// parsed score is kept too: the tab strip renders that very object.
 export function useSong(songId: string | undefined): SongLoad {
   const [loaded, setLoaded] = useState<{ id: string; load: SongLoad } | null>(
     null,
@@ -18,13 +22,13 @@ export function useSong(songId: string | undefined): SongLoad {
       fetch(songApiPath(songId)).then((r) =>
         r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`)),
       ),
-      import('../song/score'),
+      import('../song/importScore'),
     ])
       .then(([text, m]) => {
         if (!cancelled)
           setLoaded({
             id: songId,
-            load: { status: 'ready', song: m.songFromAlphaTex(text) },
+            load: { status: 'ready', ...m.loadAlphaTex(text) },
           })
       })
       .catch(() => {

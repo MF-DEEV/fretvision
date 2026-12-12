@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SPAN, fingerBeats, handPositions } from '../fingering'
-import { beatAt, songFromAlphaTex } from '../score'
+import { songFromAlphaTex } from '../importScore'
+import { beatAt } from '../score'
 import romanzaTex from '../../../songs/public/romanza.alphatex?raw'
 
 const romanza = songFromAlphaTex(romanzaTex)
