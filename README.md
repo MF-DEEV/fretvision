@@ -172,4 +172,8 @@ Work in progress. The camera overlay, tracking, tab strip and practice clock, no
 
 ## Licence
 
-No licence has been chosen yet, and there is no LICENSE file. For reference, the training pipeline uses Ultralytics (AGPL-3.0), and the app depends on onnxruntime-web (MIT), MediaPipe Tasks Vision (Apache-2.0), alphaTab (MPL-2.0) and Animate UI (MIT with the Commons Clause).
+The code written for fretvision is under the [MIT licence](LICENSE).
+
+The files in `src/components/animate-ui/` come from [Animate UI](https://animate-ui.com) and keep their own licence, MIT with the Commons Clause ([text](src/components/animate-ui/LICENSE.md)). It allows them to be used and shared as part of an application like this one, but not sold or redistributed on their own as components. The MIT licence above does not cover them.
+
+The training scripts in `ml/` use Ultralytics, which is under AGPL-3.0. Ultralytics treats models trained with it as covered too, so if you publish or serve a model you trained, check their terms first. This repository ships no trained model. The app also depends on onnxruntime-web (MIT), MediaPipe Tasks Vision (Apache-2.0) and alphaTab (MPL-2.0).
