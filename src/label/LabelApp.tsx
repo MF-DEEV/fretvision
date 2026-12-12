@@ -28,6 +28,7 @@ import {
   KEY_EVERY,
   LABEL_VERSION,
   frameName,
+  needsReview,
   type ClipInfo,
   type FrameLabel,
   type LabelSource,
@@ -36,7 +37,6 @@ import {
 } from './types'
 
 type Filter = 'key' | 'all' | 'review'
-const REVIEW_PX = 6 // forward/backward disagreement worth a human look
 const HIT_PX = 12
 const LOUPE = 200
 const LOUPE_ZOOM = 4
@@ -80,7 +80,7 @@ function editorFromLabel(l: FrameLabel): Editor {
     pins: l.source === 'manual' ? l.pins : [],
     status: l.status,
     source: l.source,
-    basePoints: l.source === 'propagated' ? l.points : [],
+    basePoints: l.source !== 'manual' ? l.points : [],
     reviewed: l.reviewed,
     quality: l.quality,
     exists: true,
@@ -93,8 +93,7 @@ const summaryColor = (s?: LabelSummary) => {
   if (!s) return 'todo'
   if (s.status === 'empty' || s.status === 'skip') return 'muted'
   if (s.status === 'partial') return 'warn'
-  if (s.source === 'propagated')
-    return s.reviewed || (s.quality ?? 99) <= REVIEW_PX ? 'auto' : 'warn'
+  if (s.source !== 'manual') return needsReview(s) ? 'warn' : 'auto'
   return 'done'
 }
 
@@ -151,16 +150,7 @@ export default function LabelApp() {
     if (!info) return []
     const all = Array.from({ length: info.count }, (_, i) => i)
     if (filter === 'key') return all.filter((i) => i % KEY_EVERY === 0)
-    if (filter === 'review')
-      return all.filter((i) => {
-        const s = summaries[i]
-        return (
-          s?.source === 'propagated' &&
-          s.status === 'labeled' &&
-          !s.reviewed &&
-          (s.quality === null || s.quality > REVIEW_PX)
-        )
-      })
+    if (filter === 'review') return all.filter((i) => needsReview(summaries[i]))
     return all
   }, [info, filter, summaries])
 
@@ -253,11 +243,11 @@ export default function LabelApp() {
           pins: e.pins,
           points: [],
         }
-      if (e.source === 'propagated' && e.basePoints.length)
+      if (e.source !== 'manual' && e.basePoints.length)
         return {
           ...base,
           status: 'labeled',
-          source: 'propagated',
+          source: e.source,
           pins: [],
           points: e.basePoints,
           quality: e.quality,
@@ -377,7 +367,7 @@ export default function LabelApp() {
       const k = e.key
       if (k === 'ArrowRight' || k === 'Enter' || k === 'd') {
         e.preventDefault()
-        const auto = ed.source === 'propagated' && !ed.pins.length
+        const auto = ed.source !== 'manual' && !ed.pins.length
         let next = ed
         // accepted keyframes become manual anchors for propagation
         if (auto && filter === 'key')
@@ -702,8 +692,12 @@ export default function LabelApp() {
     hint = ed.reviewed
       ? 'Automatyczna, sprawdzona'
       : ed.quality === null
-        ? 'Automatyczna, liczona tylko z jednej strony. Enter = dobra, przeciągnij punkt = popraw.'
-        : `Automatyczna, rozjazd ${ed.quality.toFixed(1)} px. Enter = dobra, przeciągnij punkt = popraw.`
+        ? ed.source === 'auto'
+          ? 'Automatyczna, niepewna (siodełko zasłonięte albo gryf poza kadrem). Enter = dobra, przeciągnij punkt = popraw.'
+          : 'Automatyczna, liczona tylko z jednej strony. Enter = dobra, przeciągnij punkt = popraw.'
+        : ed.source === 'auto'
+          ? `Automatyczna, dociągnięta do progów (błąd ${ed.quality.toFixed(2)} px).`
+          : `Automatyczna, rozjazd ${ed.quality.toFixed(1)} px. Enter = dobra, przeciągnij punkt = popraw.`
   else hint = ''
 
   return (

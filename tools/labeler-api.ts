@@ -97,7 +97,9 @@ export function validateLabel(
     o.clip === clip &&
     o.t === t &&
     STATUSES.has(o.status as string) &&
-    (o.source === 'manual' || o.source === 'propagated') &&
+    (o.source === 'manual' ||
+      o.source === 'propagated' ||
+      o.source === 'auto') &&
     Array.isArray(o.pins) &&
     o.pins.every(
       (p: { id: number; x: number; y: number }) =>

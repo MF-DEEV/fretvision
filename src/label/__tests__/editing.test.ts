@@ -15,6 +15,7 @@ import {
   placementOrder,
   setPin,
 } from '../editing'
+import { needsReview } from '../types'
 
 const H: Homography = [1.9, -0.6, 1450, -0.35, -1.7, 330, -0.00028, 0.0001, 1]
 const truth = (id: number) => project(H, templatePoint(id))
@@ -81,5 +82,41 @@ describe('pinsFromPoints', () => {
   })
   it('returns nothing for incomplete labels', () => {
     expect(pinsFromPoints([])).toEqual([])
+  })
+})
+
+describe('needsReview', () => {
+  const base = { status: 'labeled', reviewed: false } as const
+  it('never flags manual, reviewed or non-labeled frames', () => {
+    expect(needsReview(undefined)).toBe(false)
+    expect(needsReview({ ...base, source: 'manual', quality: null })).toBe(
+      false,
+    )
+    expect(
+      needsReview({ ...base, source: 'auto', quality: null, reviewed: true }),
+    ).toBe(false)
+    expect(
+      needsReview({
+        status: 'empty',
+        source: 'manual',
+        quality: null,
+        reviewed: false,
+      }),
+    ).toBe(false)
+  })
+  it('flags unsure automatic frames', () => {
+    expect(needsReview({ ...base, source: 'auto', quality: null })).toBe(true)
+    expect(needsReview({ ...base, source: 'propagated', quality: null })).toBe(
+      true,
+    )
+  })
+  it('uses the disagreement threshold only for propagated frames', () => {
+    expect(needsReview({ ...base, source: 'propagated', quality: 9 })).toBe(
+      true,
+    )
+    expect(needsReview({ ...base, source: 'propagated', quality: 3 })).toBe(
+      false,
+    )
+    expect(needsReview({ ...base, source: 'auto', quality: 1.4 })).toBe(false)
   })
 })

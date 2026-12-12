@@ -20,6 +20,10 @@ def test_kind_rules():
     assert ex.kind({**prop, "quality": None}) is None
     assert ex.kind({**prop, "quality": None, "reviewed": True}) == "pos"
     assert ex.kind({"status": "labeled", "source": "manual", "points": pts(0)}) == "neg"
+    auto = {"status": "labeled", "source": "auto", "points": pts(), "reviewed": False}
+    assert ex.kind({**auto, "quality": 0.4}) == "pos"
+    assert ex.kind({**auto, "quality": None}) is None
+    assert ex.kind({**auto, "quality": None, "reviewed": True}) == "pos"
 
 
 def test_yolo_line_normalises_and_hides_outside_points():

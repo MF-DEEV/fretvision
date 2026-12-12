@@ -1,7 +1,7 @@
 """Builds a YOLO pose dataset (data/yolo) from the labels.
 
-Uses manual labels, propagated labels that were reviewed or agree within REVIEW_PX,
-and "empty" frames as negatives. The last VAL_FRACTION of every clip goes to val with
+Uses manual labels, auto labels snapped to the frets (quality set), propagated labels
+that agree within REVIEW_PX, anything reviewed, and "empty" frames as negatives. The last VAL_FRACTION of every clip goes to val with
 a gap before it, so near-identical neighbouring frames never sit on both sides.
 """
 
@@ -33,7 +33,11 @@ def kind(label: dict) -> str | None:
     if label["source"] == "manual" or label.get("reviewed"):
         return "pos"
     q = label.get("quality")
-    return "pos" if q is not None and q <= REVIEW_PX else None
+    if q is None:
+        return None
+    if label["source"] == "auto":
+        return "pos"  # residual of a confident snap to the frets
+    return "pos" if q <= REVIEW_PX else None
 
 
 def yolo_line(points: list, w: int, h: int) -> str | None:

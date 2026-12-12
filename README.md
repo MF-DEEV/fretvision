@@ -18,8 +18,8 @@ bun run dev
 ```sh
 cd ml && uv sync
 uv run python extract.py      # clips in ml/data/raw -> 1080p30 proxies + 10 fps frames
-bun run label                 # labeling tool (from the repo root)
-uv run python propagate.py    # track the neck between labeled keyframes
+bun run label                 # labeling tool (from the repo root): one seed frame per clip
+uv run python autolabel.py    # track the neck and snap every frame to the fret wires
 uv run python export_yolo.py  # YOLO pose dataset in ml/data/yolo
-uv run pytest                 # tracking and export tests
+uv run pytest                 # refinement, tracking and export tests
 ```
