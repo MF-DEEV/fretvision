@@ -184,6 +184,16 @@ describe('NoteDetector verdicts', () => {
     )
   })
 
+  it('hears a low string tuned down (D#2 in Eb tuning)', () => {
+    const events: SceneEvent[] = [
+      { time: ONSET, notes: [{ string: 6, midi: 39, amplitude: 0.12 }] },
+    ]
+    const want = midiOf({ string: 6, fret: 0 }, shiftedTuning(-1).open)
+    expect(want).toBe(39)
+    expect(listen(events, [want]).results[0].verdict).toBe('hit')
+    expect(listen(events, [40]).results[0].verdict).toBe('miss')
+  })
+
   it('reports the measured pitch in cents', () => {
     const events: SceneEvent[] = [
       {

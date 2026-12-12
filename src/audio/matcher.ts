@@ -50,7 +50,7 @@ export class Dictionary {
     this.gamma = o.gamma ?? 0.6
     this.a4 = o.a4 ?? 440
     const hz = o.sampleRate / o.fftSize
-    this.kLo = Math.floor((o.fMin ?? 60) / hz)
+    this.kLo = Math.floor((o.fMin ?? 55) / hz)
     this.kHi = Math.ceil((o.fMax ?? 5000) / hz)
     const nBins = this.kHi - this.kLo + 1
     this.pitches = []
