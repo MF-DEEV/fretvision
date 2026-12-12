@@ -51,7 +51,7 @@ describe('string model', () => {
       expect(stringY(i + 1, fx(12))).toBeCloseTo(f12, 9)
     })
     // a classical spread: ~43 mm E to E at the nut, ~52 mm at the 12th fret
-    expect(stringY(1, 0) - stringY(6, 0)).toBeCloseTo(42.9, 1)
+    expect(stringY(1, 0) - stringY(6, 0)).toBeCloseTo(42.95, 1)
     expect(stringY(1, fx(12)) - stringY(6, fx(12))).toBeCloseTo(51.8, 1)
   })
   it('inverts to a continuous string coordinate, monotonic across the neck', () => {

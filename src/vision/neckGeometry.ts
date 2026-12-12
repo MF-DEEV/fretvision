@@ -14,17 +14,17 @@ const X12 = fx(12)
 
 // Where each string is seen across the neck, template mm (bass edge -26 at the nut, -31
 // at the 12th fret), at the nut and at the 12th fret, strings 1 (high E) .. 6 (low E).
-// Measured on 966 labelled frames from all six clips: ridge lines fitted in the rectified
-// neck (3 px/mm) with each frame's own shift taken out (ml data, Dec 2026). The strings
+// Measured on 966 labelled frames from all six clips with ml/strings.py: ridge lines in
+// the rectified neck (3 px/mm), each frame's own shift taken out (Dec 2026). The strings
 // look 1-2 mm nearer the bass edge than an even spread inside the board, more towards the
 // body: they sit 1-4 mm above the board and the camera looks from the treble side.
 export const STRING_Y_MM: readonly (readonly [number, number])[] = [
-  [20.29, 23.61],
-  [12.15, 13.46],
-  [4.06, 3.64],
-  [-5.25, -6.99],
-  [-14.14, -17.68],
-  [-22.62, -28.2],
+  [20.28, 23.61],
+  [12.14, 13.45],
+  [4.07, 3.63],
+  [-5.24, -7.0],
+  [-14.14, -17.67],
+  [-22.67, -28.2],
 ]
 
 // A string is a straight line, so this also holds past the 12th fret and behind the nut
