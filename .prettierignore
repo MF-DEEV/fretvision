@@ -1,0 +1,7 @@
+dist
+node_modules
+bun.lock
+songs/private
+ml/.venv
+ml/runs
+ml/data
