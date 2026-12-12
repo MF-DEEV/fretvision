@@ -7,13 +7,20 @@ import {
 import type { NoteCheck } from '../hand/fingerCheck'
 import { drawNeck, drawNotes, type NotesToShow } from './drawOverlay'
 import type { Backend } from './fretModel'
+import { stringFrame, type StringShift } from './neckGeometry'
 import { TEMPLATE } from './refine'
 import { PointsFilter } from './oneEuro'
 import type { TrackPhase } from './tracker'
 import type { FromWorker, ToWorker } from './visionWorker'
 
-// The neck as last seen: template mm -> camera px, for anything else that needs it
-export type NeckLock = { h: Homography; phase: TrackPhase; t: number }
+// The neck as last seen: template mm -> camera px, for anything else that needs it;
+// strings: this view's string correction (stringFrame(h, strings) places things on strings)
+export type NeckLock = {
+  h: Homography
+  phase: TrackPhase
+  t: number
+  strings?: StringShift | null
+}
 
 export type DetectionState =
   | { status: 'off' }
@@ -56,6 +63,8 @@ export function useFretDetection(
     let lastPhase: TrackPhase | null = null
     let sentAt = 0
     let neck: Homography | null = null
+    let strings: StringShift | null = null
+    let cover: number[] | null = null
     let phase: TrackPhase = 'searching'
     let drawRaf = 0
     const smooth = new PointsFilter(26, {
@@ -89,8 +98,11 @@ export function useFretDetection(
         ? (smooth.filter(m.points, sentAt / 1000) as Vec2[])
         : null
       neck = pts ? fitHomography(TEMPLATE, pts) : null
+      strings = m.strings
+      cover = m.cover
       phase = m.phase
-      if (neckOut) neckOut.current = neck ? { h: neck, phase, t: sentAt } : null
+      if (neckOut)
+        neckOut.current = neck ? { h: neck, phase, t: sentAt, strings } : null
       if ((sentAt - lastUi > 500 || m.phase !== lastPhase) && backend) {
         lastUi = sentAt
         lastPhase = m.phase
@@ -134,9 +146,18 @@ export function useFretDetection(
       if (ctx) {
         ctx.clearRect(0, 0, canvas.width, canvas.height)
         if (neck) {
-          drawNeck(ctx, neck, phase, Math.max(2, canvas.width / 700))
+          drawNeck(ctx, neck, phase, Math.max(2, canvas.width / 700), {
+            strings,
+            cover,
+          })
           if (notes.current && phase === 'locked')
-            drawNotes(ctx, neck, notes.current, mirror.current, checks?.current)
+            drawNotes(
+              ctx,
+              stringFrame(neck, strings),
+              notes.current,
+              mirror.current,
+              checks?.current,
+            )
         }
       }
       drawRaf = requestAnimationFrame(draw)

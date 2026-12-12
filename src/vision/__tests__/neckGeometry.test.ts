@@ -140,16 +140,20 @@ describe('dot size', () => {
           expect(ra).toBeLessThanOrEqual(0.45 * dist(a, b) + 1e-9)
         }
     })
-    it(`keeps the outer strings' dots inside the board edges (${name})`, () => {
+    it(`keeps the outer strings' dots on the board (${name})`, () => {
       for (let f = 1; f <= 12; f++) {
         const x = pressX(f)
-        for (const [s, edgeY] of [
-          [1, half(x)],
-          [6, -half(x)],
+        const gap = stringGap(h, f)
+        // the high E has room to spare, the low E may reach 0.08 gap over the fitted edge
+        for (const [s, edgeY, over] of [
+          [1, half(x), 0],
+          [6, -half(x), 0.08 * gap],
         ]) {
           const room = dist(notePoint(h, s, f), project(h, [x, edgeY]))
-          expect(dotRadius(h, s, f)).toBeLessThanOrEqual(room + 1e-9)
+          expect(dotRadius(h, s, f)).toBeLessThanOrEqual(room + over + 1e-9)
         }
+        // and never shrinks to a speck next to the others
+        expect(dotRadius(h, 6, f)).toBeGreaterThan(0.75 * dotRadius(h, 5, f))
       }
     })
   }

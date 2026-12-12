@@ -94,9 +94,10 @@ export function stringGap(h: Homography, fret: number): number {
 
 // Note dot radius in camera pixels: 0.4 of the gap to the nearest neighbouring string,
 // so dots on neighbouring strings never touch; at least 9 px for a legible finger
-// number, but never above 0.45 of that gap; an outer string's dot shrinks (down to 0.26
-// of the mean gap) instead of spilling over the board edge; the open-string mark is a bit
-// smaller
+// number, but never above 0.45 of that gap. The low E runs only ~3 mm inside the bass
+// edge, so its dot shrinks to stay on the board, though not below 0.34 of the mean gap
+// (it then reaches at most ~0.7 mm past the fitted edge, which on the clips sits ~0.4 mm
+// inside the real one); the open-string mark is a bit smaller
 export function dotRadius(h: Homography, stringNo: number, fret: number) {
   const x = pressX(fret)
   const at = project(h, stringPointMm(stringNo, x))
@@ -107,7 +108,7 @@ export function dotRadius(h: Homography, stringNo: number, fret: number) {
   const half = neckWidthAt(Math.max(0, x), CLASSICAL) / 2
   const room = dist(at, project(h, [x, stringNo <= 3 ? half : -half]))
   const r = Math.min(Math.max(0.4 * gap, 9), 0.45 * gap)
-  const floor = 0.26 * stringGap(h, fret)
+  const floor = 0.34 * stringGap(h, fret)
   return Math.min(r, Math.max(floor, room)) * (fret === 0 ? 0.85 : 1)
 }
 

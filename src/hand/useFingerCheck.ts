@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { Fingered } from '../song/fingering'
+import { stringFrame } from '../vision/neckGeometry'
 import type { NeckLock } from '../vision/useFretDetection'
 import {
   DEFAULT_CHECK,
@@ -106,7 +107,7 @@ export function useFingerCheck(
       const mapped = locked
         ? mapHands(
             hands,
-            locked.h,
+            stringFrame(locked.h, locked.strings),
             {
               ...DEFAULT_TIP_MODEL,
               ...o.model,
