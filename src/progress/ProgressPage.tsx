@@ -275,7 +275,7 @@ function Recent({ data, songs }: { data: ProgressData; songs: SongEntry[] }) {
             >
               <Effect fade delay={200 + i * STAGGER_MS} transition={ENTER}>
                 <div className="flex min-h-14 items-center gap-3 px-3 py-2 text-sm">
-                  <span className="w-20 shrink-0 font-mono text-xs text-subtle tabular-nums">
+                  <span className="w-14 shrink-0 font-mono text-xs text-subtle tabular-nums sm:w-20">
                     {dayLabel(r.at)}
                     <span className="block">{clockTime(r.at)}</span>
                   </span>

@@ -105,7 +105,7 @@ export default function WelcomePage() {
 
   const pct = ((step + 1) / STEPS.length) * 100
   return (
-    <div className="relative flex h-svh flex-col items-center overflow-y-auto bg-background px-4 py-6 sm:justify-center sm:py-10">
+    <div className="relative flex h-svh flex-col items-center overflow-y-auto bg-background px-4 py-6 sm:pt-[10vh] sm:pb-10">
       <FretLines />
       <main
         aria-labelledby="wizard-title"
@@ -241,7 +241,7 @@ function FretLines() {
   return (
     <svg
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 size-full text-white/[0.035]"
+      className="pointer-events-none fixed inset-0 hidden size-full text-white/[0.05] sm:block"
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
     >
@@ -253,7 +253,7 @@ function FretLines() {
           y1="0"
           y2="100"
           stroke="currentColor"
-          strokeWidth="0.25"
+          strokeWidth="1"
           vectorEffect="non-scaling-stroke"
         />
       ))}

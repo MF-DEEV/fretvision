@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils'
 import { counted, percent } from './format'
 import { useProgress } from './progress'
 
-// Three segments filled by the best accuracy (a third each), monochrome
+// Three segments for the best accuracy, monochrome: 18% one, 62% two, 96% all three
 export function AccuracyMeter({
   value,
   className,
@@ -10,7 +10,7 @@ export function AccuracyMeter({
   value: number
   className?: string
 }) {
-  const filled = Math.min(3, Math.floor(value * 3 + 1e-9))
+  const filled = Math.min(3, Math.max(0, Math.round(value * 3)))
   return (
     <span aria-hidden="true" className={cn('flex gap-0.5', className)}>
       {[0, 1, 2].map((i) => (

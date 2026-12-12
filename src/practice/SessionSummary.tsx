@@ -23,6 +23,14 @@ import { TEMPO_MIN } from './keys'
 import type { ShownSummary } from './useSession'
 
 const ENTER = { duration: 0.26, ease: [0.23, 1, 0.32, 1] as const }
+// the numbers count up from zero in under a second, after their card came in
+const COUNT = { duration: 0.9, ease: [0.23, 1, 0.32, 1] as const }
+
+function Count({ n, index }: { n: number; index: number }) {
+  return (
+    <CountingNumber number={n} transition={COUNT} delay={160 + index * 60} />
+  )
+}
 
 function Stat({
   icon,
@@ -127,7 +135,11 @@ function SummaryBody({
   else
     note = `Ocenione ${s.judged} z ${counted(s.visits, 'uderzenia', 'uderzeń', 'uderzeń')}: ${s.byMic} ze słuchu${
       s.byFingers ? `, ${s.byFingers} z kamery` : ''
-    }. Reszta przeszła bez oceny i nie liczy się do wyniku.`
+    }.${
+      s.judged < s.visits
+        ? ' Reszta przeszła bez oceny i nie liczy się do wyniku.'
+        : ''
+    }`
 
   return (
     <>
@@ -150,11 +162,11 @@ function SummaryBody({
         >
           {time.min > 0 && (
             <>
-              <CountingNumber number={time.min} />
+              <Count n={time.min} index={0} />
               <span className={unit}>min</span>{' '}
             </>
           )}
-          <CountingNumber number={time.sec} />
+          <Count n={time.sec} index={0} />
           <span className={unit}>s</span>
         </Stat>
         <Stat
@@ -165,11 +177,11 @@ function SummaryBody({
         >
           {measured ? (
             <>
-              <CountingNumber number={Math.round(s.accuracy! * 100)} />
+              <Count n={Math.round(s.accuracy! * 100)} index={1} />
               <span className={unit}>%</span>
             </>
           ) : (
-            <span className="text-base font-normal text-muted-foreground">
+            <span className="font-sans text-base font-normal text-muted-foreground">
               brak
             </span>
           )}
@@ -181,9 +193,9 @@ function SummaryBody({
           testId="summary-streak"
         >
           {measured ? (
-            <CountingNumber number={s.streak} />
+            <Count n={s.streak} index={2} />
           ) : (
-            <span className="text-base font-normal text-muted-foreground">
+            <span className="font-sans text-base font-normal text-muted-foreground">
               brak
             </span>
           )}
