@@ -4,12 +4,16 @@ import {
   type Homography,
   type Vec2,
 } from '../geometry/fretboard'
+import type { NoteCheck } from '../hand/fingerCheck'
 import { drawNeck, drawNotes, type NotesToShow } from './drawOverlay'
 import type { Backend } from './fretModel'
 import { TEMPLATE } from './refine'
 import { PointsFilter } from './oneEuro'
 import type { TrackPhase } from './tracker'
 import type { FromWorker, ToWorker } from './visionWorker'
+
+// The neck as last seen: template mm -> camera px, for anything else that needs it
+export type NeckLock = { h: Homography; phase: TrackPhase; t: number }
 
 export type DetectionState =
   | { status: 'off' }
@@ -32,10 +36,12 @@ export function useFretDetection(
   overlay: {
     notes: RefObject<NotesToShow | null>
     mirror: RefObject<boolean>
+    neck?: RefObject<NeckLock | null> // written on every tracker result
+    checks?: RefObject<readonly NoteCheck[] | null> // finger verdicts drawn on the dots
   },
 ) {
   const [state, setState] = useState<DetectionState>({ status: 'off' })
-  const { notes, mirror } = overlay
+  const { notes, mirror, neck: neckOut, checks } = overlay
 
   useEffect(() => {
     const video = videoRef.current
@@ -84,6 +90,7 @@ export function useFretDetection(
         : null
       neck = pts ? fitHomography(TEMPLATE, pts) : null
       phase = m.phase
+      if (neckOut) neckOut.current = neck ? { h: neck, phase, t: sentAt } : null
       if ((sentAt - lastUi > 500 || m.phase !== lastPhase) && backend) {
         lastUi = sentAt
         lastPhase = m.phase
@@ -129,7 +136,7 @@ export function useFretDetection(
         if (neck) {
           drawNeck(ctx, neck, phase, Math.max(2, canvas.width / 700))
           if (notes.current && phase === 'locked')
-            drawNotes(ctx, neck, notes.current, mirror.current)
+            drawNotes(ctx, neck, notes.current, mirror.current, checks?.current)
         }
       }
       drawRaf = requestAnimationFrame(draw)
@@ -145,9 +152,10 @@ export function useFretDetection(
       video.cancelVideoFrameCallback(handle)
       cancelAnimationFrame(drawRaf)
       worker.terminate()
+      if (neckOut) neckOut.current = null
       canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
     }
-  }, [active, canvasRef, videoRef, notes, mirror])
+  }, [active, canvasRef, videoRef, notes, mirror, neckOut, checks])
 
   return active ? state : ({ status: 'off' } as const)
 }
