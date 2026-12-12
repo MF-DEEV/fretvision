@@ -33,8 +33,8 @@ def main() -> None:
     ap.add_argument(
         "--aug",
         choices=["base", "strong"],
-        default="strong",
-        help="strong: wide angles, scales and perspective, so new camera setups generalise",
+        default="base",
+        help="strong: wide angles, scales and perspective (did not help on a held-out clip)",
     )
     ap.add_argument(
         "--fraction", type=float, default=1.0, help="share of train set, for smoke runs"

@@ -124,3 +124,16 @@ def test_nut_off_frame_is_hidden():
     img = scene()
     h = np.array([[1, 0, 2600], [0, 1, 0], [0, 0, 1]], float) @ H_TRUE  # neck moved off-frame
     assert rf.nut_state(img, h) == "hidden"
+
+
+def test_acquire_snaps_a_far_guess_and_the_nut_picks_the_frets():
+    img = scene()
+    far = H_TRUE @ rf.fret_shift(0.45)  # almost half a fret off: one refine would miss
+    r = rf.acquire(img, far)
+    assert r.ok and r.nut == "ok" and err(r.h) < TOL_PX
+
+
+def test_acquire_without_the_nut_keeps_the_candidate_closest_to_the_guess():
+    img = scene(skin_on_nut=True)  # nut covered: slides cannot be told apart by the nut
+    r = rf.acquire(img, perturb(H_TRUE, dx=4, dy=-3, deg=0.4, s=1.0))
+    assert r.ok and err(r.h) < TOL_PX

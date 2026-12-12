@@ -339,20 +339,26 @@ def acquire(img: np.ndarray, h: np.ndarray, shifts=(0.0, -0.5, 0.5, -1.0, 1.0)) 
     """Refine from a coarse guess (e.g. the network) with a wider capture range.
 
     A single refinement only snaps estimates within about a third of a fret spacing,
-    so start from several slides along the neck and keep the best fit: most wires,
-    then the nut confirming the frets, then the lowest residual.
+    so start from several slides along the neck. Only the nut can tell slides apart
+    (more wires is no proof: a slide towards the body also finds fret 13), so a
+    candidate the nut confirms wins; without that, the one closest to the guess.
     """
-    best: Refined | None = None
+    guess = project(h, TEMPLATE)
+    cands: list[tuple[Refined, float]] = []
     for k in shifts:
         r = refine(img, h @ fret_shift(k))
         if not r.ok:
             continue
         if (fixed := recover(img, r)) is not None:
             r = fixed
-        key = (r.wires, r.nut == "ok", -r.rms)
-        if best is None or key > (best.wires, best.nut == "ok", -best.rms):
-            best = r
-    return best if best is not None else refine(img, h)
+        moved = float(np.median(np.linalg.norm(r.points - guess, axis=1)))
+        cands.append((r, moved))
+    if not cands:
+        return refine(img, h)
+    confirmed = [c for c in cands if c[0].nut == "ok"]
+    if confirmed:
+        return min(confirmed, key=lambda c: (-c[0].wires, c[0].rms))[0]
+    return min(cands, key=lambda c: c[1])[0]
 
 
 def h_from_points(points: np.ndarray) -> np.ndarray | None:
