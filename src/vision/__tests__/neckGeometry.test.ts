@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSICAL, fretDistance } from '../../geometry/fretboard'
-import { notePoint, pressX, stringFraction, stringPointMm } from '../neckGeometry'
+import {
+  notePoint,
+  pressX,
+  stringFraction,
+  stringPointMm,
+} from '../neckGeometry'
 
 const fx = (n: number) => fretDistance(n, CLASSICAL.scaleMm)
 const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1]
