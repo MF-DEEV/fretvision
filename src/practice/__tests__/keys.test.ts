@@ -24,6 +24,32 @@ describe('practiceKeyAction', () => {
     expect(press('=')).toBe('faster')
     expect(press('a')).toBeNull()
   })
+  it('maps the loop, wait, metronome, full screen, help and confirm keys', () => {
+    expect(press('[')).toBe('loopStart')
+    expect(press(']')).toBe('loopEnd')
+    expect(press('w')).toBe('wait')
+    expect(press('W')).toBe('wait')
+    expect(press('m')).toBe('metronome')
+    expect(press('f')).toBe('fullscreen')
+    expect(press('?')).toBe('help')
+    expect(press('Enter')).toBe('confirm')
+  })
+  it('leaves Enter to buttons, links and tabs', () => {
+    expect(press('Enter', el('BUTTON'))).toBeNull()
+    expect(press('Enter', el('A'))).toBeNull()
+    expect(press('Enter', el('BUTTON', 'tab'))).toBeNull()
+    expect(press('Enter', el('SPAN', 'switch'))).toBeNull()
+    expect(press('Enter', el('INPUT'))).toBeNull()
+    expect(press('m', el('INPUT'))).toBeNull()
+  })
+  it('keeps Space and Enter as shortcuts on a control focused by a click', () => {
+    const click = { pointerFocus: true }
+    expect(press(' ', el('BUTTON'), click)).toBe('toggle')
+    expect(press(' ', el('SPAN', 'slider'), click)).toBe('toggle')
+    expect(press('Enter', el('BUTTON', 'switch'), click)).toBe('confirm')
+    expect(press('ArrowLeft', el('SPAN', 'slider'), click)).toBeNull()
+    expect(press(' ', el('INPUT'), click)).toBeNull()
+  })
   it('works without a target', () => {
     expect(press(' ', null)).toBe('toggle')
   })

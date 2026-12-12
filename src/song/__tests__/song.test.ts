@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SPAN, fingerBeats, handPositions } from '../fingering'
-import { beatAt, songFromAlphaTex } from '../score'
+import { songFromAlphaTex } from '../importScore'
+import { beatAt } from '../score'
 import romanzaTex from '../../../songs/public/romanza.alphatex?raw'
 
 const romanza = songFromAlphaTex(romanzaTex)
@@ -27,6 +28,41 @@ describe('songFromAlphaTex', () => {
       { string: 5, fret: 0 },
     ])
     expect(s.beats[1].notes).toEqual([{ string: 2, fret: 1 }])
+  })
+})
+
+describe('ties', () => {
+  it('does not ask to pluck a tied note again', () => {
+    const s = songFromAlphaTex(
+      '\\tempo 120\n.\n:4 (5.3 0.6) (5.3{-} 2.1) 3.3 |',
+    )
+    expect(s.beats[0].notes).toEqual([
+      { string: 3, fret: 5 },
+      { string: 6, fret: 0 },
+    ])
+    expect(s.beats[1].notes).toEqual([{ string: 1, fret: 2 }])
+    expect(s.beats[2].notes).toEqual([{ string: 3, fret: 3 }])
+  })
+})
+
+describe('bars', () => {
+  it('lists every bar with its start, length and time signature', () => {
+    expect(romanza.measures).toHaveLength(8)
+    expect(romanza.measures[0]).toEqual({
+      bar: 1,
+      startMs: 0,
+      durationMs: 2250,
+      numerator: 3,
+      denominator: 4,
+      section: null,
+    })
+    expect(romanza.measures[7].startMs).toBeCloseTo(7 * 2250, 6)
+  })
+  it('reads \\section markers', () => {
+    const s = songFromAlphaTex(
+      '\\tempo 120\n.\n\\section "Intro" :4 0.1 0.1 0.1 0.1 | 0.1 0.1 0.1 0.1 | \\section "Zwrotka" 0.2 0.2 0.2 0.2 |',
+    )
+    expect(s.measures.map((m) => m.section)).toEqual(['Intro', null, 'Zwrotka'])
   })
 })
 

@@ -135,15 +135,38 @@ export function drawNotes(
   const still = reducedMotion?.matches ?? false
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  // next notes: a ring that closes exactly when it is time to play
+  // next notes: a ring that closes exactly when it is time to play, on a dark edge so
+  // it reads on a bright wall too; with reduced motion a still ring with the finger
+  // number instead (DESIGN.md, Zasady ruchu 7)
   for (const n of notes.next) {
     const [x, y] = notePoint(h, n.string, n.fret)
     const r = Math.max(9, 0.5 * stringGap(h, n.fret))
-    ctx.lineWidth = Math.max(1.5, r * 0.16)
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+    const lw = Math.max(1.5, r * 0.16)
+    ctx.lineWidth = lw + 2
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)'
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.stroke()
+    ctx.lineWidth = lw
+    ctx.strokeStyle = still ? '#ffffff' : 'rgba(255,255,255,0.35)'
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.stroke()
+    if (still) {
+      if (n.finger > 0) {
+        ctx.font = `700 ${Math.round(r * 1.1)}px ui-sans-serif, system-ui, sans-serif`
+        ctx.lineWidth = Math.max(2, r * 0.22)
+        ctx.strokeStyle = '#000000'
+        ctx.fillStyle = '#ffffff'
+        ctx.save()
+        ctx.translate(x, y + r * 0.05)
+        if (mirror) ctx.scale(-1, 1)
+        ctx.strokeText(String(n.finger), 0, 0)
+        ctx.fillText(String(n.finger), 0, 0)
+        ctx.restore()
+      }
+      continue
+    }
     ctx.strokeStyle = '#ffffff'
     ctx.beginPath()
     ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * notes.progress)

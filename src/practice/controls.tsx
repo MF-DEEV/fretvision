@@ -10,11 +10,22 @@ import {
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
-function Hint({ label, shortcut }: { label: string; shortcut?: string }) {
+export function Hint({
+  label,
+  shortcut,
+}: {
+  label: string
+  shortcut?: string | string[]
+}) {
+  const keys = typeof shortcut === 'string' ? [shortcut] : (shortcut ?? [])
   return (
     <TooltipContent side="top">
       {label}
-      {shortcut && <Kbd className="font-mono">{shortcut}</Kbd>}
+      {keys.map((k) => (
+        <Kbd key={k} className="font-mono">
+          {k}
+        </Kbd>
+      ))}
     </TooltipContent>
   )
 }
@@ -76,6 +87,9 @@ export function StateToggle({
   onPressedChange,
   icon,
   disabled,
+  shortcut,
+  labelClassName = 'hidden lg:inline',
+  testId,
 }: {
   label: string
   hint: string
@@ -83,6 +97,9 @@ export function StateToggle({
   onPressedChange: (pressed: boolean) => void
   icon: ReactNode
   disabled?: boolean
+  shortcut?: string
+  labelClassName?: string
+  testId?: string
 }) {
   return (
     <Tooltip>
@@ -94,15 +111,17 @@ export function StateToggle({
             onPressedChange={onPressedChange}
             disabled={disabled}
             aria-label={label}
-            className="gap-2 px-2.5 sm:px-3"
+            aria-keyshortcuts={shortcut}
+            data-testid={testId}
+            className="gap-2 px-2.5 transition-[color,background-color,border-color,scale] active:scale-[0.97] sm:px-3"
           >
             {icon}
-            <span className="hidden lg:inline">{label}</span>
+            <span className={labelClassName}>{label}</span>
             <StateDot on={pressed} />
           </Toggle>
         </AnimateIcon>
       </TooltipTrigger>
-      <Hint label={hint} />
+      <Hint label={hint} shortcut={shortcut} />
     </Tooltip>
   )
 }

@@ -1,28 +1,27 @@
 import {
   addTransitionType,
+  memo,
+  type RefObject,
   startTransition,
+  useCallback,
   useEffect,
+  useId,
+  useMemo,
   useRef,
   useState,
 } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useNavigate, useParams } from 'react-router'
 import { AnimateIcon } from '@animate-ui/react/icons'
-import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number'
 import { PageTransitionShared } from '@/components/animate-ui/components/page-transition'
 import { ChevronLeftRight } from '@/components/animate-ui/icons/chevron-left-right'
 import { ArrowLeft01 } from '@/components/animate-ui/icons/hugeicons/arrow-left-01'
 import { Camera } from '@/components/animate-ui/icons/hugeicons/camera'
-import { Gauge } from '@/components/animate-ui/icons/hugeicons/gauge'
 import { Mic } from '@/components/animate-ui/icons/hugeicons/mic'
 import { MicOff } from '@/components/animate-ui/icons/hugeicons/mic-off'
-import { Pause } from '@/components/animate-ui/icons/hugeicons/pause'
-import { Play } from '@/components/animate-ui/icons/hugeicons/play'
-import { SkipBack } from '@/components/animate-ui/icons/hugeicons/skip-back'
-import { SkipForward } from '@/components/animate-ui/icons/hugeicons/skip-forward'
+import { PanelRightClose } from '@/components/animate-ui/icons/hugeicons/panel-right-close'
+import { PanelRightOpen } from '@/components/animate-ui/icons/hugeicons/panel-right-open'
 import { Target01 } from '@/components/animate-ui/icons/hugeicons/target-01'
-import { Button } from '@/components/ui/button'
-import { Kbd } from '@/components/ui/kbd'
 import {
   Select,
   SelectContent,
@@ -30,37 +29,66 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Slider } from '@/components/ui/slider'
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { rememberSong } from '../app/lastSong'
 import { songsOf, useSongs } from '../app/songs-context'
+import type {
+  HeardEvent,
+  NoteCheckResult,
+  NoteCheckStatus,
+} from '../audio/useNoteCheck'
+import { useNoteCheck } from '../audio/useNoteCheck'
+import { STANDARD, type Tuning } from '../audio/tuning'
+import type { NoteCheck } from '../hand/fingerCheck'
+import type { FingerCheckState } from '../hand/useFingerCheck'
+import { useFingerCheck } from '../hand/useFingerCheck'
 import { sharedTitleName } from '../library/songs'
+import type { CameraInfo } from '../media/devices'
 import { loadString, saveString } from '../media/storage'
 import { useCamera } from '../media/useCamera'
 import { useMicLevel } from '../media/useMicLevel'
 import { useVideoFps } from '../media/useVideoFps'
-import { usePractice } from '../song/usePractice'
+import type { LoopRange } from '../song/clock'
+import { type SongSection, sectionOf, songSections } from '../song/sections'
+import { nextBeatIndex, usePractice } from '../song/usePractice'
 import {
   type DetectionState,
+  type NeckLock,
   useFretDetection,
 } from '../vision/useFretDetection'
 import { ActionButton, Stat, StateToggle } from './controls'
-import {
-  clampTempo,
-  practiceKeyAction,
-  TEMPO_MAX,
-  TEMPO_MIN,
-  TEMPO_STEP,
-} from './keys'
+import { CountInOverlay } from './CountInOverlay'
+import { clampTempo, practiceKeyAction, TEMPO_STEP } from './keys'
+import { ShortcutsDialog } from './ShortcutsDialog'
+import { SidePanel } from './SidePanel'
 import { StageNotices } from './StageNotices'
+import { TabStrip } from './tab/TabStrip'
+import { Transport } from './Transport'
+import { useFullscreen } from './useFullscreen'
+import { mergeChecks, type SoundMarks, soundChecks } from './noteMarks'
+import { type Calibrating, TuningControl } from './TuningControl'
+import {
+  parseTuning,
+  serializeTuning,
+  TUNING_KEY,
+  TuningCalibration,
+} from './tuningSetting'
+import { useMediaQuery } from './useMediaQuery'
 import { useSong } from './useSong'
+import { useWaitConfirm } from './useWaitConfirm'
 
 const MIRROR_KEY = 'fretvision.mirror'
 const NECK_KEY = 'fretvision.neck'
+const PANEL_KEY = 'fretvision.panel'
+const BEAT_ID = 100000 // sound check ids: visit * BEAT_ID + beat index
+const PANEL_IN = { duration: 0.26, ease: [0.23, 1, 0.32, 1] as const }
+const PANEL_OUT = { duration: 0.18, ease: [0.4, 0, 1, 1] as const }
 
 function modelText(d: DetectionState): string {
   switch (d.status) {
@@ -77,6 +105,36 @@ function modelText(d: DetectionState): string {
   }
 }
 
+function handText(h: FingerCheckState): string {
+  switch (h.status) {
+    case 'off':
+      return 'wył.'
+    case 'loading':
+      return 'ładuję…'
+    case 'missing':
+      return 'brak pliku'
+    case 'error':
+      return 'błąd'
+    case 'running':
+      return h.ms === null
+        ? h.delegate.toLowerCase()
+        : `${h.delegate.toLowerCase()} ${Math.round(h.ms)} ms`
+  }
+}
+
+function soundText(s: NoteCheckStatus): string {
+  switch (s.status) {
+    case 'off':
+      return '-'
+    case 'starting':
+      return 'ładuję…'
+    case 'error':
+      return 'błąd'
+    case 'live':
+      return `${Math.round(s.sampleRate / 1000)} kHz`
+  }
+}
+
 const PHASE_TEXT = {
   searching: 'szukam',
   locked: 'złapany',
@@ -87,6 +145,9 @@ const PHASE_TEXT = {
 const decodeId = (raw: string | undefined) =>
   raw?.includes('%') ? decodeURIComponent(raw) : raw
 
+const sameLoop = (l: LoopRange | null, s: SongSection) =>
+  !!l && l.first === s.first && l.last === s.last
+
 export default function PracticePage() {
   const songId = decodeId(useParams().songId)
   const navigate = useNavigate()
@@ -96,6 +157,9 @@ export default function PracticePage() {
   const videoRef = useRef<HTMLVideoElement>(null)
   const meterRef = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<HTMLCanvasElement>(null)
+  const stageRef = useRef<HTMLElement>(null)
+  const neckRef = useRef<NeckLock | null>(null)
+  const tabStripId = useId()
   const [mirror, setMirror] = useState(() => loadString(MIRROR_KEY) !== '0')
   const [neck, setNeck] = useState(() => loadString(NECK_KEY) !== '0')
   const { state, cameras, activeId, selectCamera } = useCamera()
@@ -107,10 +171,163 @@ export default function PracticePage() {
   const [tempo, setTempo] = useState(60)
   const practice = usePractice(song, tempo)
   const mirrorRef = useRef(mirror)
-  const detection = useFretDetection(videoRef, overlayRef, live && neck, {
-    notes: practice.notesRef,
-    mirror: mirrorRef,
+  const { clock, notesRef } = practice
+  const fingers = useFingerCheck(videoRef, live && neck, {
+    neck: neckRef,
+    notes: notesRef,
   })
+  // the dots show the sound check where it judged a note, the finger check elsewhere
+  const soundRef = useRef<SoundMarks | null>(null)
+  const fingerChecks = fingers.checks
+  const overlayChecks = useMemo<RefObject<readonly NoteCheck[] | null>>(
+    () => ({
+      get current() {
+        return mergeChecks(
+          soundChecks(
+            soundRef.current,
+            clock.currentBeat(),
+            notesRef.current?.now ?? [],
+          ),
+          fingerChecks.current,
+        )
+      },
+    }),
+    [clock, notesRef, fingerChecks],
+  )
+  const detection = useFretDetection(videoRef, overlayRef, live && neck, {
+    notes: notesRef,
+    mirror: mirrorRef,
+    neck: neckRef,
+    checks: overlayChecks,
+  })
+  useWaitConfirm(practice, fingerChecks)
+
+  const wide = useMediaQuery('(min-width: 1024px)')
+  const [panelOpen, setPanelOpen] = useState(
+    () => loadString(PANEL_KEY) !== '0',
+  )
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [fullscreen, toggleFullscreen] = useFullscreen(stageRef)
+
+  const sections = useMemo(() => (song ? songSections(song) : []), [song])
+  const { view, loop, setLoop, seekBar, confirmBeat, toggle } = practice
+  const activeSection = sectionOf(sections, view.bar)
+
+  // Sound check on the level meter's stream (one microphone, opened once). Every visit
+  // of a beat is a new expectation; its id carries the beat index.
+  const micStream = mic.state.status === 'live' ? mic.state.stream : null
+  const [tuning, setTuning] = useState(() =>
+    parseTuning(loadString(TUNING_KEY)),
+  )
+  const [tuningOpen, setTuningOpen] = useState(false)
+  const calibRef = useRef<TuningCalibration | null>(null)
+  const [calibrating, setCalibrating] = useState<Calibrating | null>(null)
+  const [visit, setVisit] = useState({ beat: view.beat, n: 1, song })
+  if (visit.beat !== view.beat || visit.song !== song)
+    setVisit({ beat: view.beat, n: visit.n + 1, song })
+  const soundId = visit.n * BEAT_ID + view.beat
+  const onSoundResult = useCallback((r: NoteCheckResult) => {
+    soundRef.current = {
+      beat: r.id % BEAT_ID,
+      at: performance.now(),
+      verdict: r.verdict,
+      notes: r.notes.map((n) => ({
+        string: n.string,
+        fret: n.fret,
+        heard: n.heard,
+      })),
+    }
+  }, [])
+  // wait mode: a clean hit on the beat the clock waits on moves it on
+  const onSoundHit = useCallback(
+    (r: NoteCheckResult) => {
+      if (clock.waitMode && clock.holding === r.id % BEAT_ID) confirmBeat()
+    },
+    [clock, confirmBeat],
+  )
+  const saveTuning = useCallback((t: Tuning) => {
+    setTuning(t)
+    saveString(TUNING_KEY, serializeTuning(t))
+  }, [])
+  const endCalibration = useCallback(() => {
+    calibRef.current = null
+    setCalibrating(null)
+  }, [])
+  const onHeard = useCallback(
+    (e: HeardEvent) => {
+      const cal = calibRef.current
+      if (!cal) return
+      cal.add(e.heard)
+      const est = cal.estimate()
+      const strings = est?.perString.filter((m) => m !== null).length ?? 0
+      if (est && strings === 6) {
+        saveTuning(est.tuning)
+        endCalibration()
+      } else setCalibrating({ strings, preview: est?.tuning ?? null })
+    },
+    [saveTuning, endCalibration],
+  )
+  const sound = useNoteCheck(
+    micStream,
+    calibrating || !song ? null : (song.beats[view.beat]?.notes ?? null),
+    {
+      id: soundId,
+      tuning,
+      // while the song runs, a pluck a little before the beat still counts
+      lookbackMs:
+        view.playing && !view.holding && !practice.waitMode ? 150 : undefined,
+      onResult: onSoundResult,
+      onHit: onSoundHit,
+      onHeard,
+    },
+  )
+  const micStart = mic.start
+  const onCalibrate = useCallback(async () => {
+    if (clock.playing) toggle()
+    if (!micStream) await micStart()
+    calibRef.current = new TuningCalibration(tuning.cents)
+    setCalibrating({ strings: 0, preview: null })
+  }, [clock, toggle, micStream, micStart, tuning.cents])
+  const onSaveCalibration = useCallback(() => {
+    const est = calibRef.current?.estimate()
+    if (est) saveTuning(est.tuning)
+    endCalibration()
+  }, [saveTuning, endCalibration])
+  const onTuningOpen = useCallback(
+    (open: boolean) => {
+      setTuningOpen(open)
+      if (!open) endCalibration()
+    },
+    [endCalibration],
+  )
+  const onStandardTuning = useCallback(() => saveTuning(STANDARD), [saveTuning])
+  const tuningControl = useMemo(
+    () => (
+      <TuningControl
+        tuning={tuning}
+        calibrating={calibrating}
+        micReady={!!micStream}
+        onCalibrate={onCalibrate}
+        onSave={onSaveCalibration}
+        onCancel={endCalibration}
+        onStandard={onStandardTuning}
+        open={tuningOpen}
+        onOpenChange={onTuningOpen}
+      />
+    ),
+    [
+      tuning,
+      calibrating,
+      micStream,
+      onCalibrate,
+      onSaveCalibration,
+      endCalibration,
+      onStandardTuning,
+      tuningOpen,
+      onTuningOpen,
+    ],
+  )
 
   useEffect(() => {
     mirrorRef.current = mirror
@@ -120,7 +337,48 @@ export default function PracticePage() {
     if (songId) rememberSong(songId)
   }, [songId])
 
+  // a click on a bar outside the loop leaves the loop
+  const seekFromTab = useCallback(
+    (bar: number) => {
+      const l = clock.loop
+      if (l && (bar < l.first || bar > l.last)) setLoop(null)
+      seekBar(bar)
+    },
+    [clock, setLoop, seekBar],
+  )
+  const onSection = useCallback(
+    (s: SongSection) => seekFromTab(s.first),
+    [seekFromTab],
+  )
+  const onLoopSection = useCallback(
+    (s: SongSection) =>
+      setLoop(
+        sameLoop(clock.loop, s) ? null : { first: s.first, last: s.last },
+      ),
+    [clock, setLoop],
+  )
+  // the loop button: off, or the section playing now
+  const onLoopToggle = useCallback(() => {
+    if (clock.loop) return setLoop(null)
+    const s = sectionOf(sections, clock.currentBar())
+    if (s) setLoop({ first: s.first, last: s.last })
+  }, [clock, sections, setLoop])
+
+  const {
+    step,
+    loopStartHere,
+    loopEndHere,
+    setWaitMode,
+    setMetronome,
+    setCountIn,
+  } = practice
   useEffect(() => {
+    // how the focus got where it is: a click or the Tab key
+    let pointerFocus = false
+    const onPointer = () => (pointerFocus = true)
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') pointerFocus = false
+    }
     const onKey = (e: KeyboardEvent) => {
       const action = practiceKeyAction({
         key: e.key,
@@ -129,20 +387,57 @@ export default function PracticePage() {
         ctrlKey: e.ctrlKey,
         altKey: e.altKey,
         defaultPrevented: e.defaultPrevented,
+        pointerFocus,
       })
       if (!action) return
       e.preventDefault()
-      if (action === 'toggle') practice.toggle()
-      else if (action === 'prev') practice.step(-1)
-      else if (action === 'next') practice.step(1)
-      else
-        setTempo((t) =>
-          clampTempo(t + (action === 'faster' ? TEMPO_STEP : -TEMPO_STEP)),
-        )
+      switch (action) {
+        case 'toggle':
+          return toggle()
+        case 'prev':
+          return step(-1)
+        case 'next':
+          return step(1)
+        case 'slower':
+        case 'faster':
+          return setTempo((t) =>
+            clampTempo(t + (action === 'faster' ? TEMPO_STEP : -TEMPO_STEP)),
+          )
+        case 'loopStart':
+          return loopStartHere()
+        case 'loopEnd':
+          return loopEndHere()
+        case 'wait':
+          return setWaitMode(!clock.waitMode)
+        case 'metronome':
+          return setMetronome(!clock.metronome)
+        case 'fullscreen':
+          return toggleFullscreen()
+        case 'help':
+          return setHelpOpen(true)
+        case 'confirm':
+          confirmBeat()
+      }
     }
+    window.addEventListener('pointerdown', onPointer, true)
+    window.addEventListener('keydown', onTab, true)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [practice])
+    return () => {
+      window.removeEventListener('pointerdown', onPointer, true)
+      window.removeEventListener('keydown', onTab, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [
+    clock,
+    toggle,
+    step,
+    loopStartHere,
+    loopEndHere,
+    setWaitMode,
+    setMetronome,
+    confirmBeat,
+    toggleFullscreen,
+  ])
 
   useEffect(() => {
     const video = videoRef.current
@@ -152,284 +447,386 @@ export default function PracticePage() {
 
   useEffect(() => saveString(MIRROR_KEY, mirror ? '1' : '0'), [mirror])
   useEffect(() => saveString(NECK_KEY, neck ? '1' : '0'), [neck])
+  useEffect(() => saveString(PANEL_KEY, panelOpen ? '1' : '0'), [panelOpen])
 
-  const goBack = () =>
-    startTransition(() => {
-      addTransitionType('nav-back')
-      navigate('/')
-    })
+  const goBack = useCallback(
+    () =>
+      startTransition(() => {
+        addTransitionType('nav-back')
+        navigate('/')
+      }),
+    [navigate],
+  )
+  const micStop = mic.stop
+  const onMic = useCallback(
+    (on: boolean) => (on ? void micStart() : micStop()),
+    [micStart, micStop],
+  )
+  const retryCamera = useCallback(() => {
+    if (activeId) selectCamera(activeId)
+  }, [activeId, selectCamera])
+  const openHelp = useCallback(() => setHelpOpen(true), [])
+  const onPanel = useCallback(() => {
+    if (wide) setPanelOpen((o) => !o)
+    else setSheetOpen(true)
+  }, [wide])
 
   const settings = live ? state.settings : null
   const micLive = mic.state.status === 'live'
   const name = entry?.name ?? song?.title ?? ''
   const artist = entry?.artist ?? song?.artist ?? null
+  const notes = practice.notesRef.current
+  // next beat for the panel: the same rule as the overlay ring
+  const nextBeat = nextBeatIndex(clock, view.beat)
+
+  const panel = song ? (
+    <SidePanel
+      sections={sections}
+      activeSection={activeSection?.id ?? null}
+      loop={loop}
+      onSection={onSection}
+      onLoopSection={onLoopSection}
+      beat={view.beat}
+      bar={view.bar}
+      now={notes?.now ?? []}
+      next={notes?.next ?? []}
+      nextBeat={nextBeat}
+      tabStripId={tabStripId}
+    />
+  ) : null
 
   return (
     <div className="flex h-svh flex-col bg-background">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-2 py-2 md:flex-nowrap md:px-4">
-        <ActionButton label="Wróć do biblioteki" onClick={goBack}>
-          <ArrowLeft01 size={22} />
-        </ActionButton>
-        <PageTransitionShared
-          name={sharedTitleName(songId ?? '')}
-          className="min-w-0 flex-1 basis-40"
+      <PracticeHeader
+        songId={songId ?? ''}
+        name={
+          name || (songLoad.status === 'error' ? 'Nie ma takiej piosenki' : ' ')
+        }
+        artist={artist}
+        onBack={goBack}
+        cameras={cameras}
+        activeId={activeId}
+        selectCamera={selectCamera}
+        mirror={mirror}
+        setMirror={setMirror}
+        neck={neck}
+        setNeck={setNeck}
+        micLive={micLive}
+        micStarting={mic.state.status === 'starting'}
+        onMic={onMic}
+        meterRef={meterRef}
+        panelOpen={wide ? panelOpen : sheetOpen}
+        onPanel={onPanel}
+        hasSong={!!song}
+      >
+        {tuningControl}
+      </PracticeHeader>
+
+      <div className="flex min-h-0 flex-1">
+        <main
+          ref={stageRef}
+          className="relative min-h-0 flex-1 overflow-hidden bg-black"
         >
-          <h1 className="truncate text-base leading-tight font-semibold">
-            {name ||
-              (songLoad.status === 'error' ? 'Nie ma takiej piosenki' : ' ')}
-          </h1>
-          <p className="truncate text-sm text-muted-foreground">
-            {artist ?? ' '}
-          </p>
-        </PageTransitionShared>
-
-        <div className="flex w-full items-center gap-2 md:w-auto">
-          <Select
-            value={activeId ?? ''}
-            onValueChange={selectCamera}
-            disabled={cameras.length === 0}
+          <div
+            className="absolute inset-0"
+            style={mirror ? { transform: 'scaleX(-1)' } : undefined}
+            data-mirrored={mirror}
           >
-            <AnimateIcon animateOnHover asChild>
-              <SelectTrigger
-                aria-label="Kamera"
-                className="min-w-0 flex-1 gap-2 md:w-56 md:flex-none"
-              >
-                <Camera size={18} className="shrink-0 text-muted-foreground" />
-                <SelectValue placeholder="Brak kamery" />
-              </SelectTrigger>
-            </AnimateIcon>
-            <SelectContent position="popper" align="end">
-              {cameras.map((c) => (
-                <SelectItem key={c.deviceId} value={c.deviceId}>
-                  {c.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <StateToggle
-            label="Lustro"
-            hint="Odbij obraz jak w lustrze"
-            pressed={mirror}
-            onPressedChange={setMirror}
-            icon={<ChevronLeftRight size={18} />}
-          />
-          <StateToggle
-            label="Gryf"
-            hint="Szukaj gryfu i pokazuj palce"
-            pressed={neck}
-            onPressedChange={setNeck}
-            icon={<Target01 size={18} />}
-          />
-          <StateToggle
-            label="Mikrofon"
-            hint="Słuchaj gitary przez mikrofon"
-            pressed={micLive}
-            disabled={mic.state.status === 'starting'}
-            onPressedChange={(on) => (on ? void mic.start() : mic.stop())}
-            icon={micLive ? <Mic size={18} /> : <MicOff size={18} />}
-          />
-          <span
-            role="meter"
-            aria-label="Poziom mikrofonu"
-            aria-valuemin={0}
-            aria-valuemax={1}
-            className="block h-1.5 w-8 shrink-0 overflow-hidden rounded-full bg-line-strong sm:w-10 lg:w-14"
-          >
-            <span
-              ref={meterRef}
-              className="block h-full origin-left scale-x-0 bg-foreground"
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute inset-0 size-full object-contain"
             />
-          </span>
-        </div>
-      </header>
+            <canvas
+              ref={overlayRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 size-full object-contain"
+            />
+          </div>
+          <StageNotices
+            camera={state}
+            detection={detection}
+            mic={
+              sound.state.status === 'error'
+                ? { status: 'error', message: sound.state.message }
+                : mic.state
+            }
+            onRetryCamera={activeId ? retryCamera : null}
+            waiting={view.holding}
+          />
+          <CountInOverlay counting={view.counting} />
+        </main>
 
-      <main className="relative min-h-0 flex-1 overflow-hidden bg-black">
-        <div
-          className="absolute inset-0"
-          style={mirror ? { transform: 'scaleX(-1)' } : undefined}
-          data-mirrored={mirror}
-        >
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className="absolute inset-0 size-full object-contain"
-          />
-          <canvas
-            ref={overlayRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 size-full object-contain"
-          />
-        </div>
-        <StageNotices
-          camera={state}
-          detection={detection}
-          mic={mic.state}
-          onRetryCamera={activeId ? () => selectCamera(activeId) : null}
-        />
-      </main>
+        <AnimatePresence initial={false}>
+          {wide && panelOpen && panel && (
+            <motion.aside
+              key="panel"
+              aria-label="Panel ćwiczenia"
+              data-testid="side-panel"
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0, transition: PANEL_IN }}
+              exit={{ opacity: 0, x: 24, transition: PANEL_OUT }}
+              className="flex w-72 shrink-0 flex-col border-l bg-surface"
+            >
+              {panel}
+            </motion.aside>
+          )}
+        </AnimatePresence>
+      </div>
 
       <section
         aria-label="Pasek tabulatury"
+        id={tabStripId}
         data-slot="tab-strip"
-        className="flex h-12 shrink-0 items-center justify-center gap-2 border-t border-dashed border-line-strong px-4 text-center text-xs text-subtle md:h-16 md:text-sm"
+        className="shrink-0 border-t bg-surface"
       >
-        {songLoad.status === 'error'
-          ? 'Nie mogę wczytać tej piosenki. Wróć do biblioteki i wybierz inną.'
-          : 'Tu pojawi się pasek tabulatury z kursorem (etap F5)'}
+        <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-3 py-1 text-xs md:px-4">
+          <span className="font-medium tracking-wide text-subtle uppercase">
+            Tabulatura
+          </span>
+          <span
+            className="font-mono text-muted-foreground tabular-nums"
+            data-testid="position"
+          >
+            {song
+              ? `takt ${view.bar}/${song.bars} · ${view.beat + 1}/${song.beats.length}`
+              : '-'}
+          </span>
+          <dl className="m-0 ml-auto flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <Stat
+              className="hidden md:flex"
+              label="Obraz"
+              value={
+                settings?.width && settings.height
+                  ? `${settings.width}×${settings.height}`
+                  : '-'
+              }
+            />
+            <Stat
+              label="FPS"
+              testId="fps"
+              value={fps === null ? '-' : String(fps)}
+            />
+            <Stat
+              className="hidden md:flex"
+              label="Dźwięk"
+              testId="sound"
+              value={soundText(sound.state)}
+            />
+            <Stat
+              className="hidden sm:flex"
+              label="Model"
+              testId="model"
+              value={modelText(detection)}
+            />
+            <Stat
+              label="Gryf"
+              testId="phase"
+              value={
+                detection.status === 'running'
+                  ? PHASE_TEXT[detection.phase]
+                  : '-'
+              }
+            />
+            <Stat
+              className="hidden lg:flex"
+              label="Ręka"
+              testId="hand"
+              value={handText(fingers.state)}
+            />
+          </dl>
+        </div>
+        <div className="relative h-32 md:h-[clamp(8rem,27svh,15rem)]">
+          {songLoad.status === 'ready' ? (
+            <TabStrip
+              song={songLoad.song}
+              score={songLoad.score}
+              clock={clock}
+              loop={loop}
+              onSeekBar={seekFromTab}
+              onLoop={setLoop}
+            />
+          ) : (
+            <p className="m-0 grid size-full place-items-center px-4 text-center text-sm text-subtle">
+              {songLoad.status === 'error'
+                ? 'Nie mogę wczytać tej piosenki. Wróć do biblioteki i wybierz inną.'
+                : ''}
+            </p>
+          )}
+        </div>
       </section>
 
-      <footer className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-t bg-surface px-2 py-2 md:px-4">
-        <div className="flex items-center gap-1">
-          <ActionButton
-            label="Poprzednia nuta"
-            shortcut="←"
-            onClick={() => practice.step(-1)}
-            disabled={!song}
-          >
-            <SkipBack size={20} />
-          </ActionButton>
-          <PlayButton
-            playing={practice.view.playing}
-            onClick={practice.toggle}
-            disabled={!song}
-          />
-          <ActionButton
-            label="Następna nuta"
-            shortcut="→"
-            onClick={() => practice.step(1)}
-            disabled={!song}
-          >
-            <SkipForward size={20} />
-          </ActionButton>
-        </div>
+      <Transport
+        disabled={!song}
+        playing={view.playing}
+        onToggle={toggle}
+        onStep={step}
+        loop={loop}
+        onLoopToggle={onLoopToggle}
+        tempo={tempo}
+        onTempo={setTempo}
+        waitMode={practice.waitMode}
+        onWaitMode={setWaitMode}
+        metronome={practice.metronome}
+        onMetronome={setMetronome}
+        countIn={practice.countIn}
+        onCountIn={setCountIn}
+        onHelp={openHelp}
+        fullscreen={fullscreen}
+        onFullscreen={toggleFullscreen}
+      />
 
-        <TempoControl tempo={tempo} onTempo={setTempo} />
-
-        <span
-          className="font-mono text-sm text-muted-foreground tabular-nums"
-          data-testid="position"
-        >
-          {song
-            ? `takt ${practice.view.bar}/${song.bars} · ${practice.view.beat + 1}/${song.beats.length}`
-            : '-'}
-        </span>
-
-        <dl className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs md:ml-auto">
-          <Stat
-            label="Obraz"
-            value={
-              settings?.width && settings.height
-                ? `${settings.width}×${settings.height}`
-                : '-'
-            }
-          />
-          <Stat
-            label="FPS"
-            testId="fps"
-            value={fps === null ? '-' : String(fps)}
-          />
-          <Stat
-            label="Dźwięk"
-            value={
-              mic.state.status === 'live'
-                ? `${Math.round(mic.state.sampleRate / 1000)} kHz`
-                : '-'
-            }
-          />
-          <Stat label="Model" testId="model" value={modelText(detection)} />
-          <Stat
-            label="Gryf"
-            testId="phase"
-            value={
-              detection.status === 'running' ? PHASE_TEXT[detection.phase] : '-'
-            }
-          />
-        </dl>
-      </footer>
+      {!wide && (
+        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+          <SheetContent side="right" className="gap-0">
+            <SheetHeader className="border-b">
+              <SheetTitle>Sekcje i chwyty</SheetTitle>
+              <SheetDescription className="sr-only">
+                Części piosenki i nuty do zagrania teraz i za chwilę
+              </SheetDescription>
+            </SheetHeader>
+            {panel}
+          </SheetContent>
+        </Sheet>
+      )}
+      <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   )
 }
 
-// One button whose icon turns from play into pause (DESIGN.md, kontrolki odtwarzania)
-function PlayButton({
-  playing,
-  onClick,
-  disabled,
+const PracticeHeader = memo(function PracticeHeader({
+  songId,
+  name,
+  artist,
+  onBack,
+  cameras,
+  activeId,
+  selectCamera,
+  mirror,
+  setMirror,
+  neck,
+  setNeck,
+  micLive,
+  micStarting,
+  onMic,
+  meterRef,
+  panelOpen,
+  onPanel,
+  hasSong,
+  children,
 }: {
-  playing: boolean
-  onClick: () => void
-  disabled: boolean
+  songId: string
+  name: string
+  artist: string | null
+  onBack: () => void
+  cameras: CameraInfo[]
+  activeId: string | null
+  selectCamera: (id: string) => void
+  mirror: boolean
+  setMirror: (on: boolean) => void
+  neck: boolean
+  setNeck: (on: boolean) => void
+  micLive: boolean
+  micStarting: boolean
+  onMic: (on: boolean) => void
+  meterRef: React.RefObject<HTMLDivElement | null>
+  panelOpen: boolean
+  onPanel: () => void
+  hasSong: boolean
+  children: React.ReactNode
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <AnimateIcon animateOnHover asChild>
-          <Button
-            size="icon-lg"
-            className="rounded-full"
-            aria-label={playing ? 'Pauza' : 'Start'}
-            aria-pressed={playing}
-            aria-keyshortcuts="Space"
-            onClick={onClick}
-            disabled={disabled}
-          >
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={playing ? 'pause' : 'play'}
-                className="grid place-items-center"
-                initial={{ opacity: 0, scale: 0.6, rotate: -45 }}
-                animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                exit={{ opacity: 0, scale: 0.6, rotate: 45 }}
-                transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-              >
-                {playing ? <Pause size={22} /> : <Play size={22} />}
-              </motion.span>
-            </AnimatePresence>
-          </Button>
-        </AnimateIcon>
-      </TooltipTrigger>
-      <TooltipContent side="top">
-        {playing ? 'Pauza' : 'Start'}
-        <Kbd>Spacja</Kbd>
-      </TooltipContent>
-    </Tooltip>
-  )
-}
+    <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-2 py-2 md:flex-nowrap md:px-4">
+      <ActionButton label="Wróć do biblioteki" onClick={onBack}>
+        <ArrowLeft01 size={22} />
+      </ActionButton>
+      <PageTransitionShared
+        name={sharedTitleName(songId)}
+        className="min-w-0 flex-1 basis-40"
+      >
+        <h1 className="truncate text-base leading-tight font-semibold">
+          {name}
+        </h1>
+        <p className="truncate text-sm text-muted-foreground">
+          {artist ?? ' '}
+        </p>
+      </PageTransitionShared>
 
-function TempoControl({
-  tempo,
-  onTempo,
-}: {
-  tempo: number
-  onTempo: (t: number) => void
-}) {
-  return (
-    <AnimateIcon animateOnHover asChild>
-      <div className="flex items-center gap-3">
-        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Gauge size={18} />
-          <span className="hidden sm:inline">Tempo</span>
-        </span>
-        <Slider
-          aria-label="Tempo"
-          className="w-32 md:w-44"
-          min={TEMPO_MIN}
-          max={TEMPO_MAX}
-          step={TEMPO_STEP}
-          value={[tempo]}
-          onValueChange={([v]) => onTempo(v)}
+      <div className="flex w-full items-center gap-2 md:w-auto">
+        <Select
+          value={activeId ?? ''}
+          onValueChange={selectCamera}
+          disabled={cameras.length === 0}
+        >
+          <AnimateIcon animateOnHover asChild>
+            <SelectTrigger
+              aria-label="Kamera"
+              className="min-w-0 flex-1 gap-2 md:w-48 md:flex-none xl:w-56"
+            >
+              <Camera size={18} className="shrink-0 text-muted-foreground" />
+              <SelectValue placeholder="Brak kamery" />
+            </SelectTrigger>
+          </AnimateIcon>
+          <SelectContent position="popper" align="end">
+            {cameras.map((c) => (
+              <SelectItem key={c.deviceId} value={c.deviceId}>
+                {c.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <StateToggle
+          label="Lustro"
+          hint="Odbij obraz jak w lustrze"
+          pressed={mirror}
+          onPressedChange={setMirror}
+          icon={<ChevronLeftRight size={18} />}
+        />
+        <StateToggle
+          label="Gryf"
+          hint="Pokazuj palce na gryfie i sprawdzaj chwyt"
+          pressed={neck}
+          onPressedChange={setNeck}
+          icon={<Target01 size={18} />}
+        />
+        <StateToggle
+          label="Mikrofon"
+          hint="Słuchaj gitary przez mikrofon"
+          pressed={micLive}
+          disabled={micStarting}
+          onPressedChange={onMic}
+          icon={micLive ? <Mic size={18} /> : <MicOff size={18} />}
         />
         <span
-          className="inline-flex w-11 items-baseline justify-end font-mono text-sm text-foreground tabular-nums"
-          aria-hidden="true"
+          role="meter"
+          aria-label="Poziom mikrofonu"
+          aria-valuemin={0}
+          aria-valuemax={1}
+          className="block h-1.5 w-8 shrink-0 overflow-hidden rounded-full bg-line-strong sm:w-10 lg:w-14"
         >
-          <SlidingNumber number={tempo} initiallyStable />
-          <span className="text-muted-foreground">%</span>
+          <span
+            ref={meterRef}
+            className="block h-full origin-left scale-x-0 bg-foreground"
+          />
         </span>
+        {children}
+        <ActionButton
+          label={panelOpen ? 'Schowaj panel' : 'Pokaż sekcje i chwyty'}
+          onClick={onPanel}
+          disabled={!hasSong}
+          aria-expanded={panelOpen}
+          data-testid="panel-toggle"
+        >
+          {panelOpen ? (
+            <PanelRightClose size={20} />
+          ) : (
+            <PanelRightOpen size={20} />
+          )}
+        </ActionButton>
       </div>
-    </AnimateIcon>
+    </header>
   )
-}
+})

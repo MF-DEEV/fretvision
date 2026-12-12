@@ -7,6 +7,7 @@ import {
 } from '@animate-ui/react/primitives/motion-grid'
 import { ShimmeringText } from '@animate-ui/react/primitives/texts/shimmering'
 import { Button } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
 import type { CameraState } from '../media/useCamera'
 import type { MicState } from '../media/useMicLevel'
 import type { DetectionState } from '../vision/useFretDetection'
@@ -77,11 +78,13 @@ export function StageNotices({
   detection,
   mic,
   onRetryCamera,
+  waiting = false,
 }: {
   camera: CameraState
   detection: DetectionState
   mic: MicState
   onRetryCamera: (() => void) | null
+  waiting?: boolean // wait mode holds the clock until the beat is played
 }) {
   const running = detection.status === 'running'
   const searching = running && detection.phase === 'searching'
@@ -127,6 +130,15 @@ export function StageNotices({
     bottom = (
       <Notice key="mic-error" id="mic-error" place="bottom" role="alert">
         Mikrofon: {mic.message}
+      </Notice>
+    )
+  else if (waiting)
+    bottom = (
+      <Notice key="waiting" id="waiting" place="bottom">
+        <span data-testid="waiting">Czekam, aż zagrasz</span>
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          albo naciśnij <Kbd className="font-mono">Enter</Kbd>
+        </span>
       </Notice>
     )
 

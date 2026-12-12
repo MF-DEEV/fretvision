@@ -1,6 +1,20 @@
-// Practice shortcuts: Space start/pause, ← → previous/next note, − + tempo
+// Practice shortcuts (docs/DESIGN.md "Skróty"): Space start/pause, ← → previous/next
+// note, [ ] loop start/end, − + tempo, W wait for me, M metronome, F full screen,
+// ? the list; Enter confirms the beat the clock waits on
 
-export type PracticeAction = 'toggle' | 'prev' | 'next' | 'slower' | 'faster'
+export type PracticeAction =
+  | 'toggle'
+  | 'prev'
+  | 'next'
+  | 'slower'
+  | 'faster'
+  | 'loopStart'
+  | 'loopEnd'
+  | 'wait'
+  | 'metronome'
+  | 'fullscreen'
+  | 'help'
+  | 'confirm'
 
 // the part of a DOM element the guard looks at (keeps it testable without a DOM)
 export type KeyTarget = {
@@ -17,6 +31,9 @@ export type KeyInput = {
   ctrlKey?: boolean
   altKey?: boolean
   defaultPrevented?: boolean
+  // the focused control got focus from a click, not from Tab: Space and Enter then
+  // stay shortcuts (a mouse user expects Space to start, not to press it again)
+  pointerFocus?: boolean
 }
 
 const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
@@ -32,9 +49,10 @@ const ARROW_ROLES = new Set([
   'tab',
   'spinbutton',
 ])
-// Space presses these natively, the shortcut must not fire twice
+// Space and Enter press these natively, the shortcut must not fire twice
 const SPACE_TAGS = new Set(['BUTTON', 'A', 'SUMMARY'])
 const SPACE_ROLES = new Set(['button', 'switch', 'checkbox', 'link'])
+const ENTER_ROLES = new Set([...SPACE_ROLES, 'tab', 'option', 'menuitem'])
 
 function inOverlay(t: KeyTarget): boolean {
   return !!t.closest?.('[role="dialog"], [role="alertdialog"], [role="menu"]')
@@ -49,7 +67,10 @@ export function practiceKeyAction(e: KeyInput): PracticeAction | null {
 
   switch (e.key) {
     case ' ':
-      if (SPACE_TAGS.has(tag) || SPACE_ROLES.has(role) || ARROW_ROLES.has(role))
+      if (
+        !e.pointerFocus &&
+        (SPACE_TAGS.has(tag) || SPACE_ROLES.has(role) || ARROW_ROLES.has(role))
+      )
         return null
       return 'toggle'
     case 'ArrowLeft':
@@ -62,6 +83,25 @@ export function practiceKeyAction(e: KeyInput): PracticeAction | null {
     case '+':
     case '=':
       return 'faster'
+    case '[':
+      return 'loopStart'
+    case ']':
+      return 'loopEnd'
+    case 'w':
+    case 'W':
+      return 'wait'
+    case 'm':
+    case 'M':
+      return 'metronome'
+    case 'f':
+    case 'F':
+      return 'fullscreen'
+    case '?':
+      return 'help'
+    case 'Enter':
+      if (!e.pointerFocus && (SPACE_TAGS.has(tag) || ENTER_ROLES.has(role)))
+        return null
+      return 'confirm'
     default:
       return null
   }

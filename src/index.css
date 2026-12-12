@@ -157,3 +157,12 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* alphaTab's tab: digits keep a dark halo, so the cursor gliding behind them never
+   runs through a number (alphaTab writes stroke:none inline, hence !important) */
+.tab-surface svg text {
+  paint-order: stroke fill;
+  stroke: var(--surface) !important;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
