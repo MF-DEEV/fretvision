@@ -4,11 +4,18 @@ import type { NoteCheck } from '../../hand/fingerCheck'
 import { drawNeck, drawNotes, type NotesToShow } from '../drawOverlay'
 import { layoutNotes } from '../dotLayout'
 import { notePoint, stringFrame } from '../neckGeometry'
+import { entrance, ENTER_MS, noteName } from '../overlayParts'
 import { H_TRUE } from './synthetic'
 
 // Records what the overlay draws: circles, line segments (with their opacity), mirrored text
 function recorder() {
-  const arcs: { x: number; y: number; r: number; full: boolean }[] = []
+  const arcs: {
+    x: number
+    y: number
+    r: number
+    full: boolean
+    alpha: number
+  }[] = []
   const strokes: { pts: number[][]; alpha: number }[] = []
   const texts: { text: string; mirrored: boolean }[] = []
   let path: number[][] = []
@@ -28,7 +35,13 @@ function recorder() {
     moveTo: (x: number, y: number) => path.push([x, y]),
     lineTo: (x: number, y: number) => path.push([x, y]),
     arc: (x: number, y: number, r: number, a0: number, a1: number) =>
-      arcs.push({ x, y, r, full: Math.abs(a1 - a0 - 2 * Math.PI) < 1e-9 }),
+      arcs.push({
+        x,
+        y,
+        r,
+        full: Math.abs(a1 - a0 - 2 * Math.PI) < 1e-9,
+        alpha: ctx.globalAlpha,
+      }),
     stroke: () => {
       if (path.length) strokes.push({ pts: path, alpha: ctx.globalAlpha })
     },
@@ -203,5 +216,88 @@ describe('drawNeck', () => {
       now += 2000
       expect(draw('locked')).toBeCloseTo(1, 5)
     })
+  })
+})
+
+// settings "Na gryfie": the optional parts, all off-by-default ones leave the old picture
+describe('overlay options', () => {
+  it('can leave out the string lines and add the fret numbers', () => {
+    const plain = recorder()
+    const opts = recorder()
+    drawNeck(plain.ctx, H_TRUE, 'locked', 2)
+    drawNeck(opts.ctx, H_TRUE, 'locked', 2, undefined, {
+      stringLines: false,
+      fretNumbers: true,
+    })
+    expect(plain.texts).toHaveLength(0)
+    expect(opts.strokes.length).toBe(plain.strokes.length - 72)
+    expect(opts.texts.map((t) => t.text)).toEqual(['3', '5', '7', '9', '12'])
+  })
+  it('keeps the fret numbers readable in the mirror and off the hand', () => {
+    const rec = recorder()
+    const cover = Array.from({ length: 12 }, (_, i) => (i === 4 ? 0.6 : 0))
+    drawNeck(
+      rec.ctx,
+      H_TRUE,
+      'locked',
+      2,
+      { cover },
+      {
+        fretNumbers: true,
+        mirror: true,
+      },
+    )
+    // fret space 5 is under the hand
+    expect(rec.texts.map((t) => t.text)).toEqual(['3', '7', '9', '12'])
+    expect(rec.texts.every((t) => t.mirrored)).toBe(true)
+  })
+  it('drops the finger numbers and writes note names when asked', () => {
+    const rec = recorder()
+    drawNotes(rec.ctx, H_TRUE, notes, false, null, 0, {
+      fingerNumbers: false,
+      noteNames: true,
+    })
+    // 1/7 = B4, 6/0 = E2, 3/5 = C4
+    expect(rec.texts.map((t) => t.text)).toEqual(['B', 'E', 'C'])
+  })
+  it('names notes in the guitar tuning', () => {
+    const up4 = [68, 63, 59, 54, 49, 44]
+    expect(noteName(6, 0)).toBe('E')
+    expect(noteName(6, 0, up4)).toBe('G#')
+    expect(noteName(2, 1, up4)).toBe('E')
+  })
+  it('dims the dots to the given opacity while unsure, and draws none at 0', () => {
+    const rec = recorder()
+    drawNotes(rec.ctx, H_TRUE, notes, false, null, 0, { alpha: 0.2 })
+    expect(Math.max(...rec.arcs.map((a) => a.alpha))).toBeCloseTo(0.2, 9)
+    const none = recorder()
+    drawNotes(none.ctx, H_TRUE, notes, false, null, 0, { alpha: 0 })
+    expect(none.arcs).toHaveLength(0)
+  })
+  it('fades new dots in while the next ring stays', () => {
+    const rec = recorder()
+    drawNotes(rec.ctx, H_TRUE, notes, false, null, 1000, { appearedAt: 1000 })
+    const alphas = rec.arcs.map((a) => a.alpha)
+    expect(Math.min(...alphas)).toBe(0) // the dots of this beat start invisible
+    expect(Math.max(...alphas)).toBe(1) // the ring for the next one does not
+  })
+})
+
+describe('entrance', () => {
+  it('grows without overshoot and settles by the end', () => {
+    let prev = 0
+    for (let t = 0; t <= 400; t += 10) {
+      const { scale } = entrance(t, false)
+      expect(scale).toBeGreaterThanOrEqual(prev)
+      expect(scale).toBeLessThanOrEqual(1)
+      prev = scale
+    }
+    expect(entrance(ENTER_MS, false).scale).toBeGreaterThan(0.97)
+    expect(entrance(0, false).alpha).toBe(0)
+  })
+  it('only fades with reduced motion, and is whole when unknown', () => {
+    expect(entrance(60, true)).toEqual({ scale: 1, alpha: 0.5 })
+    expect(entrance(Infinity, false)).toEqual({ scale: 1, alpha: 1 })
+    expect(entrance(Number.NaN, false)).toEqual({ scale: 1, alpha: 1 })
   })
 })

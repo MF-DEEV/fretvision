@@ -44,6 +44,8 @@ import { lastSong } from '../app/lastSong'
 import { usePalette } from '../app/palette-context'
 import { modKey } from '../app/platform'
 import { useSongs } from '../app/songs-context'
+import { SongStats } from '../progress/SongStats'
+import { SettingsButton } from '../settings/SettingsButton'
 import {
   practicePath,
   sharedTitleName,
@@ -94,6 +96,7 @@ export default function LibraryPage() {
             </Kbd>
           </Press>
         </AnimateIcon>
+        <SettingsButton className="md:hidden" />
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -290,6 +293,7 @@ function SongRow({
                   data-slot="song-meta"
                   className="flex shrink-0 items-center gap-4"
                 >
+                  <SongStats songId={song.id} />
                   {song.tempo !== null && (
                     <span className="flex w-10 flex-col items-end font-mono tabular-nums">
                       <span className="sr-only">{`, ${song.tempo} BPM`}</span>
