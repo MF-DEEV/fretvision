@@ -1,16 +1,15 @@
-'use client';
+'use client'
 
-import * as React from 'react';
-import { motion, type Variants } from 'motion/react';
+import { motion, type Variants } from 'motion/react'
 
 import {
   getVariants,
   useAnimateIconContext,
   IconWrapper,
   type IconProps,
-} from '@animate-ui/react/icons';
+} from '@animate-ui/react/icons'
 
-type Layers01Props = IconProps<keyof typeof animations>;
+type Layers01Props = IconProps<keyof typeof animations>
 
 const animations = {
   default: {
@@ -41,11 +40,11 @@ const animations = {
       },
     },
   } satisfies Record<string, Variants>,
-} as const;
+} as const
 
 function IconComponent({ size, ...props }: Layers01Props) {
-  const { controls } = useAnimateIconContext();
-  const variants = getVariants(animations);
+  const { controls } = useAnimateIconContext()
+  const variants = getVariants(animations)
 
   return (
     <motion.svg
@@ -83,11 +82,11 @@ function IconComponent({ size, ...props }: Layers01Props) {
         animate={controls}
       />
     </motion.svg>
-  );
+  )
 }
 
 function Layers01(props: Layers01Props) {
-  return <IconWrapper icon={IconComponent} {...props} />;
+  return <IconWrapper icon={IconComponent} {...props} />
 }
 
 export {
@@ -96,4 +95,4 @@ export {
   Layers01 as Layers01Icon,
   type Layers01Props,
   type Layers01Props as Layers01IconProps,
-};
+}

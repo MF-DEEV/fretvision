@@ -1,16 +1,15 @@
-'use client';
+'use client'
 
-import * as React from 'react';
-import { motion, type Variants } from 'motion/react';
+import { motion, type Variants } from 'motion/react'
 
 import {
   getVariants,
   useAnimateIconContext,
   IconWrapper,
   type IconProps,
-} from '@animate-ui/react/icons';
+} from '@animate-ui/react/icons'
 
-type RotateCcwProps = IconProps<keyof typeof animations>;
+type RotateCcwProps = IconProps<keyof typeof animations>
 
 const animations = {
   default: {
@@ -52,11 +51,11 @@ const animations = {
     path1: {},
     path2: {},
   } satisfies Record<string, Variants>,
-} as const;
+} as const
 
 function IconComponent({ size, ...props }: RotateCcwProps) {
-  const { controls } = useAnimateIconContext();
-  const variants = getVariants(animations);
+  const { controls } = useAnimateIconContext()
+  const variants = getVariants(animations)
 
   return (
     <motion.svg
@@ -105,11 +104,11 @@ function IconComponent({ size, ...props }: RotateCcwProps) {
         />
       </motion.g>
     </motion.svg>
-  );
+  )
 }
 
 function RotateCcw(props: RotateCcwProps) {
-  return <IconWrapper icon={IconComponent} {...props} />;
+  return <IconWrapper icon={IconComponent} {...props} />
 }
 
 export {
@@ -118,4 +117,4 @@ export {
   RotateCcw as RotateCcwIcon,
   type RotateCcwProps,
   type RotateCcwProps as RotateCcwIconProps,
-};
+}

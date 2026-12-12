@@ -5,7 +5,13 @@ import {
   type Vec2,
 } from '../geometry/fretboard'
 import type { NoteCheck } from '../hand/fingerCheck'
-import { drawNeck, drawNotes, type NotesToShow } from './drawOverlay'
+import {
+  drawNeck,
+  drawNotes,
+  type NeckOptions,
+  type NotesOptions,
+  type NotesToShow,
+} from './drawOverlay'
 import type { Backend } from './fretModel'
 import { TEMPLATE } from './refine'
 import { PointsFilter } from './oneEuro'
@@ -14,6 +20,17 @@ import type { FromWorker, ToWorker } from './visionWorker'
 
 // The neck as last seen: template mm -> camera px, for anything else that needs it
 export type NeckLock = { h: Homography; phase: TrackPhase; t: number }
+
+// What the overlay draws besides the dots, read every frame (settings "Na gryfie")
+export type OverlayDraw = Pick<NeckOptions, 'strings' | 'fretNumbers'> &
+  Pick<NotesOptions, 'fingerNumbers' | 'noteNames' | 'tuning'>
+
+const FLASH_MS = 450 // the outline's one flash when the neck is found
+const UNSURE_ALPHA = 0.2 // dots while the tracker holds the last position
+
+const reducedMotion = () =>
+  typeof matchMedia === 'function' &&
+  matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export type DetectionState =
   | { status: 'off' }
@@ -38,10 +55,14 @@ export function useFretDetection(
     mirror: RefObject<boolean>
     neck?: RefObject<NeckLock | null> // written on every tracker result
     checks?: RefObject<readonly NoteCheck[] | null> // finger verdicts drawn on the dots
+    options?: RefObject<OverlayDraw | null> // optional parts of the drawing
+    // the player is left-handed: frames are mirrored for the network and the tracker
+    // (they only know right-handed necks) and the points mirrored back
+    flip?: RefObject<boolean>
   },
 ) {
   const [state, setState] = useState<DetectionState>({ status: 'off' })
-  const { notes, mirror, neck: neckOut, checks } = overlay
+  const { notes, mirror, neck: neckOut, checks, options, flip } = overlay
 
   useEffect(() => {
     const video = videoRef.current
@@ -57,6 +78,9 @@ export function useFretDetection(
     let sentAt = 0
     let neck: Homography | null = null
     let phase: TrackPhase = 'searching'
+    let lockedAt = -Infinity
+    let shownNow: unknown = null
+    let nowSince = -Infinity
     let drawRaf = 0
     const smooth = new PointsFilter(26, {
       minCutoff: 1.2,
@@ -89,6 +113,8 @@ export function useFretDetection(
         ? (smooth.filter(m.points, sentAt / 1000) as Vec2[])
         : null
       neck = pts ? fitHomography(TEMPLATE, pts) : null
+      if (m.phase === 'locked' && phase === 'searching')
+        lockedAt = performance.now()
       phase = m.phase
       if (neckOut) neckOut.current = neck ? { h: neck, phase, t: sentAt } : null
       if ((sentAt - lastUi > 500 || m.phase !== lastPhase) && backend) {
@@ -117,7 +143,13 @@ export function useFretDetection(
         createImageBitmap(video)
           .then((bitmap) => {
             if (cancelled) return bitmap.close()
-            const msg: ToWorker = { type: 'frame', bitmap, width: w, height: h }
+            const msg: ToWorker = {
+              type: 'frame',
+              bitmap,
+              width: w,
+              height: h,
+              flip: flip?.current ?? false,
+            }
             worker.postMessage(msg, [bitmap])
           })
           .catch(() => {
@@ -134,9 +166,29 @@ export function useFretDetection(
       if (ctx) {
         ctx.clearRect(0, 0, canvas.width, canvas.height)
         if (neck) {
-          drawNeck(ctx, neck, phase, Math.max(2, canvas.width / 700))
-          if (notes.current && phase === 'locked')
-            drawNotes(ctx, neck, notes.current, mirror.current, checks?.current)
+          const t = performance.now()
+          const o = options?.current
+          drawNeck(ctx, neck, phase, Math.max(2, canvas.width / 700), {
+            strings: o?.strings,
+            fretNumbers: o?.fretNumbers,
+            mirror: mirror.current,
+            flash: reducedMotion() ? 0 : 1 - (t - lockedAt) / FLASH_MS,
+          })
+          const shown = notes.current
+          // locked: the dots; unsure ("Za szybko"): the same dots dimmed to 20%
+          if (shown && phase !== 'searching') {
+            if (shown.now !== shownNow) {
+              shownNow = shown.now
+              nowSince = t
+            }
+            drawNotes(ctx, neck, shown, mirror.current, checks?.current, t, {
+              fingerNumbers: o?.fingerNumbers,
+              noteNames: o?.noteNames,
+              tuning: o?.tuning,
+              alpha: phase === 'locked' ? 1 : UNSURE_ALPHA,
+              appearedAt: nowSince,
+            })
+          }
         }
       }
       drawRaf = requestAnimationFrame(draw)
@@ -155,7 +207,17 @@ export function useFretDetection(
       if (neckOut) neckOut.current = null
       canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
     }
-  }, [active, canvasRef, videoRef, notes, mirror, neckOut, checks])
+  }, [
+    active,
+    canvasRef,
+    videoRef,
+    notes,
+    mirror,
+    neckOut,
+    checks,
+    options,
+    flip,
+  ])
 
   return active ? state : ({ status: 'off' } as const)
 }

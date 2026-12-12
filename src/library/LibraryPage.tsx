@@ -41,6 +41,8 @@ import { BrandMark } from '../app/BrandMark'
 import { usePalette } from '../app/palette-context'
 import { modKey } from '../app/platform'
 import { useSongs } from '../app/songs-context'
+import { SongStats } from '../progress/SongStats'
+import { SettingsButton } from '../settings/SettingsButton'
 import {
   practicePath,
   sharedTitleName,
@@ -87,6 +89,7 @@ export default function LibraryPage() {
             </Kbd>
           </Press>
         </AnimateIcon>
+        <SettingsButton className="md:hidden" />
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -240,6 +243,8 @@ function SongRow({
                 <span className="ml-1 text-xs text-subtle">BPM</span>
               </span>
             )}
+            {/* practice record, only once there is one (src/progress) */}
+            <SongStats songId={song.id} />
           </Link>
         </Press>
         <AnimateIcon animateOnHover asChild>
