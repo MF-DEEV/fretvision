@@ -12,9 +12,11 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build"
+    "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build",
+    "tab": "bun scripts/tab.ts"
   },
   "dependencies": {
+    "@coderline/alphatab": "1.9.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
