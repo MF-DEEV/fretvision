@@ -868,7 +868,8 @@ const PracticeHeader = memo(function PracticeHeader({
           <AnimateIcon animateOnHover asChild>
             <SelectTrigger
               aria-label="Kamera"
-              className="min-w-0 flex-1 gap-2 md:w-48 md:flex-none xl:w-56"
+              // phones pick the camera in the settings sheet, the row has no room
+              className="hidden min-w-0 flex-1 gap-2 sm:flex md:w-48 md:flex-none xl:w-56"
             >
               <Camera size={18} className="shrink-0 text-muted-foreground" />
               <SelectValue placeholder="Brak kamery" />

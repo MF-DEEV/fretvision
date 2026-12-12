@@ -311,7 +311,7 @@ function HandSection() {
       <HandChoice />
       <p className="m-0 text-xs text-muted-foreground" aria-live="polite">
         {handedness === 'left'
-          ? 'Gryf w prawej ręce. Obraz trafia do modelu gryfu odbity, a palce sprawdzam na prawej dłoni.'
+          ? 'Gryf w prawej ręce. Model gryfu dostaje odbity obraz, a palce sprawdzam na prawej dłoni.'
           : 'Gryf w lewej ręce, struny szarpie prawa.'}
       </p>
     </section>

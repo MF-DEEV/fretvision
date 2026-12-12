@@ -103,6 +103,16 @@ export default function WelcomePage() {
     [],
   )
 
+  // a new step: the keyboard and the screen reader start at its title (the button that
+  // was pressed may be gone or disabled now)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const shownStep = useRef(step)
+  useEffect(() => {
+    if (shownStep.current === step) return
+    shownStep.current = step
+    titleRef.current?.focus({ preventScroll: true })
+  }, [step])
+
   const pct = ((step + 1) / STEPS.length) * 100
   return (
     <div className="relative flex h-svh flex-col items-center overflow-y-auto bg-background px-4 py-6 sm:pt-[10vh] sm:pb-10">
@@ -131,6 +141,8 @@ export default function WelcomePage() {
             </p>
             <h1
               id="wizard-title"
+              ref={titleRef}
+              tabIndex={-1}
               className="m-0 mt-1 text-xl font-semibold tracking-tight"
             >
               {TITLES[step]}
@@ -211,7 +223,7 @@ export default function WelcomePage() {
               </AnimateIcon>
             ) : (
               <AnimateIcon animateOnHover asChild>
-                <Button onClick={finish} autoFocus data-testid="wizard-finish">
+                <Button onClick={finish} data-testid="wizard-finish">
                   Przejdź do biblioteki
                   <ArrowRight01 size={18} />
                 </Button>
@@ -714,8 +726,8 @@ function DoneStep({ outcome }: { outcome: Outcome }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="m-0 text-sm text-muted-foreground">
-        Wybierz piosenkę w bibliotece. Wszystko, co tu ustawiłeś, zmienisz potem
-        w ustawieniach.
+        Wybierz piosenkę w bibliotece. Wszystko to zmienisz później w
+        ustawieniach.
       </p>
       <ul
         className="m-0 flex list-none flex-col gap-1 p-0"

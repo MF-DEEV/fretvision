@@ -131,7 +131,7 @@ function SummaryBody({
       'Mikrofon był wyłączony, więc nie mam z czego policzyć trafności. Włącz go przy następnym podejściu.'
   else if (!measured)
     note =
-      'Mikrofon nie usłyszał żadnej nuty, którą dałoby się ocenić. Zagraj trochę głośniej albo przysuń telefon.'
+      'Mikrofon nie usłyszał żadnej nuty, którą dałoby się ocenić. Zagraj głośniej albo usiądź bliżej mikrofonu.'
   else
     note = `Ocenione ${s.judged} z ${counted(s.visits, 'uderzenia', 'uderzeń', 'uderzeń')}: ${s.byMic} ze słuchu${
       s.byFingers ? `, ${s.byFingers} z kamery` : ''
