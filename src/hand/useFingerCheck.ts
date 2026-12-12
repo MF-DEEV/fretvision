@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { Fingered } from '../song/fingering'
+import { stringFrame } from '../vision/neckGeometry'
 import type { NeckLock } from '../vision/useFretDetection'
 import {
   DEFAULT_CHECK,
@@ -36,7 +37,7 @@ export type FingerFrame = {
 
 export type FingerCheckState =
   | { status: 'off' }
-  | { status: 'loading' }
+  | { status: 'loading'; loaded?: number; total?: number | null } // model download
   | { status: 'missing' }
   | { status: 'error'; message: string }
   | {
@@ -106,7 +107,7 @@ export function useFingerCheck(
       const mapped = locked
         ? mapHands(
             hands,
-            locked.h,
+            stringFrame(locked.h, locked.strings),
             {
               ...DEFAULT_TIP_MODEL,
               ...o.model,
@@ -200,6 +201,12 @@ export function useFingerCheck(
         if (cancelled) return
         const m = e.data
         if (m.type === 'missing') return setState({ status: 'missing' })
+        if (m.type === 'progress')
+          return setState({
+            status: 'loading',
+            loaded: m.loaded,
+            total: m.total,
+          })
         if (m.type === 'error') return fail(m.message)
         if (m.type === 'ready') {
           delegate = m.delegate

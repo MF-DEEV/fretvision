@@ -511,7 +511,15 @@ function NeckStatus({
     )
   switch (detection.status) {
     case 'loading':
-    case 'off':
+    case 'off': {
+      // the first time the model is downloaded: show how far it got
+      const pct =
+        detection.status === 'loading' && detection.total
+          ? Math.min(
+              99,
+              Math.round((100 * (detection.loaded ?? 0)) / detection.total),
+            )
+          : null
       return (
         <StatusLine testId="wizard-neck">
           <ShimmeringText
@@ -519,8 +527,14 @@ function NeckStatus({
             color="var(--muted)"
             shimmeringColor="var(--text)"
           />
+          {pct !== null && (
+            <span className="font-mono text-meta text-subtle tabular-nums">
+              {pct}%
+            </span>
+          )}
         </StatusLine>
       )
+    }
     case 'missing':
       return (
         <StatusLine testId="wizard-neck">

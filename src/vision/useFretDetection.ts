@@ -13,28 +13,30 @@ import {
   type NotesToShow,
 } from './drawOverlay'
 import type { Backend } from './fretModel'
+import { stringFrame, type StringShift } from './neckGeometry'
 import { TEMPLATE } from './refine'
 import { PointsFilter } from './oneEuro'
 import type { TrackPhase } from './tracker'
 import type { FromWorker, ToWorker } from './visionWorker'
 
-// The neck as last seen: template mm -> camera px, for anything else that needs it
-export type NeckLock = { h: Homography; phase: TrackPhase; t: number }
+// The neck as last seen: template mm -> camera px, for anything else that needs it;
+// strings: this view's string correction (stringFrame(h, strings) places things on strings)
+export type NeckLock = {
+  h: Homography
+  phase: TrackPhase
+  t: number
+  strings?: StringShift | null
+}
 
 // What the overlay draws besides the dots, read every frame (settings "Na gryfie")
-export type OverlayDraw = Pick<NeckOptions, 'strings' | 'fretNumbers'> &
+export type OverlayDraw = Pick<NeckOptions, 'stringLines' | 'fretNumbers'> &
   Pick<NotesOptions, 'fingerNumbers' | 'noteNames' | 'tuning'>
 
-const FLASH_MS = 450 // the outline's one flash when the neck is found
 const UNSURE_ALPHA = 0.2 // dots while the tracker holds the last position
-
-const reducedMotion = () =>
-  typeof matchMedia === 'function' &&
-  matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export type DetectionState =
   | { status: 'off' }
-  | { status: 'loading' }
+  | { status: 'loading'; loaded?: number; total?: number | null } // model download
   | { status: 'missing' }
   | { status: 'error'; message: string }
   | {
@@ -77,8 +79,9 @@ export function useFretDetection(
     let lastPhase: TrackPhase | null = null
     let sentAt = 0
     let neck: Homography | null = null
+    let strings: StringShift | null = null
+    let cover: number[] | null = null
     let phase: TrackPhase = 'searching'
-    let lockedAt = -Infinity
     let shownNow: unknown = null
     let nowSince = -Infinity
     let drawRaf = 0
@@ -95,6 +98,12 @@ export function useFretDetection(
       if (cancelled) return
       const m = e.data
       if (m.type === 'missing') return setState({ status: 'missing' })
+      if (m.type === 'progress')
+        return setState({
+          status: 'loading',
+          loaded: m.loaded,
+          total: m.total,
+        })
       if (m.type === 'error') {
         busy = false
         return setState({ status: 'error', message: m.message })
@@ -113,10 +122,11 @@ export function useFretDetection(
         ? (smooth.filter(m.points, sentAt / 1000) as Vec2[])
         : null
       neck = pts ? fitHomography(TEMPLATE, pts) : null
-      if (m.phase === 'locked' && phase === 'searching')
-        lockedAt = performance.now()
+      strings = m.strings
+      cover = m.cover
       phase = m.phase
-      if (neckOut) neckOut.current = neck ? { h: neck, phase, t: sentAt } : null
+      if (neckOut)
+        neckOut.current = neck ? { h: neck, phase, t: sentAt, strings } : null
       if ((sentAt - lastUi > 500 || m.phase !== lastPhase) && backend) {
         lastUi = sentAt
         lastPhase = m.phase
@@ -168,12 +178,18 @@ export function useFretDetection(
         if (neck) {
           const t = performance.now()
           const o = options?.current
-          drawNeck(ctx, neck, phase, Math.max(2, canvas.width / 700), {
-            strings: o?.strings,
-            fretNumbers: o?.fretNumbers,
-            mirror: mirror.current,
-            flash: reducedMotion() ? 0 : 1 - (t - lockedAt) / FLASH_MS,
-          })
+          drawNeck(
+            ctx,
+            neck,
+            phase,
+            Math.max(2, canvas.width / 700),
+            { strings, cover },
+            {
+              stringLines: o?.stringLines,
+              fretNumbers: o?.fretNumbers,
+              mirror: mirror.current,
+            },
+          )
           const shown = notes.current
           // locked: the dots; unsure ("Za szybko"): the same dots dimmed to 20%
           if (shown && phase !== 'searching') {
@@ -181,13 +197,21 @@ export function useFretDetection(
               shownNow = shown.now
               nowSince = t
             }
-            drawNotes(ctx, neck, shown, mirror.current, checks?.current, t, {
-              fingerNumbers: o?.fingerNumbers,
-              noteNames: o?.noteNames,
-              tuning: o?.tuning,
-              alpha: phase === 'locked' ? 1 : UNSURE_ALPHA,
-              appearedAt: nowSince,
-            })
+            drawNotes(
+              ctx,
+              stringFrame(neck, strings),
+              shown,
+              mirror.current,
+              checks?.current,
+              t,
+              {
+                fingerNumbers: o?.fingerNumbers,
+                noteNames: o?.noteNames,
+                tuning: o?.tuning,
+                alpha: phase === 'locked' ? 1 : UNSURE_ALPHA,
+                appearedAt: nowSince,
+              },
+            )
           }
         }
       }

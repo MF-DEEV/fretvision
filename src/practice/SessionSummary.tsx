@@ -214,10 +214,7 @@ function SummaryBody({
           aria-labelledby="hardest-title"
           className="flex flex-col gap-2"
         >
-          <h3
-            id="hardest-title"
-            className="m-0 text-xs font-medium tracking-wider text-subtle uppercase"
-          >
+          <h3 id="hardest-title" className="m-0 label-mono">
             Najtrudniejsze takty
           </h3>
           {s.hardest.length ? (

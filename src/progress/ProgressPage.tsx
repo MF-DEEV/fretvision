@@ -43,8 +43,7 @@ import { AccuracyMeter } from './SongStats'
 
 const ENTER = { duration: 0.26, ease: [0.23, 1, 0.32, 1] as const }
 const STAGGER_MS = 40
-const GROUP_LABEL =
-  'm-0 px-3 pb-2 text-xs font-medium tracking-wider text-subtle uppercase'
+const GROUP_LABEL = 'm-0 px-3 pb-2 label-mono'
 
 function nameOf(songs: SongEntry[], id: string) {
   const s = songs.find((x) => x.id === id)
@@ -164,7 +163,7 @@ function Totals({ data }: { data: ProgressData }) {
           transition={ENTER}
         >
           <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-3 md:p-4">
-            <dt className="text-xs text-subtle">{it.label}</dt>
+            <dt className="label-mono">{it.label}</dt>
             <dd
               className="m-0 font-mono text-2xl leading-none font-semibold tabular-nums"
               data-testid={it.testId}

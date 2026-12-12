@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { PageTransition } from '@/components/animate-ui/components/page-transition'
+import { BootDone } from './app/BrandMark'
 import { LibraryLayout } from './app/LibraryLayout'
 import { SongPalette } from './app/SongPalette'
 import { SongsProvider } from './app/SongsProvider'
@@ -34,6 +35,7 @@ export default function App() {
       <SongPalette>
         {/* above the transition: a navigation waits for the chunk on the old page */}
         <Suspense fallback={null}>
+          <BootDone />
           <PageTransition
             effect="slide"
             pageKey={pageKey}

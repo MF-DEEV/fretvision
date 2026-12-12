@@ -1,4 +1,5 @@
 // Song list helpers shared by the library, the palette and the practice screen
+import { parseShape, type SongShape } from './songShape'
 
 // what GET /api/songs returns (name, artist and tempo are newer, so optional)
 export type SongRef = {
@@ -7,6 +8,7 @@ export type SongRef = {
   name?: string
   artist?: string | null
   tempo?: number | null
+  shape?: unknown
 }
 
 export type SongEntry = {
@@ -14,17 +16,20 @@ export type SongEntry = {
   name: string
   artist: string | null
   tempo: number | null
+  shape?: SongShape // the neck fingerprint drawn in the library
 }
 
 const SEPARATOR = ' · '
 
 export function toEntry(ref: SongRef): SongEntry {
+  const shape = parseShape(ref.shape)
   if (ref.name !== undefined) {
     return {
       id: ref.id,
       name: ref.name,
       artist: ref.artist ?? null,
       tempo: ref.tempo ?? null,
+      ...(shape && { shape }),
     }
   }
   // older API: "Title · Artist" in one string

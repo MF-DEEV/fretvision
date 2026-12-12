@@ -8,7 +8,14 @@ import {
 } from '../geometry/fretboard'
 import type { NoteCheck } from '../hand/fingerCheck'
 import type { Fingered } from '../song/fingering'
-import { notePoint, stringGap, stringPointMm } from './neckGeometry'
+import {
+  dotRadius,
+  notePoint,
+  stringFrame,
+  stringPointMm,
+  type StringShift,
+} from './neckGeometry'
+import { entrance, FRET_MARKS, noteName } from './overlayParts'
 import { projectAll } from './refine'
 import type { TrackPhase } from './tracker'
 
@@ -23,10 +30,9 @@ const fx = (n: number) => fretDistance(n, CLASSICAL.scaleMm)
 // Optional parts of the neck drawing (settings "Na gryfie"); the defaults draw what the
 // overlay always drew
 export type NeckOptions = {
-  strings?: boolean // dashed string lines, default on
-  fretNumbers?: boolean // 3, 5, 7, 9, 12 beside the bass edge, default off
+  stringLines?: boolean // dashed lines on the measured strings, default on
+  fretNumbers?: boolean // 3, 5, 7, 9, 12 beside the bass string, default off
   mirror?: boolean // the canvas is mirrored with CSS: keep the numbers readable
-  flash?: number // 1..0 while the outline flashes after the neck was found
 }
 
 // Optional parts of the dots; the defaults draw what the overlay always drew
@@ -38,51 +44,31 @@ export type NotesOptions = {
   appearedAt?: number // when the current notes became "now" (their entrance)
 }
 
-export const FRET_MARKS = [3, 5, 7, 9, 12]
-const NOTE_NAMES = [
-  'C',
-  'C#',
-  'D',
-  'D#',
-  'E',
-  'F',
-  'F#',
-  'G',
-  'G#',
-  'A',
-  'A#',
-  'B',
-]
-const STANDARD_OPEN = [64, 59, 55, 50, 45, 40]
-
-export function noteName(
-  string: number,
-  fret: number,
-  tuning: readonly number[] = STANDARD_OPEN,
-): string {
-  const midi = (tuning[string - 1] ?? STANDARD_OPEN[string - 1]) + fret
-  return NOTE_NAMES[((midi % 12) + 12) % 12]
-}
-
-// The dot of a note that just became "now" grows in on a critically damped spring
-// (no overshoot, docs/DESIGN.md "bez podskakiwania"); with reduced motion it only fades
-export const ENTER_MS = 180
-export function entrance(
-  ageMs: number,
-  still: boolean,
-): { scale: number; alpha: number } {
-  if (!(ageMs >= 0) || !Number.isFinite(ageMs)) return { scale: 1, alpha: 1 }
-  if (still) return { scale: 1, alpha: Math.min(1, ageMs / 120) }
-  const w = 4.74 / ENTER_MS // reaches 95% at ENTER_MS
-  const x = w * ageMs
-  const s = 1 - (1 + x) * Math.exp(-x)
-  return { scale: 0.55 + 0.45 * s, alpha: Math.min(1, ageMs / 90) }
-}
-
 function line(ctx: CanvasRenderingContext2D, pts: [number, number][]) {
   ctx.beginPath()
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
   ctx.stroke()
+}
+
+// What the vision worker read off this view: the string correction (string lines) and
+// the share of each fret space the hand covers (lines there fade out, never on the skin)
+export type NeckView = {
+  strings?: StringShift | null
+  cover?: readonly number[] | null
+}
+
+// The outline flashes once when the neck is caught, then stays quiet (DESIGN.md); a
+// moment of 'unsure' in between is not a new catch, a gap in drawing (searching) is
+const FLASH_MS = 600
+const QUIET = 0.5
+let lockedAt = -Infinity
+let lastPhase: TrackPhase | null = null
+let lastDrawn = -Infinity
+
+// 1 where fret space f (1..12) is clear, 0 where the hand covers it
+const clear = (cover: NeckView['cover'], f: number) => {
+  const c = cover?.[Math.min(FRETS, Math.max(1, f)) - 1] ?? 0
+  return 1 - Math.min(1, Math.max(0, (c - 0.03) / 0.12))
 }
 
 export function drawNeck(
@@ -90,70 +76,69 @@ export function drawNeck(
   h: Homography,
   phase: TrackPhase,
   lw: number,
+  view?: NeckView,
   options: NeckOptions = {},
 ) {
-  const { strings = true, fretNumbers = false, mirror = false } = options
+  const { stringLines = true, fretNumbers = false, mirror = false } = options
   const pts = projectAll(h)
-  const base = phase === 'locked' ? 1 : 0.35
+  const t = performance.now()
+  const caught = lastPhase !== 'locked' && lastPhase !== 'unsure'
+  if (phase === 'locked' && (caught || t - lastDrawn > 250)) lockedAt = t
+  lastPhase = phase
+  lastDrawn = t
+  const still = reducedMotion?.matches ?? false
+  const flash = still ? 0 : Math.max(0, 1 - (t - lockedAt) / FLASH_MS)
+  const base = (phase === 'locked' ? 1 : 0.35) * (QUIET + (1 - QUIET) * flash)
+  const hs = stringFrame(h, view?.strings)
+  const cover = view?.cover
   ctx.lineCap = 'round'
-  ctx.globalAlpha = base
-  if (strings) {
-    ctx.setLineDash([lw * 3, lw * 3])
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'
-    ctx.lineWidth = lw * 0.6
+  ctx.setLineDash([lw * 3, lw * 3])
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+  ctx.lineWidth = lw * 0.6
+  for (let f = 1; f <= FRETS; f++) {
+    ctx.globalAlpha = stringLines ? base * clear(cover, f) : 0
+    if (!ctx.globalAlpha) continue
     for (let s = 1; s <= 6; s++)
       line(
         ctx,
-        Array.from({ length: 25 }, (_, i) =>
-          project(h, stringPointMm(s, (fx(FRETS) * i) / 24)),
+        [0, 1, 2].map((i) =>
+          project(
+            hs,
+            stringPointMm(s, fx(f - 1) + ((fx(f) - fx(f - 1)) * i) / 2),
+          ),
         ),
       )
-    ctx.setLineDash([])
   }
+  ctx.setLineDash([])
   ctx.strokeStyle = 'rgba(255,255,255,0.9)'
   ctx.lineWidth = lw
-  line(
-    ctx,
-    pts.filter((_, i) => i % 2 === 0),
-  )
-  line(
-    ctx,
-    pts.filter((_, i) => i % 2 === 1),
-  )
+  for (let f = 1; f <= FRETS; f++) {
+    ctx.globalAlpha = base * clear(cover, f)
+    if (!ctx.globalAlpha) continue
+    line(ctx, [pts[2 * f - 2], pts[2 * f]])
+    line(ctx, [pts[2 * f - 1], pts[2 * f + 1]])
+  }
   for (let f = 0; f <= FRETS; f++) {
     const heavy = f === 0 || f === 12
+    ctx.globalAlpha = base * Math.min(clear(cover, f), clear(cover, f + 1))
+    if (!ctx.globalAlpha) continue
     ctx.lineWidth = heavy ? lw * 1.8 : lw * 0.8
     ctx.strokeStyle = heavy ? '#ffffff' : 'rgba(255,255,255,0.7)'
     line(ctx, [pts[2 * f], pts[2 * f + 1]])
   }
-  // found: the outline flashes once, a wider white edge that fades out
-  const flash = Math.min(1, Math.max(0, options.flash ?? 0))
-  if (flash > 0) {
-    ctx.globalAlpha = 0.85 * flash
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = lw * (1 + 2.5 * flash)
-    line(
-      ctx,
-      pts.filter((_, i) => i % 2 === 0),
-    )
-    line(
-      ctx,
-      pts.filter((_, i) => i % 2 === 1),
-    )
-    line(ctx, [pts[0], pts[1]])
-    line(ctx, [pts[2 * FRETS], pts[2 * FRETS + 1]])
-  }
-  ctx.globalAlpha = base
-  if (fretNumbers) drawFretNumbers(ctx, h, lw, mirror)
+  if (fretNumbers) drawFretNumbers(ctx, hs, lw, mirror, base, cover)
   ctx.globalAlpha = 1
 }
 
-// small and quiet: in the middle of the fret space, just past the bass edge
+// small and quiet: in the middle of the fret space, one string gap past the bass
+// string, faded where the hand covers the neck like the lines
 function drawFretNumbers(
   ctx: CanvasRenderingContext2D,
   h: Homography,
   lw: number,
   mirror: boolean,
+  base: number,
+  cover: NeckView['cover'],
 ) {
   const size = Math.max(11, lw * 6)
   ctx.font = `600 ${Math.round(size)}px ui-monospace, SFMono-Regular, Menlo, monospace`
@@ -167,10 +152,12 @@ function drawFretNumbers(
     // one string gap beyond the bass string, away from the fretting fingers
     const at: [number, number] = [x, 2 * edge[1] - inner[1]]
     const [px, py] = project(h, at)
+    const alpha = 0.75 * base * clear(cover, f)
+    if (!alpha) continue
     ctx.save()
     ctx.translate(px, py)
     if (mirror) ctx.scale(-1, 1)
-    ctx.globalAlpha *= 0.75
+    ctx.globalAlpha = alpha
     ctx.lineWidth = Math.max(2, size * 0.22)
     ctx.strokeStyle = 'rgba(0,0,0,0.7)'
     ctx.strokeText(String(f), 0, 0)
@@ -261,7 +248,7 @@ export function drawNotes(
   // number instead (DESIGN.md, Zasady ruchu 7)
   for (const n of notes.next) {
     const [x, y] = notePoint(h, n.string, n.fret)
-    const r = Math.max(9, 0.5 * stringGap(h, n.fret))
+    const r = dotRadius(h, n.string, n.fret)
     const lw = Math.max(1.5, r * 0.16)
     ctx.lineWidth = lw + 2
     ctx.strokeStyle = 'rgba(0,0,0,0.45)'
@@ -299,7 +286,7 @@ export function drawNotes(
     const at = notePoint(h, n.string, n.fret)
     let x = at[0]
     const y = at[1]
-    const r0 = Math.max(9, 0.5 * stringGap(h, n.fret))
+    const r0 = dotRadius(h, n.string, n.fret)
     let r = r0 * enter.scale
     ctx.globalAlpha = layer * enter.alpha
     if (noteNames) drawNoteName(ctx, n, x, y, r0, mirror, tuning)

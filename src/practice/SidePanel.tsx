@@ -128,9 +128,7 @@ function NotesCard({
 }) {
   return (
     <section aria-label={title} data-testid={testId} data-beat={beat}>
-      <h3 className="m-0 mb-1.5 text-xs font-medium tracking-wide text-subtle uppercase">
-        {title}
-      </h3>
+      <h3 className="m-0 mb-1.5 label-mono">{title}</h3>
       <AutoHeight deps={[notes.length === 0]}>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
@@ -186,10 +184,7 @@ const SectionTabs = memo(function SectionTabs({
       aria-labelledby="sections-title"
       className="min-h-28 shrink overflow-y-auto p-4"
     >
-      <h2
-        id="sections-title"
-        className="m-0 mb-2 text-xs font-medium tracking-wide text-subtle uppercase"
-      >
+      <h2 id="sections-title" className="m-0 mb-2 label-mono">
         Sekcje
       </h2>
       <Tabs
@@ -298,9 +293,7 @@ export const SidePanel = memo(function SidePanel({
 
       <div className="flex shrink-0 flex-col gap-4 border-t border-line p-4">
         <div className="flex items-baseline justify-between">
-          <h2 className="m-0 text-xs font-medium tracking-wide text-subtle uppercase">
-            Chwyt
-          </h2>
+          <h2 className="m-0 label-mono">Chwyt</h2>
           <span className="font-mono text-xs text-subtle tabular-nums">
             takt {bar}
           </span>

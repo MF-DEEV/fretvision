@@ -30,7 +30,7 @@ import { practicePath } from '../library/songs'
 import { SettingsOpenContext } from '../settings/settings-context'
 import { SettingsSheet } from '../settings/SettingsSheet'
 import { practiceTarget } from './lastSong'
-import { BrandMark } from './BrandMark'
+import { BrandMark, Wordmark } from './BrandMark'
 import { songsOf, useSongs } from './songs-context'
 import { modKey } from './platform'
 
@@ -78,20 +78,22 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
   const here = (path: string) => (pathname === path ? 'page' : undefined)
 
   return (
-    <Sidebar collapsible="icon" aria-label="Nawigacja">
+    <Sidebar
+      collapsible="icon"
+      aria-label="Nawigacja"
+      className="[--brand-ink:var(--sidebar)]"
+    >
       <SidebarHeader className="h-16 justify-center border-b border-sidebar-border px-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
               tooltip="fretvision"
-              className="text-sidebar-foreground"
+              className="brand-hover gap-3 text-sidebar-foreground hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:p-2.5!"
             >
               <Link to="/" aria-label="fretvision, biblioteka">
-                <BrandMark />
-                <span className="text-base font-semibold tracking-tight">
-                  fretvision
-                </span>
+                <BrandMark small className="size-6!" />
+                <Wordmark className="h-[15px] w-auto! group-data-[collapsible=icon]:hidden" />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

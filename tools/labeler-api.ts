@@ -12,6 +12,7 @@ import {
   type FrameLabel,
   type LabelSummary,
 } from '../src/label/types.ts'
+import { songShape, type SongShape } from '../src/library/songShape.ts'
 
 const DATA = fileURLToPath(new URL('../ml/data', import.meta.url))
 const SONGS = fileURLToPath(new URL('../songs', import.meta.url))
@@ -23,6 +24,7 @@ type SongListItem = {
   name: string
   artist: string | null
   tempo: number | null // written BPM
+  shape: SongShape | null // where on the neck it is played, for the library
 }
 
 async function listSongs() {
@@ -42,6 +44,7 @@ async function listSongs() {
         name: title,
         artist: artist ?? null,
         tempo: tempo > 0 ? tempo : null,
+        shape: songShape(text),
       })
     }
   }

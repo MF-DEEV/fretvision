@@ -21,6 +21,7 @@ export type ToHandWorker =
 export type FromHandWorker =
   | { type: 'ready'; delegate: HandDelegate }
   | { type: 'missing' }
+  | { type: 'progress'; loaded: number; total: number | null }
   | { type: 'error'; message: string }
   | {
       type: 'hands'
@@ -50,6 +51,8 @@ scope.onmessage = async (e: MessageEvent<ToHandWorker>) => {
       detector = await createHandDetector({
         mode: 'VIDEO',
         delegate: msg.delegate,
+        onProgress: (loaded, total) =>
+          post({ type: 'progress', loaded, total }),
       })
       post({ type: 'ready', delegate: detector.delegate })
     } catch (err) {

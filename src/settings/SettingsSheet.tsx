@@ -50,7 +50,7 @@ export type ModelInfo = { detection: DetectionState; hand: FingerCheckState }
 
 const SECTION =
   'flex flex-col gap-2 border-b border-line px-4 py-5 last:border-b-0'
-const HEADING = 'm-0 text-xs font-medium tracking-wider text-subtle uppercase'
+const HEADING = 'm-0 label-mono'
 
 const OVERLAY_ROWS: {
   key: keyof OverlaySettings

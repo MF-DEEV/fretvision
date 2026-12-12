@@ -24,7 +24,14 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import type { LoopRange } from '../song/clock'
-import { ActionButton, Hint, StateDot, StateToggle } from './controls'
+import {
+  ActionButton,
+  ControlGroup,
+  Divider,
+  Hint,
+  StateDot,
+  StateToggle,
+} from './controls'
 import { TEMPO_MAX, TEMPO_MIN, TEMPO_STEP } from './keys'
 
 // One button whose icon turns from play into pause (DESIGN.md, kontrolki odtwarzania)
@@ -86,9 +93,11 @@ function TempoControl({
       <Tooltip>
         <TooltipTrigger asChild>
           <AnimateIcon animateOnHover asChild>
-            <span className="flex h-11 cursor-default items-center gap-1.5 text-sm text-muted-foreground">
+            <span className="flex h-11 cursor-default items-center gap-1.5 text-muted-foreground">
               <Gauge size={18} />
-              <span className="hidden sm:inline">Tempo</span>
+              <span className="hidden label-mono text-micro sm:inline">
+                Tempo
+              </span>
             </span>
           </AnimateIcon>
         </TooltipTrigger>
@@ -106,11 +115,11 @@ function TempoControl({
       />
       <span
         data-testid="tempo"
-        className="inline-flex w-11 items-baseline justify-end font-mono text-sm text-foreground tabular-nums"
+        className="inline-flex w-12 items-baseline justify-end font-mono text-row text-foreground tabular-nums"
         aria-hidden="true"
       >
         <SlidingNumber number={tempo} initiallyStable />
-        <span className="text-muted-foreground">%</span>
+        <span className="ml-0.5 text-xs text-subtle">%</span>
       </span>
     </div>
   )
@@ -192,7 +201,7 @@ function WaitSwitch({
       <TooltipTrigger asChild>
         <label
           htmlFor={id}
-          className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors duration-(--dur-micro) select-none hover:bg-raised hover:text-foreground has-data-[state=checked]:text-foreground"
+          className="flex h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors duration-(--dur-micro) select-none hover:bg-raised hover:text-foreground has-data-[state=checked]:text-foreground"
         >
           <Switch
             id={id}
@@ -234,7 +243,7 @@ export type TransportProps = {
 // Playback controls, every one with a tooltip naming its key
 export const Transport = memo(function Transport(p: TransportProps) {
   return (
-    <footer className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t bg-surface px-2 py-2 md:px-4">
+    <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t bg-surface px-2 py-2 md:gap-x-4 md:px-4">
       <div className="flex items-center gap-1">
         <ActionButton
           label="Poprzednia nuta"
@@ -259,6 +268,8 @@ export const Transport = memo(function Transport(p: TransportProps) {
         </ActionButton>
       </div>
 
+      <Divider className="hidden h-7 md:block" />
+
       <LoopControl
         loop={p.loop}
         onToggle={p.onLoopToggle}
@@ -266,13 +277,17 @@ export const Transport = memo(function Transport(p: TransportProps) {
       />
       <TempoControl tempo={p.tempo} onTempo={p.onTempo} />
 
-      <div className="flex items-center gap-1">
+      <Divider className="hidden h-7 md:block" />
+
+      <ControlGroup label="Pomoc w graniu">
         <WaitSwitch
           on={p.waitMode}
           onChange={p.onWaitMode}
           disabled={p.disabled}
         />
+        <Divider />
         <StateToggle
+          grouped
           label="Metronom"
           hint="Metronom"
           shortcut="M"
@@ -282,7 +297,9 @@ export const Transport = memo(function Transport(p: TransportProps) {
           onPressedChange={p.onMetronome}
           icon={<Timer size={18} />}
         />
+        <Divider />
         <StateToggle
+          grouped
           label="Odliczanie"
           hint="Odliczanie 1-2-3-4 przed startem"
           testId="count-in-toggle"
@@ -291,7 +308,7 @@ export const Transport = memo(function Transport(p: TransportProps) {
           onPressedChange={p.onCountIn}
           icon={<Hourglass size={18} />}
         />
-      </div>
+      </ControlGroup>
 
       <div className="ml-auto flex items-center gap-1">
         <ActionButton

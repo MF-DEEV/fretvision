@@ -10,3 +10,9 @@ export function practiceTarget(songs: SongEntry[]): SongEntry | null {
   const last = loadString(LAST_SONG_KEY)
   return songs.find((s) => s.id === last) ?? songs[0] ?? null
 }
+
+// the song practised last, only if it is still in the library (no fallback)
+export function lastSong(songs: SongEntry[]): SongEntry | null {
+  const last = loadString(LAST_SONG_KEY)
+  return songs.find((s) => s.id === last) ?? null
+}

@@ -40,28 +40,32 @@ export function SongStats({
   return (
     <span
       className={cn(
-        'flex shrink-0 items-center gap-3 font-mono text-sm tabular-nums',
+        'flex shrink-0 flex-col items-end font-mono tabular-nums',
         className,
       )}
       data-testid="song-stats"
     >
       <span className="sr-only">
         {p.best === null
-          ? `${sessions}, trafność jeszcze niezmierzona`
-          : `${sessions}, najlepsza trafność ${percent(p.best)}`}
+          ? `, ${sessions}, trafność jeszcze niezmierzona`
+          : `, ${sessions}, najlepsza trafność ${percent(p.best)}`}
       </span>
-      <span aria-hidden="true" className="hidden text-xs text-subtle sm:inline">
+      <span
+        aria-hidden="true"
+        className="flex items-center gap-1.5 text-row leading-tight text-foreground"
+      >
+        {p.best === null ? (
+          <span className="text-meta text-subtle">bez oceny</span>
+        ) : (
+          <>
+            <AccuracyMeter value={p.best} />
+            {percent(p.best)}
+          </>
+        )}
+      </span>
+      <span aria-hidden="true" className="label-mono text-micro leading-tight">
         {sessions}
       </span>
-      {p.best !== null && (
-        <span
-          aria-hidden="true"
-          className="flex items-center gap-1.5 text-muted-foreground"
-        >
-          <AccuracyMeter value={p.best} />
-          <span className="w-9 text-right">{percent(p.best)}</span>
-        </span>
-      )}
     </span>
   )
 }

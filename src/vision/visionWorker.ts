@@ -1,6 +1,7 @@
 // Runs the network, GPU rectification and tracking off the main thread
 import type { Vec2 } from '../geometry/fretboard'
 import { loadFretModel, type FretModel } from './fretModel'
+import type { StringShift } from './neckGeometry'
 import { FretTracker, type TrackPhase } from './tracker'
 import { createGLWarp, type GLWarp } from './warpGL'
 
@@ -18,8 +19,16 @@ export type ToWorker =
 export type FromWorker =
   | { type: 'ready'; backend: FretModel['backend'] }
   | { type: 'missing' }
+  | { type: 'progress'; loaded: number; total: number | null }
   | { type: 'error'; message: string }
-  | { type: 'result'; phase: TrackPhase; points: Vec2[] | null; ms: number }
+  | {
+      type: 'result'
+      phase: TrackPhase
+      points: Vec2[] | null
+      strings: StringShift | null
+      cover: number[] | null
+      ms: number
+    }
 
 let model: FretModel | null = null
 let gl: GLWarp | null = null
@@ -58,7 +67,9 @@ scope.onmessage = async (e: MessageEvent<ToWorker>) => {
     try {
       const meta = await fetch('/models/fretboard.json')
       if (!meta.ok) return post({ type: 'missing' })
-      model = await loadFretModel()
+      model = await loadFretModel('/models', (loaded, total) =>
+        post({ type: 'progress', loaded, total }),
+      )
       gl = createGLWarp()
       tracker = new FretTracker(async () => {
         if (!model || !current) return null
@@ -106,6 +117,9 @@ scope.onmessage = async (e: MessageEvent<ToWorker>) => {
         flip && res.points
           ? res.points.map(([x, y]) => [w - x, y] as Vec2)
           : res.points,
+      // template-space readings: the same whichever way the frame was turned
+      strings: res.strings,
+      cover: res.cover,
       ms: performance.now() - t0,
     })
   } catch (err) {
