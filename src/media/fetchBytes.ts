@@ -2,13 +2,18 @@
 // real progress. total is null when the server sends no Content-Length.
 export type Progress = (loaded: number, total: number | null) => void
 
+// A missing file under a single-page-app server comes back as index.html with status 200
+export function isFile(res: Response): boolean {
+  return res.ok && !res.headers.get('Content-Type')?.startsWith('text/html')
+}
+
 export async function fetchBytes(
   url: string,
   onProgress?: Progress,
   everyMs = 100,
 ): Promise<Uint8Array> {
   const res = await fetch(url)
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`)
+  if (!isFile(res)) throw new Error(`HTTP ${res.status}, no file: ${url}`)
   const total = Number(res.headers.get('Content-Length')) || null
   if (!res.body || !onProgress) return new Uint8Array(await res.arrayBuffer())
   const reader = res.body.getReader()
