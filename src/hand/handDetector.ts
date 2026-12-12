@@ -4,6 +4,7 @@ import classicLoader from '@mediapipe/tasks-vision/vision_wasm_internal.js?url'
 import classicWasm from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url'
 import moduleLoader from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url'
 import moduleWasm from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url'
+import { fetchBytes, type Progress } from '../media/fetchBytes'
 import type { DetectedHand } from './fingertips'
 
 export const HAND_MODEL_URL = '/models/hand_landmarker.task'
@@ -40,15 +41,17 @@ export async function createHandDetector(
     delegate?: HandDelegate
     numHands?: number
     modelUrl?: string
+    onProgress?: Progress // download of the model; without it MediaPipe fetches it
   } = {},
 ): Promise<HandDetector> {
   const mode = opts.mode ?? 'VIDEO'
+  const url = opts.modelUrl ?? HAND_MODEL_URL
+  const buffer = opts.onProgress ? await fetchBytes(url, opts.onProgress) : null
   const make = (delegate: HandDelegate) =>
     HandLandmarker.createFromOptions(fileset(), {
-      baseOptions: {
-        modelAssetPath: opts.modelUrl ?? HAND_MODEL_URL,
-        delegate,
-      },
+      baseOptions: buffer
+        ? { modelAssetBuffer: buffer, delegate }
+        : { modelAssetPath: url, delegate },
       runningMode: mode,
       numHands: opts.numHands ?? 2,
       // the fretting hand is half hidden behind the neck, so accept weaker detections

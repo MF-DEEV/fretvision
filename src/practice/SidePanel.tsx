@@ -128,7 +128,7 @@ function NotesCard({
 }) {
   return (
     <section aria-label={title} data-testid={testId} data-beat={beat}>
-      <h3 className="m-0 mb-1.5 text-xs font-medium tracking-wide text-subtle uppercase">
+      <h3 className="m-0 mb-1.5 font-mono text-[11px] font-medium tracking-[0.08em] text-subtle uppercase">
         {title}
       </h3>
       <AutoHeight deps={[notes.length === 0]}>
@@ -188,7 +188,7 @@ const SectionTabs = memo(function SectionTabs({
     >
       <h2
         id="sections-title"
-        className="m-0 mb-2 text-xs font-medium tracking-wide text-subtle uppercase"
+        className="m-0 mb-2 font-mono text-[11px] font-medium tracking-[0.08em] text-subtle uppercase"
       >
         Sekcje
       </h2>
@@ -298,7 +298,7 @@ export const SidePanel = memo(function SidePanel({
 
       <div className="flex shrink-0 flex-col gap-4 border-t border-line p-4">
         <div className="flex items-baseline justify-between">
-          <h2 className="m-0 text-xs font-medium tracking-wide text-subtle uppercase">
+          <h2 className="m-0 font-mono text-[11px] font-medium tracking-[0.08em] text-subtle uppercase">
             Chwyt
           </h2>
           <span className="font-mono text-xs text-subtle tabular-nums">

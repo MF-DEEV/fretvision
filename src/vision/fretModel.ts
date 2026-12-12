@@ -2,6 +2,7 @@ import * as ort from 'onnxruntime-web/webgpu'
 import wasmMjs from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url'
 import wasmBin from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
 import { KEYPOINTS } from '../geometry/fretboard'
+import { fetchBytes, type Progress } from '../media/fetchBytes'
 import { decode, letterbox, type Detection, type ModelMeta } from './decode'
 
 // the WebGPU bundle runs on the asyncify build of the runtime
@@ -20,7 +21,10 @@ export type FretModel = {
   dispose: () => Promise<void>
 }
 
-export async function loadFretModel(base = '/models'): Promise<FretModel> {
+export async function loadFretModel(
+  base = '/models',
+  onProgress?: Progress, // download of the network weights
+): Promise<FretModel> {
   const meta = (await (
     await fetch(`${base}/fretboard.json`)
   ).json()) as ModelMeta
@@ -28,17 +32,18 @@ export async function loadFretModel(base = '/models'): Promise<FretModel> {
     throw new Error(
       `model has ${meta.keypoints} keypoints, expected ${KEYPOINTS}`,
     )
+  const weights = await fetchBytes(`${base}/fretboard.onnx`, onProgress)
   let session: ort.InferenceSession
   let backend: Backend = 'webgpu'
   try {
     if (!('gpu' in navigator)) throw new Error('no WebGPU')
-    session = await ort.InferenceSession.create(`${base}/fretboard.onnx`, {
+    session = await ort.InferenceSession.create(weights, {
       executionProviders: ['webgpu'],
     })
   } catch (err) {
     console.warn('WebGPU unavailable for the fretboard model, using WASM:', err)
     backend = 'wasm'
-    session = await ort.InferenceSession.create(`${base}/fretboard.onnx`, {
+    session = await ort.InferenceSession.create(weights, {
       executionProviders: ['wasm'],
     })
   }

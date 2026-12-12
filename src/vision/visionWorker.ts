@@ -12,6 +12,7 @@ export type ToWorker =
 export type FromWorker =
   | { type: 'ready'; backend: FretModel['backend'] }
   | { type: 'missing' }
+  | { type: 'progress'; loaded: number; total: number | null }
   | { type: 'error'; message: string }
   | { type: 'result'; phase: TrackPhase; points: Vec2[] | null; ms: number }
 
@@ -34,7 +35,9 @@ scope.onmessage = async (e: MessageEvent<ToWorker>) => {
     try {
       const meta = await fetch('/models/fretboard.json')
       if (!meta.ok) return post({ type: 'missing' })
-      model = await loadFretModel()
+      model = await loadFretModel('/models', (loaded, total) =>
+        post({ type: 'progress', loaded, total }),
+      )
       gl = createGLWarp()
       tracker = new FretTracker(async () => {
         if (!model || !current) return null

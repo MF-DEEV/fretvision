@@ -317,3 +317,30 @@
     transparent 60%
   );
 }
+
+/* Practice boot card: the only looping motion, and only while something loads */
+.boot-spin {
+  animation: boot-spin 900ms linear infinite;
+}
+@keyframes boot-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.boot-indeterminate {
+  animation: boot-slide 1.1s var(--ease-out-ui) infinite;
+}
+@keyframes boot-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-spin,
+  .boot-indeterminate {
+    animation: none !important;
+  }
+}
