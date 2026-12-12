@@ -31,3 +31,5 @@ ml/runs
 ml/data
 *.onnx
 *.pt
+__pycache__/
+*.pyc
