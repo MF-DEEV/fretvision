@@ -63,7 +63,11 @@ def summarize(run: Path) -> dict:
 
 
 def table(names: list[str] | None = None) -> None:
-    runs = sorted(RUNS.glob("loco-*")) if not names else [RUNS / f"loco-{n}" for n in names]
+    runs = (
+        sorted(p for p in RUNS.glob("loco-*") if p.is_dir())
+        if not names
+        else [RUNS / f"loco-{n}" for n in names]
+    )
     cols = [
         "right_fret",
         "ref_right",
@@ -85,7 +89,7 @@ def table(names: list[str] | None = None) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--name", help="config name (runs/loco-<name>)")
-    ap.add_argument("--folds", nargs="*", default=CLIPS)
+    ap.add_argument("--folds", nargs="*", default=CLIPS, choices=CLIPS)
     ap.add_argument("--stride", type=int, default=6, help="train frame stride per fold")
     ap.add_argument("--model", default="yolo26s-pose.pt")
     ap.add_argument("--imgsz", type=int, default=640)
