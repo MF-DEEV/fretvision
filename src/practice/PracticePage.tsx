@@ -216,7 +216,7 @@ export default function PracticePage() {
           />
           <StateToggle
             label="Gryf"
-            hint="Szukaj gryfu i rysuj palce"
+            hint="Szukaj gryfu i pokazuj palce"
             pressed={neck}
             onPressedChange={setNeck}
             icon={<Target01 size={18} />}
@@ -228,20 +228,19 @@ export default function PracticePage() {
             disabled={mic.state.status === 'starting'}
             onPressedChange={(on) => (on ? void mic.start() : mic.stop())}
             icon={micLive ? <Mic size={18} /> : <MicOff size={18} />}
+          />
+          <span
+            role="meter"
+            aria-label="Poziom mikrofonu"
+            aria-valuemin={0}
+            aria-valuemax={1}
+            className="block h-1.5 w-8 shrink-0 overflow-hidden rounded-full bg-line-strong sm:w-10 lg:w-14"
           >
             <span
-              role="meter"
-              aria-label="Poziom mikrofonu"
-              aria-valuemin={0}
-              aria-valuemax={1}
-              className="block h-1.5 w-8 overflow-hidden rounded-full bg-line-strong sm:w-10 lg:w-14"
-            >
-              <span
-                ref={meterRef}
-                className="block h-full origin-left scale-x-0 bg-foreground"
-              />
-            </span>
-          </StateToggle>
+              ref={meterRef}
+              className="block h-full origin-left scale-x-0 bg-foreground"
+            />
+          </span>
         </div>
       </header>
 

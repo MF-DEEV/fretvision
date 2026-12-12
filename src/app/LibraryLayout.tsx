@@ -117,7 +117,7 @@ function AppSidebar() {
               </NavButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <NavButton aria-disabled tooltip="Postępy: jeszcze ich nie liczę">
+              <NavButton aria-disabled tooltip="Postępy pojawią się później">
                 <ChartLine />
                 <span>Postępy</span>
               </NavButton>
@@ -136,7 +136,7 @@ function AppSidebar() {
         </p>
         <SidebarMenu>
           <SidebarMenuItem>
-            <NavButton aria-disabled tooltip="Ustawienia: jeszcze ich nie ma">
+            <NavButton aria-disabled tooltip="Ustawienia pojawią się później">
               <Settings02 />
               <span>Ustawienia</span>
             </NavButton>

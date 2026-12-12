@@ -99,7 +99,7 @@ export default function LibraryPage() {
           {state.status === 'ready' && state.songs.length === 0 && (
             <LibraryEmpty
               title="Biblioteka jest pusta"
-              description="Wrzuć plik .alphatex do folderu songs/public albo songs/private i sprawdź jeszcze raz. Import z Guitar Pro i zrzutów ekranu dopiero powstaje."
+              description="Wrzuć plik .alphatex do folderu songs/public albo songs/private i sprawdź jeszcze raz. Import z Guitar Pro i ze zrzutów ekranu dopiero powstaje."
               action="Sprawdź jeszcze raz"
               onAction={reload}
             />
@@ -213,10 +213,7 @@ function SongRow({
             )}
           </PageTransitionShared>
           {song.tempo !== null && (
-            <span
-              className="shrink-0 font-mono text-sm text-muted-foreground tabular-nums"
-              aria-label={`tempo ${song.tempo} uderzeń na minutę`}
-            >
+            <span className="shrink-0 font-mono text-sm text-muted-foreground tabular-nums">
               {song.tempo}
               <span className="ml-1 text-xs text-subtle">BPM</span>
             </span>

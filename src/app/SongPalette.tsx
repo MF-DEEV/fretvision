@@ -81,7 +81,7 @@ export function SongPalette({ children }: { children: ReactNode }) {
             <CommandEmpty className="px-4 py-8 text-muted-foreground">
               {state.status === 'loading'
                 ? 'Wczytuję piosenki…'
-                : 'Nic tu nie pasuje. Spróbuj samego tytułu albo nazwiska.'}
+                : 'Nic tu nie pasuje. Spróbuj samego tytułu albo wykonawcy.'}
             </CommandEmpty>
             {groups.pinned.length > 0 && (
               <CommandGroup heading="Przypięte">
