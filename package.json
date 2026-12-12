@@ -14,7 +14,8 @@
     "format:check": "prettier --check .",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build",
     "tab": "bun scripts/tab.ts",
-    "label": "vite --open /label.html"
+    "label": "vite --open /label.html",
+    "bench:audio": "bun scripts/audio-bench.ts"
   },
   "dependencies": {
     "@coderline/alphatab": "1.9.0",
