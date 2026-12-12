@@ -61,16 +61,21 @@ export function tuningSummary(t: Tuning): string {
   const s = commonShift(t)
   const parts: string[] = []
   if (s === null) parts.push(stringNames(t))
-  else if (s !== 0) parts.push(`${signed(s)} ${semitoneWord(Math.abs(s))}`)
-  if (t.cents !== 0) parts.push(`${signed(t.cents)} ct`)
+  else if (s !== 0)
+    parts.push(`${signed(s)} ${plural(s, 'półton', 'półtony', 'półtonów')}`)
+  if (t.cents !== 0)
+    parts.push(
+      `${signed(t.cents)} ${plural(t.cents, 'cent', 'centy', 'centów')}`,
+    )
   return parts.join(', ') || 'Standardowy'
 }
 
-function semitoneWord(n: number): string {
-  if (n === 1) return 'półton'
-  const last = n % 10
-  const teen = n % 100 >= 12 && n % 100 <= 14
-  return last >= 2 && last <= 4 && !teen ? 'półtony' : 'półtonów'
+function plural(n: number, one: string, few: string, many: string): string {
+  const a = Math.abs(n)
+  if (a === 1) return one
+  const last = a % 10
+  const teen = a % 100 >= 12 && a % 100 <= 14
+  return last >= 2 && last <= 4 && !teen ? few : many
 }
 
 // Collects what the microphone hears while the player plucks or strums the open

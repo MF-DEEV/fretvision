@@ -24,7 +24,8 @@ describe('stored tuning', () => {
   })
   it('describes it in a few words', () => {
     expect(tuningSummary(STANDARD)).toBe('Standardowy')
-    expect(tuningSummary(shiftedTuning(4, 14))).toBe('+4 półtony, +14 ct')
+    expect(tuningSummary(shiftedTuning(4, 14))).toBe('+4 półtony, +14 centów')
+    expect(tuningSummary(shiftedTuning(0, -3))).toBe('-3 centy')
     expect(tuningSummary(shiftedTuning(-1))).toBe('-1 półton')
     expect(tuningSummary(shiftedTuning(5))).toBe('+5 półtonów')
     const dropD = { open: [64, 59, 55, 50, 45, 38], cents: 0 }

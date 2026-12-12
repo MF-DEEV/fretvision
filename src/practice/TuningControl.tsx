@@ -60,10 +60,10 @@ export const TuningControl = memo(function TuningControl({
         <div>
           <h2 className="m-0 text-sm font-medium">Strój gitary</h2>
           <p className="m-0 mt-0.5 text-xs text-muted-foreground">
-            Według niego mikrofon sprawdza, czy zagrałeś właściwe nuty.
+            Mikrofon porównuje z nim to, co grasz.
           </p>
         </div>
-        <div className="flex items-baseline justify-between gap-3 rounded-lg border border-line px-3 py-2">
+        <div className="flex flex-col gap-0.5 rounded-lg border border-line px-3 py-2">
           <span data-testid="tuning-summary">{tuningSummary(shown)}</span>
           <span className="font-mono text-xs text-muted-foreground">
             {stringNames(shown)}

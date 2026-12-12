@@ -787,7 +787,7 @@ const PracticeHeader = memo(function PracticeHeader({
         />
         <StateToggle
           label="Gryf"
-          hint="Szukaj gryfu, pokazuj palce i sprawdzaj chwyt"
+          hint="Pokazuj palce na gryfie i sprawdzaj chwyt"
           pressed={neck}
           onPressedChange={setNeck}
           icon={<Target01 size={18} />}

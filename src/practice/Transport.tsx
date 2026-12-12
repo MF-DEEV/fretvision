@@ -206,7 +206,7 @@ function WaitSwitch({
           <span className="sm:hidden">Czekaj</span>
         </label>
       </TooltipTrigger>
-      <Hint label="Kursor stoi, dopóki nie zagrasz" shortcut="W" />
+      <Hint label="Kursor czeka, aż zagrasz" shortcut="W" />
     </Tooltip>
   )
 }

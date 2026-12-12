@@ -13,7 +13,7 @@ const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['[', ']'], label: 'Początek i koniec pętli w bieżącym takcie' },
   { keys: ['−', '+'], label: 'Tempo o 5%' },
   { keys: ['W'], label: 'Czekaj na mnie' },
-  { keys: ['Enter'], label: 'Zagrane, idź dalej (gdy kursor czeka)' },
+  { keys: ['Enter'], label: 'Przejdź dalej, gdy kursor czeka' },
   { keys: ['M'], label: 'Metronom' },
   { keys: ['F'], label: 'Obraz z kamery na pełnym ekranie' },
   { keys: ['?'], label: 'Ta lista' },
@@ -32,7 +32,7 @@ export function ShortcutsDialog({
         <DialogHeader>
           <DialogTitle>Skróty klawiszowe</DialogTitle>
           <DialogDescription>
-            Działają wszędzie na ekranie ćwiczenia, poza polami tekstowymi.
+            Działają na całym ekranie ćwiczenia, poza polami tekstowymi.
           </DialogDescription>
         </DialogHeader>
         <dl className="m-0 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5">

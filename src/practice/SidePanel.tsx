@@ -62,7 +62,7 @@ function FingerMark({ n, small }: { n: Fingered; small?: boolean }) {
 // A vertical slice of tab: six strings, the fret on each and the finger to use
 function NotesSlice({ notes }: { notes: readonly Fingered[] }) {
   if (!notes.length)
-    return <p className="m-0 py-1 text-sm text-subtle">Pauza, nic nie grasz</p>
+    return <p className="m-0 py-1 text-sm text-subtle">Pauza</p>
   return (
     <ol className="m-0 grid list-none gap-0.5 p-0" aria-label={spoken(notes)}>
       {STRING_NAMES.map((name, i) => {
