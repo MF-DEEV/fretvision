@@ -1,0 +1,227 @@
+.lab {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    'bar bar'
+    'list stage'
+    'status status';
+  height: 100%;
+}
+
+.lab-bar {
+  grid-area: bar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.lab-bar .brand {
+  margin-right: auto;
+}
+
+.lab-bar select {
+  max-width: 180px;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.seg button,
+.ghost,
+.msg {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.seg button + button {
+  border-left: 1px solid var(--line);
+}
+
+.seg button[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.ghost {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.seg button:focus-visible,
+.ghost:focus-visible,
+.frame-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.progress {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-list {
+  grid-area: list;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  padding: 4px;
+}
+
+.lab-list .empty {
+  color: var(--muted);
+  padding: 8px;
+  margin: 0;
+}
+
+.frame-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.frame-item:hover {
+  background: var(--bg);
+}
+
+.frame-item[aria-current='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.frame-item i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+
+.frame-item.done i {
+  background: #ffd60a;
+  border-color: #ffd60a;
+}
+
+.frame-item.auto i {
+  background: currentColor;
+}
+
+.frame-item.warn i {
+  border-color: #ff9f0a;
+  background: #ff9f0a;
+}
+
+.frame-item.muted i {
+  opacity: 0.35;
+  background: currentColor;
+}
+
+.lab-stage {
+  grid-area: stage;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+.lab-stage canvas {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.lab-notice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.lab-help {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: min(420px, calc(100% - 32px));
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(10 10 10 / 0.94);
+  line-height: 1.5;
+}
+
+.lab-help h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.lab-help p {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.lab-help dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+}
+
+.lab-help dt {
+  font-weight: 600;
+}
+
+.lab-help dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.lab-status {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 16px;
+  min-height: 40px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-status .hint {
+  color: var(--text);
+}
+
+.msg {
+  margin-left: auto;
+  border-radius: 8px;
+  color: var(--danger);
+  background: transparent;
+}
