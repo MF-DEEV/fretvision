@@ -17,8 +17,7 @@ import { EmptyNeck } from './EmptyNeck'
 import { PaletteContext } from './palette-context'
 import { songsOf, useSongs } from './songs-context'
 
-const HEADING =
-  '**:[[cmdk-group-heading]]:label-mono'
+const HEADING = '**:[[cmdk-group-heading]]:label-mono'
 
 // ⌘K / Ctrl+K anywhere: find a song and open it for practice
 export function SongPalette({ children }: { children: ReactNode }) {
