@@ -14,7 +14,9 @@ export type Step = {
   size?: string
 }
 
-const mb = (bytes: number) => (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)
+// megabytes with a Polish decimal comma: "7,8", "44"
+const mb = (bytes: number) =>
+  (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0).replace('.', ',')
 
 function modelStep(
   id: string,
