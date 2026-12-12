@@ -15,7 +15,8 @@
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build",
     "tab": "bun scripts/tab.ts",
     "label": "vite --open /label.html",
-    "models:hand": "bun scripts/fetch-hand-model.ts"
+    "models:hand": "bun scripts/fetch-hand-model.ts",
+    "bench:audio": "bun scripts/audio-bench.ts"
   },
   "dependencies": {
     "@animate-ui/react": "2.5.1",
