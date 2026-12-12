@@ -1,5 +1,6 @@
 // Runs the network, GPU rectification and tracking off the main thread
 import type { Vec2 } from '../geometry/fretboard'
+import { isFile } from '../media/fetchBytes'
 import { loadFretModel, type FretModel } from './fretModel'
 import type { StringShift } from './neckGeometry'
 import { FretTracker, type TrackPhase } from './tracker'
@@ -66,7 +67,7 @@ scope.onmessage = async (e: MessageEvent<ToWorker>) => {
   if (msg.type === 'init') {
     try {
       const meta = await fetch('/models/fretboard.json')
-      if (!meta.ok) return post({ type: 'missing' })
+      if (!isFile(meta)) return post({ type: 'missing' })
       model = await loadFretModel('/models', (loaded, total) =>
         post({ type: 'progress', loaded, total }),
       )

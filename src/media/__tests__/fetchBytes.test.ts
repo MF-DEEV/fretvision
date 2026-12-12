@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fetchBytes, fraction } from '../fetchBytes'
+import { fetchBytes, fraction, isFile } from '../fetchBytes'
 
 function serve(chunks: number[][], headers: Record<string, string> = {}) {
   const body = new ReadableStream<Uint8Array>({
@@ -43,6 +43,23 @@ describe('fetchBytes', () => {
       vi.fn(async () => new Response('no', { status: 404 })),
     )
     await expect(fetchBytes('/nope', () => {})).rejects.toThrow('404')
+  })
+
+  it('rejects the app page served in place of a missing file', async () => {
+    serve([[60, 33]], { 'Content-Type': 'text/html' })
+    await expect(fetchBytes('/models/x.onnx')).rejects.toThrow('no file')
+  })
+})
+
+describe('isFile', () => {
+  const res = (status: number, type?: string) =>
+    new Response('x', { status, headers: type ? { 'Content-Type': type } : {} })
+  it('accepts a real file and rejects errors and the app page', () => {
+    expect(isFile(res(200, 'application/json'))).toBe(true)
+    expect(isFile(res(200, 'application/octet-stream'))).toBe(true)
+    expect(isFile(res(200))).toBe(true)
+    expect(isFile(res(200, 'text/html; charset=utf-8'))).toBe(false)
+    expect(isFile(res(404, 'application/json'))).toBe(false)
   })
 })
 

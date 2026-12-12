@@ -4,7 +4,7 @@ import classicLoader from '@mediapipe/tasks-vision/vision_wasm_internal.js?url'
 import classicWasm from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url'
 import moduleLoader from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?url'
 import moduleWasm from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url'
-import { fetchBytes, type Progress } from '../media/fetchBytes'
+import { fetchBytes, isFile, type Progress } from '../media/fetchBytes'
 import type { DetectedHand } from './fingertips'
 
 export const HAND_MODEL_URL = '/models/hand_landmarker.task'
@@ -32,7 +32,7 @@ const fileset = () =>
 
 export async function hasHandModel(url = HAND_MODEL_URL): Promise<boolean> {
   const r = await fetch(url, { method: 'HEAD' }).catch(() => null)
-  return !!r && r.ok
+  return !!r && isFile(r)
 }
 
 export async function createHandDetector(
