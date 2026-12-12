@@ -63,6 +63,7 @@ export default function LibraryPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <title>Biblioteka · fretvision</title>
       <header className="flex h-16 shrink-0 items-center gap-2 border-b px-3 md:gap-3 md:px-5">
         <SidebarTrigger className="hidden md:inline-flex" />
         <BrandMark className="size-5 shrink-0 md:hidden" />

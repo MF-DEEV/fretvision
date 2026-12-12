@@ -497,6 +497,7 @@ export default function PracticePage() {
 
   return (
     <div className="flex h-svh flex-col bg-background">
+      <title>{`${name || 'Ćwiczenie'} · fretvision`}</title>
       <PracticeHeader
         songId={songId ?? ''}
         name={
