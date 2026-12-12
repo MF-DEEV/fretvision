@@ -36,10 +36,7 @@ function SheetOverlay({
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
-      className={cn(
-        'fixed inset-0 z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs',
-        className,
-      )}
+      className={cn('fixed inset-0 z-50 bg-black/70', className)}
       {...props}
     />
   )
@@ -76,7 +73,7 @@ function SheetContent({
               size="icon-sm"
             >
               <XIcon />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">Zamknij</span>
             </Button>
           </SheetPrimitive.Close>
         )}

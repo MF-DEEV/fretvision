@@ -1,0 +1,179 @@
+import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  MotionGrid,
+  MotionGridCells,
+  type Frames,
+} from '@animate-ui/react/primitives/motion-grid'
+import { ShimmeringText } from '@animate-ui/react/primitives/texts/shimmering'
+import { Button } from '@/components/ui/button'
+import type { CameraState } from '../media/useCamera'
+import type { MicState } from '../media/useMicLevel'
+import type { DetectionState } from '../vision/useFretDetection'
+
+const PILL =
+  'pointer-events-auto flex items-center gap-3 rounded-xl border border-line-strong bg-black/80 px-4 py-2.5 text-sm text-foreground'
+const SHIMMER = { color: 'var(--muted)', shimmeringColor: 'var(--text)' }
+const ENTER = { duration: 0.26, ease: [0.23, 1, 0.32, 1] as const }
+const EXIT = { duration: 0.18, ease: [0, 0, 0.58, 1] as const }
+const SCAN_MS = 4000
+
+// a column of dots sweeping across, like the network scanning the frame
+const SCAN: Frames = Array.from({ length: 4 }, (_, c) =>
+  Array.from({ length: 3 }, (_, r) => [c, r] as [number, number]),
+)
+
+function Notice({
+  id,
+  place,
+  children,
+  role = 'status',
+}: {
+  id: string
+  place: 'top' | 'center' | 'bottom'
+  children: React.ReactNode
+  role?: 'status' | 'alert'
+}) {
+  const from = place === 'top' ? -10 : place === 'bottom' ? 10 : 0
+  return (
+    <motion.div
+      key={id}
+      role={role}
+      initial={{ opacity: 0, y: from }}
+      animate={{ opacity: 1, y: 0, transition: ENTER }}
+      exit={{ opacity: 0, y: from, transition: EXIT }}
+      className={PILL}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
+// the grid sweeps only for the first seconds of a search, then the text alone stays
+function useScanning(searching: boolean) {
+  const [expired, setExpired] = useState(false)
+  const [wasSearching, setWasSearching] = useState(searching)
+  if (searching !== wasSearching) {
+    setWasSearching(searching)
+    setExpired(false)
+  }
+  useEffect(() => {
+    if (!searching) return
+    const t = setTimeout(() => setExpired(true), SCAN_MS)
+    return () => clearTimeout(t)
+  }, [searching])
+  return searching && !expired
+}
+
+const PHASE_SPOKEN = {
+  searching: 'Szukam gryfu',
+  locked: 'Gryf złapany',
+  unsure: 'Gryf się wymyka, trzymam ostatnią pozycję',
+} as const
+
+// Messages over the camera image: the stage stays calm, only state changes move
+export function StageNotices({
+  camera,
+  detection,
+  mic,
+  onRetryCamera,
+}: {
+  camera: CameraState
+  detection: DetectionState
+  mic: MicState
+  onRetryCamera: (() => void) | null
+}) {
+  const running = detection.status === 'running'
+  const searching = running && detection.phase === 'searching'
+  const unsure = running && detection.phase === 'unsure'
+  const scanning = useScanning(searching)
+
+  let bottom: React.ReactNode = null
+  if (detection.status === 'loading')
+    bottom = (
+      <Notice key="loading" id="loading" place="bottom">
+        <ShimmeringText text="Ładuję model gryfu…" {...SHIMMER} />
+      </Notice>
+    )
+  else if (searching)
+    bottom = (
+      <Notice key="searching" id="searching" place="bottom">
+        {scanning && (
+          <MotionGrid
+            gridSize={[4, 3]}
+            frames={SCAN}
+            duration={140}
+            className="gap-0.5"
+          >
+            <MotionGridCells className="size-1 rounded-full bg-foreground/20 transition-colors duration-150 data-[active=true]:bg-foreground" />
+          </MotionGrid>
+        )}
+        <ShimmeringText text="Szukam gryfu…" {...SHIMMER} />
+      </Notice>
+    )
+  else if (detection.status === 'missing')
+    bottom = (
+      <Notice key="missing" id="missing" place="bottom">
+        Brak modelu gryfu. Wytrenuj go i uruchom ml/export_onnx.py.
+      </Notice>
+    )
+  else if (detection.status === 'error')
+    bottom = (
+      <Notice key="model-error" id="model-error" place="bottom" role="alert">
+        Model gryfu nie działa: {detection.message}
+      </Notice>
+    )
+  else if (mic.status === 'error')
+    bottom = (
+      <Notice key="mic-error" id="mic-error" place="bottom" role="alert">
+        Mikrofon: {mic.message}
+      </Notice>
+    )
+
+  return (
+    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between p-4">
+      <div className="flex min-h-11 justify-center">
+        <AnimatePresence>
+          {unsure && (
+            <Notice key="unsure" id="unsure" place="top">
+              Za szybko, trzymam ostatnią pozycję
+            </Notice>
+          )}
+        </AnimatePresence>
+      </div>
+
+      <AnimatePresence>
+        {camera.status === 'starting' && (
+          <Notice key="camera-starting" id="camera-starting" place="center">
+            <ShimmeringText text="Włączam kamerę…" {...SHIMMER} />
+          </Notice>
+        )}
+        {camera.status === 'error' && (
+          <motion.div
+            key="camera-error"
+            role="alert"
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1, transition: ENTER }}
+            exit={{ opacity: 0, transition: EXIT }}
+            className="pointer-events-auto flex max-w-sm flex-col items-center gap-3 rounded-xl border border-line-strong bg-black/85 px-5 py-4 text-center text-sm"
+          >
+            <p className="m-0">{camera.message}</p>
+            {onRetryCamera && (
+              <Button variant="outline" onClick={onRetryCamera}>
+                Spróbuj ponownie
+              </Button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="flex min-h-11 justify-center">
+        <AnimatePresence mode="wait">{bottom}</AnimatePresence>
+      </div>
+
+      <p className="sr-only" aria-live="polite">
+        {running ? PHASE_SPOKEN[detection.phase] : ''}
+      </p>
+    </div>
+  )
+}
