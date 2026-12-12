@@ -7,14 +7,17 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import {
+  CLASSICAL,
   FRETS,
   KEYPOINTS,
   acrossNeck,
+  fretDistance,
   kpIndex,
   type NeckFit,
   type Pin,
   type Vec2,
 } from '../geometry/fretboard'
+import { stringFraction } from '../vision/neckGeometry'
 import {
   fitPins,
   fretLabel,
@@ -40,8 +43,6 @@ type Filter = 'key' | 'all' | 'review'
 const HIT_PX = 12
 const LOUPE = 200
 const LOUPE_ZOOM = 4
-// string inset from the edge as a fraction of neck width, nut -> 12th fret
-const STRING_INSET: [number, number] = [0.077, 0.097]
 
 type Editor = {
   pins: Pin[]
@@ -472,10 +473,8 @@ export default function LabelApp() {
           for (let i = 0; i < 6; i++) {
             ctx.beginPath()
             for (let f = 0; f <= FRETS; f++) {
-              const inset =
-                STRING_INSET[0] +
-                ((STRING_INSET[1] - STRING_INSET[0]) * f) / FRETS
-              const frac = inset + ((1 - 2 * inset) * i) / 5
+              const x0 = fretDistance(f, CLASSICAL.scaleMm)
+              const frac = stringFraction(6 - i, x0)
               const [x, y] = tf(acrossNeck(fit.h, f, frac))
               if (f === 0) ctx.moveTo(x, y)
               else ctx.lineTo(x, y)

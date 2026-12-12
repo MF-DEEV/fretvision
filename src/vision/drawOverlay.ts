@@ -8,7 +8,13 @@ import {
 } from '../geometry/fretboard'
 import type { NoteCheck } from '../hand/fingerCheck'
 import type { Fingered } from '../song/fingering'
-import { notePoint, stringGap, stringPointMm } from './neckGeometry'
+import {
+  dotRadius,
+  notePoint,
+  stringFrame,
+  stringPointMm,
+  type StringShift,
+} from './neckGeometry'
 import { projectAll } from './refine'
 import type { TrackPhase } from './tracker'
 
@@ -26,38 +32,76 @@ function line(ctx: CanvasRenderingContext2D, pts: [number, number][]) {
   ctx.stroke()
 }
 
+// What the vision worker read off this view: the string correction (string lines) and
+// the share of each fret space the hand covers (lines there fade out, never on the skin)
+export type NeckView = {
+  strings?: StringShift | null
+  cover?: readonly number[] | null
+}
+
+// The outline flashes once when the neck is caught, then stays quiet (DESIGN.md); a
+// moment of 'unsure' in between is not a new catch, a gap in drawing (searching) is
+const FLASH_MS = 600
+const QUIET = 0.5
+let lockedAt = -Infinity
+let lastPhase: TrackPhase | null = null
+let lastDrawn = -Infinity
+
+// 1 where fret space f (1..12) is clear, 0 where the hand covers it
+const clear = (cover: NeckView['cover'], f: number) => {
+  const c = cover?.[Math.min(FRETS, Math.max(1, f)) - 1] ?? 0
+  return 1 - Math.min(1, Math.max(0, (c - 0.03) / 0.12))
+}
+
 export function drawNeck(
   ctx: CanvasRenderingContext2D,
   h: Homography,
   phase: TrackPhase,
   lw: number,
+  view?: NeckView,
 ) {
   const pts = projectAll(h)
+  const t = performance.now()
+  const caught = lastPhase !== 'locked' && lastPhase !== 'unsure'
+  if (phase === 'locked' && (caught || t - lastDrawn > 250)) lockedAt = t
+  lastPhase = phase
+  lastDrawn = t
+  const still = reducedMotion?.matches ?? false
+  const flash = still ? 0 : Math.max(0, 1 - (t - lockedAt) / FLASH_MS)
+  const base = (phase === 'locked' ? 1 : 0.35) * (QUIET + (1 - QUIET) * flash)
+  const hs = stringFrame(h, view?.strings)
+  const cover = view?.cover
   ctx.lineCap = 'round'
-  ctx.globalAlpha = phase === 'locked' ? 1 : 0.35
   ctx.setLineDash([lw * 3, lw * 3])
   ctx.strokeStyle = 'rgba(255,255,255,0.35)'
   ctx.lineWidth = lw * 0.6
-  for (let s = 1; s <= 6; s++)
-    line(
-      ctx,
-      Array.from({ length: 25 }, (_, i) =>
-        project(h, stringPointMm(s, (fx(FRETS) * i) / 24)),
-      ),
-    )
+  for (let f = 1; f <= FRETS; f++) {
+    ctx.globalAlpha = base * clear(cover, f)
+    if (!ctx.globalAlpha) continue
+    for (let s = 1; s <= 6; s++)
+      line(
+        ctx,
+        [0, 1, 2].map((i) =>
+          project(
+            hs,
+            stringPointMm(s, fx(f - 1) + ((fx(f) - fx(f - 1)) * i) / 2),
+          ),
+        ),
+      )
+  }
   ctx.setLineDash([])
   ctx.strokeStyle = 'rgba(255,255,255,0.9)'
   ctx.lineWidth = lw
-  line(
-    ctx,
-    pts.filter((_, i) => i % 2 === 0),
-  )
-  line(
-    ctx,
-    pts.filter((_, i) => i % 2 === 1),
-  )
+  for (let f = 1; f <= FRETS; f++) {
+    ctx.globalAlpha = base * clear(cover, f)
+    if (!ctx.globalAlpha) continue
+    line(ctx, [pts[2 * f - 2], pts[2 * f]])
+    line(ctx, [pts[2 * f - 1], pts[2 * f + 1]])
+  }
   for (let f = 0; f <= FRETS; f++) {
     const heavy = f === 0 || f === 12
+    ctx.globalAlpha = base * Math.min(clear(cover, f), clear(cover, f + 1))
+    if (!ctx.globalAlpha) continue
     ctx.lineWidth = heavy ? lw * 1.8 : lw * 0.8
     ctx.strokeStyle = heavy ? '#ffffff' : 'rgba(255,255,255,0.7)'
     line(ctx, [pts[2 * f], pts[2 * f + 1]])
@@ -140,7 +184,7 @@ export function drawNotes(
   // number instead (DESIGN.md, Zasady ruchu 7)
   for (const n of notes.next) {
     const [x, y] = notePoint(h, n.string, n.fret)
-    const r = Math.max(9, 0.5 * stringGap(h, n.fret))
+    const r = dotRadius(h, n.string, n.fret)
     const lw = Math.max(1.5, r * 0.16)
     ctx.lineWidth = lw + 2
     ctx.strokeStyle = 'rgba(0,0,0,0.45)'
@@ -177,7 +221,7 @@ export function drawNotes(
     const at = notePoint(h, n.string, n.fret)
     let x = at[0]
     const y = at[1]
-    let r = Math.max(9, 0.5 * stringGap(h, n.fret))
+    let r = dotRadius(h, n.string, n.fret)
     const check = checks?.find((c) => sameNote(c.note, n))
     const age = check ? now - check.since : Infinity
     if (check?.verdict === 'correct') {
