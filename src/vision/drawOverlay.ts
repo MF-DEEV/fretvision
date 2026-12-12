@@ -8,13 +8,8 @@ import {
 } from '../geometry/fretboard'
 import type { NoteCheck } from '../hand/fingerCheck'
 import type { Fingered } from '../song/fingering'
-import {
-  dotRadius,
-  notePoint,
-  stringFrame,
-  stringPointMm,
-  type StringShift,
-} from './neckGeometry'
+import { cameraPxPerCss, drawSpot, layoutNotes, symbolSpot } from './dotLayout'
+import { stringFrame, stringPointMm, type StringShift } from './neckGeometry'
 import { entrance, FRET_MARKS, noteName } from './overlayParts'
 import { projectAll } from './refine'
 import type { TrackPhase } from './tracker'
@@ -239,6 +234,8 @@ export function drawNotes(
   const { fingerNumbers = true, noteNames = false, tuning } = options
   const layer = Math.min(1, Math.max(0, options.alpha ?? 1))
   if (layer <= 0) return
+  // sizes are in CSS px (dotLayout): readable from where the player sits
+  const lay = layoutNotes(h, notes, cameraPxPerCss(ctx))
   ctx.save()
   ctx.globalAlpha = layer
   ctx.textAlign = 'center'
@@ -246,9 +243,8 @@ export function drawNotes(
   // next notes: a ring that closes exactly when it is time to play, on a dark edge so
   // it reads on a bright wall too; with reduced motion a still ring with the finger
   // number instead (DESIGN.md, Zasady ruchu 7)
-  for (const n of notes.next) {
-    const [x, y] = notePoint(h, n.string, n.fret)
-    const r = dotRadius(h, n.string, n.fret)
+  for (const [i, n] of notes.next.entries()) {
+    const { x, y, r } = lay.next[i]
     const lw = Math.max(1.5, r * 0.16)
     ctx.lineWidth = lw + 2
     ctx.strokeStyle = 'rgba(0,0,0,0.45)'
@@ -260,6 +256,7 @@ export function drawNotes(
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.stroke()
+    if (!(still && n.finger > 0)) drawSpot(ctx, lay.next[i], x, y, r, true)
     if (still) {
       if (n.finger > 0 && fingerNumbers) {
         ctx.font = `700 ${Math.round(r * 1.1)}px ui-sans-serif, system-ui, sans-serif`
@@ -282,11 +279,11 @@ export function drawNotes(
   }
   // notes to play now: white dot with the finger number, open strings a hollow ring
   const enter = entrance(now - (options.appearedAt ?? -Infinity), still)
-  for (const n of notes.now) {
-    const at = notePoint(h, n.string, n.fret)
-    let x = at[0]
-    const y = at[1]
-    const r0 = dotRadius(h, n.string, n.fret)
+  for (const [i, n] of notes.now.entries()) {
+    const m = lay.now[i]
+    let x = m.x
+    const y = m.y
+    const r0 = m.r
     let r = r0 * enter.scale
     ctx.globalAlpha = layer * enter.alpha
     if (noteNames) drawNoteName(ctx, n, x, y, r0, mirror, tuning)
@@ -302,12 +299,23 @@ export function drawNotes(
       ctx.lineWidth = Math.max(1.5, r * 0.14)
       ctx.strokeStyle = '#000000'
       ctx.stroke()
-      glyph(ctx, 'check', x, y, r, mirror, '#000000', Math.max(2, r * 0.24))
+      drawSpot(ctx, m, x, y, r, false)
+      const s = symbolSpot(ctx, m, x, y, r, true)
+      glyph(
+        ctx,
+        'check',
+        s.x,
+        s.y,
+        s.r,
+        mirror,
+        '#000000',
+        Math.max(2, s.r * 0.24),
+      )
       continue
     }
     if (check?.verdict === 'wrong-place') {
       const p = age / 320
-      if (!still && p < 1) x += 6 * Math.sin(4 * Math.PI * p) * (1 - p)
+      if (!still && p < 1) x += 6 * m.css * Math.sin(4 * Math.PI * p) * (1 - p)
       ctx.beginPath()
       ctx.arc(x, y, r, 0, Math.PI * 2)
       ctx.lineWidth = Math.max(2, r * 0.22)
@@ -316,8 +324,28 @@ export function drawNotes(
       ctx.lineWidth = Math.max(1.5, r * 0.14)
       ctx.strokeStyle = '#ffffff'
       ctx.stroke()
-      glyph(ctx, 'cross', x, y, r, mirror, '#000000', Math.max(3, r * 0.34))
-      glyph(ctx, 'cross', x, y, r, mirror, '#ffffff', Math.max(1.5, r * 0.18))
+      drawSpot(ctx, m, x, y, r, false)
+      const s = symbolSpot(ctx, m, x, y, r, false)
+      glyph(
+        ctx,
+        'cross',
+        s.x,
+        s.y,
+        s.r,
+        mirror,
+        '#000000',
+        Math.max(3, s.r * 0.34),
+      )
+      glyph(
+        ctx,
+        'cross',
+        s.x,
+        s.y,
+        s.r,
+        mirror,
+        '#ffffff',
+        Math.max(1.5, s.r * 0.18),
+      )
       continue
     }
     ctx.beginPath()
@@ -329,6 +357,7 @@ export function drawNotes(
       ctx.lineWidth = Math.max(1.5, r * 0.14)
       ctx.strokeStyle = '#ffffff'
       ctx.stroke()
+      drawSpot(ctx, m, x, y, r, true)
       continue
     }
     ctx.fillStyle = '#ffffff'
@@ -336,10 +365,12 @@ export function drawNotes(
     ctx.lineWidth = Math.max(1.5, r * 0.14)
     ctx.strokeStyle = '#000000'
     ctx.stroke()
+    drawSpot(ctx, m, x, y, r, false)
     if (!fingerNumbers) continue
+    const s = symbolSpot(ctx, m, x, y, r, true)
     ctx.fillStyle = '#000000'
-    ctx.font = `700 ${Math.round(r * 1.25)}px ui-sans-serif, system-ui, sans-serif`
-    label(ctx, String(n.finger), x, y + r * 0.05, mirror)
+    ctx.font = `700 ${Math.round(s.r * 1.2)}px ui-sans-serif, system-ui, sans-serif`
+    label(ctx, String(n.finger), s.x, s.y + s.r * 0.05, mirror)
   }
   ctx.restore()
 }

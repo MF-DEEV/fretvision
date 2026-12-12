@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Homography } from '../../geometry/fretboard'
 import type { NoteCheck } from '../../hand/fingerCheck'
 import { drawNeck, drawNotes, type NotesToShow } from '../drawOverlay'
-import { dotRadius, notePoint, stringFrame } from '../neckGeometry'
+import { layoutNotes } from '../dotLayout'
+import { notePoint, stringFrame } from '../neckGeometry'
 import { entrance, ENTER_MS, noteName } from '../overlayParts'
 import { H_TRUE } from './synthetic'
 
@@ -82,19 +83,25 @@ describe('drawNotes', () => {
     expect(plain.texts.every((t) => !t.mirrored)).toBe(true)
     expect(mirrored.texts.every((t) => t.mirrored)).toBe(true)
   })
-  it('draws each note on its string spot with the dot radius, open strings by the nut', () => {
+  it('draws each note where the layout puts it: fretted notes on their exact spot', () => {
     const rec = recorder()
     drawNotes(rec.ctx, H_TRUE, notes, false, null, 0)
-    for (const n of [...notes.now, ...notes.next]) {
-      const [x, y] = notePoint(H_TRUE, n.string, n.fret)
-      const r = dotRadius(H_TRUE, n.string, n.fret)
+    const lay = layoutNotes(H_TRUE, notes, 1)
+    const all = [...notes.now, ...notes.next]
+    ;[...lay.now, ...lay.next].forEach((m, i) => {
       expect(
         rec.arcs.some(
           (a) =>
-            Math.hypot(a.x - x, a.y - y) < 1e-9 && Math.abs(a.r - r) < 1e-9,
+            Math.hypot(a.x - m.x, a.y - m.y) < 1e-9 &&
+            Math.abs(a.r - m.r) < 1e-9,
         ),
       ).toBe(true)
-    }
+      const n = all[i]
+      if (n.fret > 0) {
+        const [x, y] = notePoint(H_TRUE, n.string, n.fret)
+        expect(Math.hypot(m.x - x, m.y - y)).toBeLessThan(1e-9)
+      }
+    })
   })
   it('follows the live string correction when given the string frame', () => {
     const shift = { a: -1.5, b: 0.002 }

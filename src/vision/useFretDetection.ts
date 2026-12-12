@@ -46,6 +46,22 @@ export type DetectionState =
       phase: TrackPhase
     }
 
+// The overlay draws in camera px, but its backing store follows the screen: camera px
+// times the device px each one covers in the video box (object-fit: contain), so dots
+// and numbers stay sharp on a large or high-density screen
+function fitCanvas(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const c = ctx.canvas
+  const fit = Math.min(c.clientWidth / w, c.clientHeight / h) || 1
+  const k = Math.min(3, Math.max(1, fit * (globalThis.devicePixelRatio || 1)))
+  const bw = Math.round(w * k)
+  const bh = Math.round(h * k)
+  if (c.width !== bw || c.height !== bh) {
+    c.width = bw
+    c.height = bh
+  }
+  ctx.setTransform(bw / w, 0, 0, bh / h, 0, 0)
+}
+
 // Finds the neck with the network, then keeps it on the fret wires frame by frame;
 // the heavy work runs in a worker so the interface never waits for it
 export function useFretDetection(
@@ -145,10 +161,6 @@ export function useFretDetection(
         busy = true
         const w = video.videoWidth
         const h = video.videoHeight
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w
-          canvas.height = h
-        }
         sentAt = performance.now()
         createImageBitmap(video)
           .then((bitmap) => {
@@ -174,15 +186,18 @@ export function useFretDetection(
       if (cancelled) return
       const ctx = canvas.getContext('2d')
       if (ctx) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.clearRect(0, 0, canvas.width, canvas.height)
-        if (neck) {
+        const vw = video.videoWidth
+        if (neck && vw > 0) {
+          fitCanvas(ctx, vw, video.videoHeight)
           const t = performance.now()
           const o = options?.current
           drawNeck(
             ctx,
             neck,
             phase,
-            Math.max(2, canvas.width / 700),
+            Math.max(2, vw / 700),
             { strings, cover },
             {
               stringLines: o?.stringLines,
