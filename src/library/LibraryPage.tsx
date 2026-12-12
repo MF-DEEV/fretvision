@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link } from 'react-router'
 import { AnimateIcon } from '@animate-ui/react/icons'
@@ -16,6 +16,7 @@ import {
   PinnedListPinned,
   PinnedListTrigger,
   PinnedListUnpinned,
+  usePinnedList,
 } from '@animate-ui/react/primitives/pinned-list'
 import { PageTransitionShared } from '@/components/animate-ui/components/page-transition'
 import { Music3 } from '@/components/animate-ui/icons/hugeicons/music-3'
@@ -122,18 +123,23 @@ export default function LibraryPage() {
 function SongList({ songs }: { songs: SongEntry[] }) {
   const { pinned, togglePin } = useSongs()
   const groups = splitPinned(songs, pinned)
+  // the hover surface sits out a row's move between groups: a highlight inside a
+  // moving PinnedList item trips motion 15.0.2's layer budget (projectionDelta undefined)
+  const [moving, setMoving] = useState(false)
   const order = new Map(
     [...groups.pinned, ...groups.rest].map((s, i) => [s.id, i]),
   )
 
   return (
     <Highlight
+      disabled={moving}
       controlledItems
       hover
       className="inset-0 rounded-lg bg-raised"
       exitDelay={120}
     >
       <PinnedList onPinnedChange={togglePin} className="flex flex-col gap-8">
+        <MoveWatch onChange={setMoving} />
         <PinnedListPinned>
           <PinnedListLabel className={GROUP_LABEL}>Przypięte</PinnedListLabel>
           <AnimatePresence initial={false} mode="popLayout">
@@ -178,6 +184,18 @@ function SongList({ songs }: { songs: SongEntry[] }) {
       </PinnedList>
     </Highlight>
   )
+}
+
+// true while a pinned row glides to its new group (with a fallback if it never lands)
+function MoveWatch({ onChange }: { onChange: (moving: boolean) => void }) {
+  const { movingId } = usePinnedList()
+  useEffect(() => {
+    onChange(movingId !== null)
+    if (movingId === null) return
+    const t = setTimeout(() => onChange(false), 1500)
+    return () => clearTimeout(t)
+  }, [movingId, onChange])
+  return null
 }
 
 function SongRow({
