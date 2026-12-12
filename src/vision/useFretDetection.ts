@@ -1,9 +1,9 @@
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type RefObject, useEffect, useState } from 'react'
 import { FRETS, kpIndex, type Vec2 } from '../geometry/fretboard'
-import type { Backend, FretModel } from './fretModel'
+import type { Backend } from './fretModel'
 import { PointsFilter } from './oneEuro'
-import { FretTracker, type TrackPhase } from './tracker'
-import type { GLWarp } from './warpGL'
+import type { TrackPhase } from './tracker'
+import type { FromWorker, ToWorker } from './visionWorker'
 
 export type DetectionState =
   | { status: 'off' }
@@ -81,18 +81,14 @@ export function drawNeck(
   ctx.globalAlpha = 1
 }
 
-const errorText = (err: unknown) =>
-  err instanceof Error ? err.message : String(err)
-
-// Finds the neck with the network, then keeps it on the fret wires frame by frame
+// Finds the neck with the network, then keeps it on the fret wires frame by frame;
+// the heavy work runs in a worker so the interface never waits for it
 export function useFretDetection(
   videoRef: RefObject<HTMLVideoElement | null>,
   canvasRef: RefObject<HTMLCanvasElement | null>,
   active: boolean,
 ) {
   const [state, setState] = useState<DetectionState>({ status: 'off' })
-  const modelRef = useRef<FretModel | null>(null)
-  const glRef = useRef<GLWarp | null>(null)
 
   useEffect(() => {
     const video = videoRef.current
@@ -101,98 +97,89 @@ export function useFretDetection(
     let cancelled = false
     let handle = 0
     let busy = false
+    let backend: Backend | null = null
     let emaMs: number | null = null
     let lastUi = 0
     let lastPhase: TrackPhase | null = null
+    let sentAt = 0
+    let size = { w: 0, h: 0 }
     const smooth = new PointsFilter(26, {
       minCutoff: 1.2,
       beta: 0.03,
       dCutoff: 1,
     })
+    const worker = new Worker(new URL('./visionWorker.ts', import.meta.url), {
+      type: 'module',
+    })
 
-    const start = async () => {
-      setState({ status: 'loading' })
-      try {
-        const meta = await fetch('/models/fretboard.json')
-        if (!meta.ok) {
-          if (!cancelled) setState({ status: 'missing' })
-          return
-        }
-        const { loadFretModel } = await import('./fretModel')
-        const { createGLWarp } = await import('./warpGL')
-        modelRef.current ??= await loadFretModel()
-        glRef.current ??= createGLWarp()
-      } catch (err) {
-        if (!cancelled) setState({ status: 'error', message: errorText(err) })
+    worker.onmessage = (e: MessageEvent<FromWorker>) => {
+      if (cancelled) return
+      const m = e.data
+      if (m.type === 'missing') return setState({ status: 'missing' })
+      if (m.type === 'error') {
+        busy = false
+        return setState({ status: 'error', message: m.message })
+      }
+      if (m.type === 'ready') {
+        backend = m.backend
+        setState({ status: 'running', backend, ms: null, phase: 'searching' })
         return
       }
-      const model = modelRef.current
-      const gl = glRef.current
-      if (cancelled || !model || !gl) return
-      const tracker = new FretTracker(async () => {
-        const det = await model.detect(
-          video,
-          video.videoWidth,
-          video.videoHeight,
-        )
-        return det ? det.points : null
-      })
-      setState({
-        status: 'running',
-        backend: model.backend,
-        ms: null,
-        phase: 'searching',
-      })
-
-      const tick = async () => {
-        if (cancelled) return
-        if (!busy && video.videoWidth > 0) {
-          busy = true
-          const w = video.videoWidth
-          const h = video.videoHeight
-          if (canvas.width !== w || canvas.height !== h) {
-            canvas.width = w
-            canvas.height = h
-          }
-          const t0 = performance.now()
-          try {
-            gl.upload(video, w, h)
-            const res = await tracker.step(gl.warp)
-            const ms = performance.now() - t0
-            emaMs = emaMs === null ? ms : emaMs * 0.9 + ms * 0.1
-            if (res.phase === 'searching') smooth.reset()
-            const pts = res.points
-              ? (smooth.filter(res.points, t0 / 1000) as Vec2[])
-              : null
-            const ctx = canvas.getContext('2d')
-            if (ctx && !cancelled) drawNeck(ctx, pts, res.phase, w, h)
-            if ((t0 - lastUi > 500 || res.phase !== lastPhase) && !cancelled) {
-              lastUi = t0
-              lastPhase = res.phase
-              setState({
-                status: 'running',
-                backend: model.backend,
-                ms: Math.round(emaMs),
-                phase: res.phase,
-              })
-            }
-          } catch (err) {
-            if (!cancelled)
-              setState({ status: 'error', message: errorText(err) })
-            return
-          } finally {
-            busy = false
-          }
-        }
-        handle = video.requestVideoFrameCallback(() => void tick())
+      // result of the frame sent at sentAt
+      busy = false
+      const total = performance.now() - sentAt
+      emaMs = emaMs === null ? total : emaMs * 0.9 + total * 0.1
+      if (m.phase === 'searching') smooth.reset()
+      const pts = m.points
+        ? (smooth.filter(m.points, sentAt / 1000) as Vec2[])
+        : null
+      const ctx = canvas.getContext('2d')
+      if (ctx) drawNeck(ctx, pts, m.phase, size.w, size.h)
+      if ((sentAt - lastUi > 500 || m.phase !== lastPhase) && backend) {
+        lastUi = sentAt
+        lastPhase = m.phase
+        setState({
+          status: 'running',
+          backend,
+          ms: Math.round(emaMs),
+          phase: m.phase,
+        })
       }
-      void tick()
     }
 
-    void start()
+    const tick = () => {
+      if (cancelled) return
+      if (backend && !busy && video.videoWidth > 0) {
+        busy = true
+        const w = video.videoWidth
+        const h = video.videoHeight
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w
+          canvas.height = h
+        }
+        size = { w, h }
+        sentAt = performance.now()
+        createImageBitmap(video)
+          .then((bitmap) => {
+            if (cancelled) return bitmap.close()
+            const msg: ToWorker = { type: 'frame', bitmap, width: w, height: h }
+            worker.postMessage(msg, [bitmap])
+          })
+          .catch(() => {
+            busy = false
+          })
+      }
+      handle = video.requestVideoFrameCallback(tick)
+    }
+
+    setState({ status: 'loading' })
+    worker.postMessage({ type: 'init' } satisfies ToWorker)
+    handle = video.requestVideoFrameCallback(tick)
+
     return () => {
       cancelled = true
       video.cancelVideoFrameCallback(handle)
+      worker.terminate()
       canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
     }
   }, [active, canvasRef, videoRef])
