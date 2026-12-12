@@ -22,9 +22,11 @@ function hannKernel(x: number): number {
   return Math.abs(0.5 * sinc(x) + 0.25 * sinc(x - 1) + 0.25 * sinc(x + 1))
 }
 
-// harmonic envelopes: plain decay, and a weak fundamental (small mics, bass strings)
+// harmonic envelopes: plain decay, dark (soft pluck, strummed steel), and a weak
+// fundamental (small mics, bass strings)
 const VARIANTS: ((h: number) => number)[] = [
   (h) => h ** -0.8,
+  (h) => h ** -2,
   (h) => (h === 1 ? 0.15 : h ** -0.8),
 ]
 
@@ -111,6 +113,7 @@ export type MatchOptions = {
   activeLevel?: number // pitches above this share harmonics with others
   peakRatio?: number // a harmonic peak must stand this far above its neighbourhood
   minSupport?: number // below this a pitch is a ghost of the fit
+  minSupportExpected?: number // ... the same for expected pitches
   supportExponent?: number // weight harmonic h by h^-e (default 0: all equal)
 }
 
@@ -122,6 +125,8 @@ export type PitchActivity = {
   support: number | null
   unique: number // how many of its harmonics no other sounding pitch has
   coveredBy: number[] // sounding pitches whose harmonics include all of this one's
+  // measured offset from the tempered pitch (median over its own low harmonics), cents
+  cents: number | null
 }
 
 export type MatchOutput = {
@@ -131,16 +136,27 @@ export type MatchOutput = {
 }
 
 // coordinate descent on 0.5|v - Wx|^2 + lam.x, x >= 0
+// (atoms with lam = Infinity stay at 0); warm: a previous solution to start from
 function solve(
   gram: Float64Array,
   b: Float64Array,
   lam: Float64Array,
   sweeps: number,
   tol: number,
-): { x: Float64Array; gx: Float64Array } {
+  warm?: Float64Array,
+): { x: Float64Array<ArrayBuffer>; gx: Float64Array<ArrayBuffer> } {
   const K = b.length
   const x = new Float64Array(K)
   const gx = new Float64Array(K)
+  if (warm)
+    for (let j = 0; j < K; j++) {
+      const w = lam[j] === Infinity ? 0 : warm[j]
+      if (w > 0) {
+        x[j] = w
+        const row = j * K
+        for (let i = 0; i < K; i++) gx[i] += gram[row + i] * w
+      }
+    }
   for (let s = 0; s < sweeps; s++) {
     let change = 0
     for (let j = 0; j < K; j++) {
@@ -197,6 +213,7 @@ export function matchSpectrum(
         support: null,
         unique: 0,
         coveredBy: [],
+        cents: null,
       })),
       energy: 0,
       fit: 0,
@@ -211,22 +228,13 @@ export function matchSpectrum(
   }
   const expectedSet = new Set(expected)
   const lambda = (o.lambda ?? 0.05) * vNorm
-  const lam = new Float64Array(K)
+  const baseLam = new Float64Array(K)
   for (let j = 0; j < K; j++)
-    lam[j] = expectedSet.has(pitches[atomPitch[j]])
+    baseLam[j] = expectedSet.has(pitches[atomPitch[j]])
       ? lambda * (o.expectedDiscount ?? 0.4)
       : lambda
-  const { x, gx } = solve(gram, b, lam, o.sweeps ?? 60, 1e-4 * vNorm)
-  const levels = new Float64Array(pitches.length)
-  const groups: number[][] = pitches.map(() => [])
-  for (let j = 0; j < K; j++) if (x[j] > 0) groups[atomPitch[j]].push(j)
-  groups.forEach((g, p) => {
-    let s = 0
-    for (const i of g) for (const j of g) s += x[i] * x[j] * gram[i * K + j]
-    levels[p] = Math.sqrt(Math.max(0, s)) / vNorm
-  })
-  let xGx = 0
-  for (let j = 0; j < K; j++) xGx += x[j] * gx[j]
+  const sweeps = o.sweeps ?? 60
+  const tol = 1e-4 * vNorm
 
   // spectral peaks of the new spectrum, with parabolic frequency refinement
   const hz = dict.sampleRate / dict.fftSize
@@ -263,17 +271,25 @@ export function matchSpectrum(
     return low
   }
   const peakRatio = o.peakRatio ?? 2.5
-  const findPeak = (f: number, h: number) => {
-    let best: (typeof peaks)[number] | null = null
+  type Peak = (typeof peaks)[number]
+  const peakCache = new Map<string, Peak | null>()
+  const peakAt = (f: number, h: number): Peak | null => {
+    const key = `${f.toFixed(2)}:${h}`
+    const hit = peakCache.get(key)
+    if (hit !== undefined) return hit
+    let best: Peak | null = null
     for (const pk of peaks) {
       const c = cents(pk.f, f)
       if (c >= -tolBelow() && c <= tolAbove(h) && (!best || pk.amp > best.amp))
         best = pk
     }
-    return best && best.amp >= peakRatio * localFloor(best.i) ? best : null
+    const ok = best && best.amp >= peakRatio * localFloor(best.i) ? best : null
+    peakCache.set(key, ok)
+    return ok
   }
   const activeLevel = o.activeLevel ?? 0.05
   const minSupport = o.minSupport ?? 0.5
+  const minSupportExpected = o.minSupportExpected ?? 0.4
   const f0s = pitches.map((m) => midiToHz(m, dict.a4))
   const shares = (fh: number, q: number) => {
     const f0 = f0s[q]
@@ -286,72 +302,113 @@ export function matchSpectrum(
       out.push(h)
     return out
   }
-  const assess = (p: number, others: number[]): PitchActivity => {
-    const midi = pitches[p]
-    const level = levels[p]
+  const assess = (
+    p: number,
+    level: number,
+    others: number[],
+  ): PitchActivity => {
     const coveredBy = others
       .filter((q) => q < p && harmonics(p).every((h) => shares(h * f0s[p], q)))
       .map((q) => pitches[q])
     // share of its own harmonics that are real peaks
-    let predicted = 0
+    let weight = 0
     let confirmed = 0
     let unique = 0
+    const devs: number[] = []
     for (const h of harmonics(p)) {
       const fh = h * f0s[p]
       if (others.some((q) => shares(fh, q))) continue
       unique++
       const w = h ** -(o.supportExponent ?? 0)
-      predicted += w
-      const pk = findPeak(fh, h)
-      if (pk) confirmed += w
+      weight += w
+      const pk = peakAt(fh, h)
+      if (pk) {
+        confirmed += w
+        if (h <= 3) devs.push(cents(pk.f, fh))
+      }
     }
+    devs.sort((a, c) => a - c)
     return {
-      midi,
+      midi: pitches[p],
       level,
-      support: unique && predicted > 0 ? confirmed / predicted : null,
+      support: unique && weight > 0 ? confirmed / weight : null,
       unique,
       coveredBy,
+      cents: devs.length ? devs[devs.length >> 1] : null,
     }
   }
-  const base = pitches
-    .map((_, p) => p)
-    .filter((p) => levels[p] >= activeLevel || expectedSet.has(pitches[p]))
-  // the octave, twelfth and two octaves below anything sounding: if their own odd
-  // harmonics are there, they sound too (a wrong octave the fit gave to the expected note)
-  const below = new Set<number>()
-  for (const p of base)
-    for (const d of [12, 19, 24])
-      if (p - d >= 0 && levels[p] > 0) below.add(p - d)
-  const candidates = [
-    ...new Set([
-      ...pitches.map((_, p) => p).filter((p) => levels[p] >= activeLevel * 0.5),
-      ...base,
-      ...below,
-    ]),
-  ]
-  // sounding pitches share harmonics; ghosts (no support of their own) are dropped
-  // and the rest re-assessed, so a phantom octave below cannot hide a real note
-  let active = candidates.filter(
-    (p) => levels[p] >= activeLevel || below.has(p),
-  )
+
+  // fit, find the ghosts (pitches with no peaks of their own), refit without them
+  const banned = new Set<number>()
+  let x = new Float64Array(K)
+  let gx = new Float64Array(K)
+  let levels = new Float64Array(pitches.length)
   let assessed = new Map<number, PitchActivity>()
-  for (let round = 0; round < 4; round++) {
-    assessed = new Map(
-      candidates.map((p) => [
-        p,
-        assess(
-          p,
-          active.filter((q) => q !== p),
-        ),
-      ]),
+  for (let fitRound = 0; fitRound < 4; fitRound++) {
+    const lam = Float64Array.from(baseLam, (l, j) =>
+      banned.has(atomPitch[j]) ? Infinity : l,
     )
-    const next = active.filter((p) => {
-      const s = assessed.get(p)!.support
-      return s === null ? levels[p] >= activeLevel : s >= minSupport
+    ;({ x, gx } = solve(gram, b, lam, sweeps, tol, fitRound ? x : undefined))
+    levels = new Float64Array(pitches.length)
+    const groups: number[][] = pitches.map(() => [])
+    for (let j = 0; j < K; j++) if (x[j] > 0) groups[atomPitch[j]].push(j)
+    groups.forEach((g, p) => {
+      let s = 0
+      for (const i of g) for (const j of g) s += x[i] * x[j] * gram[i * K + j]
+      levels[p] = Math.sqrt(Math.max(0, s)) / vNorm
     })
-    if (next.length === active.length) break
-    active = next
+    const lv = levels
+    const base = pitches
+      .map((_, p) => p)
+      .filter((p) => lv[p] >= activeLevel || expectedSet.has(pitches[p]))
+    // the octave, twelfth and two octaves below anything sounding: if their own odd
+    // harmonics are there, they sound too (a wrong octave the fit gave to the
+    // expected note)
+    const below = new Set<number>()
+    for (const p of base)
+      for (const d of [12, 19, 24])
+        if (p - d >= 0 && lv[p] > 0 && !banned.has(p - d)) below.add(p - d)
+    const candidates = [
+      ...new Set([
+        ...pitches.map((_, p) => p).filter((p) => lv[p] >= activeLevel * 0.5),
+        ...base,
+        ...below,
+      ]),
+    ]
+    // sounding pitches share harmonics; ghosts are left out of that and the rest
+    // re-assessed, so a phantom octave below cannot hide a real note
+    let active = candidates.filter((p) => lv[p] >= activeLevel || below.has(p))
+    for (let round = 0; round < 4; round++) {
+      assessed = new Map(
+        candidates.map((p) => [
+          p,
+          assess(
+            p,
+            lv[p],
+            active.filter((q) => q !== p),
+          ),
+        ]),
+      )
+      const next = active.filter((p) => {
+        const s = assessed.get(p)!.support
+        return s === null ? lv[p] >= activeLevel : s >= minSupport
+      })
+      if (next.length === active.length) break
+      active = next
+    }
+    let changed = false
+    for (const [p, a] of assessed) {
+      const thr = expectedSet.has(a.midi) ? minSupportExpected : minSupport
+      const ghost = a.support !== null && a.support < thr && lv[p] > 0
+      if (ghost && !banned.has(p)) {
+        banned.add(p)
+        changed = true
+      }
+    }
+    if (!changed) break
   }
+  let xGx = 0
+  for (let j = 0; j < K; j++) xGx += x[j] * gx[j]
   const activity: PitchActivity[] = pitches.map(
     (midi, p) =>
       assessed.get(p) ?? {
@@ -360,6 +417,7 @@ export function matchSpectrum(
         support: null,
         unique: 0,
         coveredBy: [],
+        cents: null,
       },
   )
   return {
@@ -406,7 +464,9 @@ export function judge(
   const byMidi = new Map(m.activity.map((a) => [a.midi, a]))
   let maxLevel = 0
   for (const a of m.activity) maxLevel = Math.max(maxLevel, a.level)
-  const pitched = m.fit >= (o.minFit ?? 0.5) && maxLevel >= minLevel
+  // tonal: well explained by notes, or one clear note over noise
+  const pitched =
+    (m.fit >= (o.minFit ?? 0.5) && maxLevel >= minLevel) || maxLevel >= 0.25
   const strong = (a: PitchActivity | undefined, min: number) =>
     !!a && pitched && a.level >= min && a.level >= minRel * maxLevel
   const soloLevel = o.soloLevel ?? 0.14

@@ -289,6 +289,7 @@ export type Summary = {
   hitPrecision: number // of 'hit' verdicts, share that were played right
   hitRecall: number // of right plays, share judged 'hit'
   rejection: Record<Variant, number> // per flawed variant, share not judged 'hit'
+  rejectionAll: number // all flawed plays, share not judged 'hit'
   verdictAccuracy: number // verdict matches truth exactly (hit/partial/miss/silence)
   latencyMs: { p50: number; p90: number; max: number }
   hitLatencyMs: { p50: number; p90: number; max: number }
@@ -349,6 +350,8 @@ export function summarize(results: TrialResult[]): Summary {
       if (r.verdict === 'hit') hitLat.push(r.latencyMs)
     }
   }
+  const flawed = Object.values(rej).reduce((a, [, b]) => a + b, 0)
+  const flawedRej = Object.values(rej).reduce((a, [x]) => a + x, 0)
   const rejection = Object.fromEntries(
     Object.entries(rej).map(([k, [a, b]]) => [k, a / b]),
   ) as Record<Variant, number>
@@ -359,6 +362,7 @@ export function summarize(results: TrialResult[]): Summary {
     hitPrecision: hitsRight / Math.max(1, hits),
     hitRecall: rightHit / Math.max(1, right),
     rejection,
+    rejectionAll: flawedRej / Math.max(1, flawed),
     verdictAccuracy: exact / Math.max(1, results.length),
     latencyMs: { p50: pct(lat, 0.5), p90: pct(lat, 0.9), max: pct(lat, 1) },
     hitLatencyMs: {

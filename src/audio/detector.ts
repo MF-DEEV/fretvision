@@ -13,7 +13,9 @@ import {
 
 export type Verdict = 'hit' | 'partial' | 'miss' | 'silence'
 
-export type HeardPitch = { midi: number; level: number }
+// a pitch that started at the onset; cents: measured offset from the tempered pitch
+// (relative to the detector's A4), null when none of its harmonics are its own
+export type HeardPitch = { midi: number; level: number; cents: number | null }
 
 export type DetectorResult = {
   type: 'result'
@@ -47,7 +49,7 @@ export type DetectorOptions = {
   onsetDelta?: number // spectral flux above its running mean
   onsetMin?: number // absolute spectral flux floor
   gateDb?: number // a pluck must be this far above the noise floor
-  a4?: number
+  a4?: number // reference pitch (default 440)
   match?: MatchOptions
   judge?: JudgeOptions
 }
@@ -92,7 +94,7 @@ export class NoteDetector {
     >
   > &
     DetectorOptions
-  private readonly dict: Dictionary
+  private dict: Dictionary
   private readonly onsetSpec: MagnitudeSpectrum
   private readonly pitchSpec: MagnitudeSpectrum
   private readonly ring: Float32Array
@@ -158,6 +160,17 @@ export class NoteDetector {
 
   get position(): number {
     return this.total
+  }
+
+  // Reference pitch of the templates: 440 * 2^(cents/1200) for a guitar tuned off A440
+  setA4(a4: number): void {
+    if (Math.abs(a4 - this.dict.a4) < 1e-6) return
+    this.dict = new Dictionary({
+      sampleRate: this.sampleRate,
+      frame: this.pitchFrame,
+      fftSize: this.pitchFrame * 2,
+      a4,
+    })
   }
 
   // What to listen for next; an empty list means "nothing expected"
@@ -357,11 +370,13 @@ export class NoteDetector {
     const m = matchSpectrum(this.dict, post, pre, p.expected, this.o.match)
     const j = judge(m, p.expected, this.o.judge)
     const heard = m.activity
-      .filter((a) => a.level >= 0.1)
+      .filter((a) => a.level >= 0.1 && (a.support === null || a.support >= 0.4))
       .sort((a, b) => b.level - a.level)
       .slice(0, 8)
+      .map((a) => ({ midi: a.midi, level: a.level, cents: a.cents }))
     if (!j.pitched) return // a knock or a click, not a note
     if (p.id === null) {
+      if (!heard.length) return
       events.push({
         type: 'heard',
         onsetSample: p.onset.sample,

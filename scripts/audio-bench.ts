@@ -74,10 +74,11 @@ console.log(
   `'hit' verdicts: precision ${f(s.hitPrecision)}, recall ${f(s.hitRecall)}`,
 )
 console.log(
-  'flawed plays not judged hit: ' +
+  `flawed plays not judged hit: ${f(s.rejectionAll)} (` +
     Object.entries(s.rejection)
       .map(([k, v]) => `${k} ${f(v)}`)
-      .join(', '),
+      .join(', ') +
+    ')',
 )
 console.log(
   `exact verdict: ${f(s.verdictAccuracy)}, covered notes: ${f(s.coveredShare)}`,
