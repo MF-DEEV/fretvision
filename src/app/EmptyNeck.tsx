@@ -45,7 +45,7 @@ export function EmptyNeck({
             <g
               key={y}
               className="neck-snap"
-              strokeOpacity="0.5"
+              strokeOpacity="0.7"
               strokeWidth={1 + i * 0.2}
             >
               <path d={`M12 ${y}H96q8 0 12 8`} />
@@ -60,7 +60,7 @@ export function EmptyNeck({
               x2={216}
               y1={y}
               y2={y}
-              strokeOpacity="0.3"
+              strokeOpacity="0.38"
               strokeWidth={1 + i * 0.2}
             />
           ),

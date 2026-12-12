@@ -37,6 +37,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { EmptyNeck } from '../app/EmptyNeck'
 import { rememberSong } from '../app/lastSong'
 import { songsOf, useSongs } from '../app/songs-context'
 import type {
@@ -743,11 +744,17 @@ export default function PracticePage() {
               onLoop={setLoop}
             />
           ) : (
-            <p className="m-0 grid size-full place-items-center px-4 text-center text-sm text-subtle">
-              {songLoad.status === 'error'
-                ? 'Nie mogę wczytać tej piosenki. Wróć do biblioteki i wybierz inną.'
-                : ''}
-            </p>
+            <div className="flex size-full flex-col items-center justify-center gap-3 px-4 text-center text-sm text-subtle">
+              {songLoad.status === 'error' && (
+                <>
+                  <EmptyNeck variant="error" className="w-28" />
+                  <p className="m-0 text-pretty">
+                    Nie mogę wczytać tej piosenki. Wróć do biblioteki i wybierz
+                    inną.
+                  </p>
+                </>
+              )}
+            </div>
           )}
         </div>
       </section>
