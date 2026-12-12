@@ -1,6 +1,12 @@
 import { type RefObject, useEffect, useState } from 'react'
-import { FRETS, kpIndex, type Vec2 } from '../geometry/fretboard'
+import {
+  fitHomography,
+  type Homography,
+  type Vec2,
+} from '../geometry/fretboard'
+import { drawNeck, drawNotes, type NotesToShow } from './drawOverlay'
 import type { Backend } from './fretModel'
+import { TEMPLATE } from './refine'
 import { PointsFilter } from './oneEuro'
 import type { TrackPhase } from './tracker'
 import type { FromWorker, ToWorker } from './visionWorker'
@@ -17,78 +23,19 @@ export type DetectionState =
       phase: TrackPhase
     }
 
-// string inset from the edge as a fraction of neck width, nut -> 12th fret
-const STRING_INSET: [number, number] = [0.077, 0.097]
-const lerp = (a: Vec2, b: Vec2, t: number): Vec2 => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-]
-
-export function drawNeck(
-  ctx: CanvasRenderingContext2D,
-  points: Vec2[] | null,
-  phase: TrackPhase,
-  w: number,
-  h: number,
-) {
-  ctx.clearRect(0, 0, w, h)
-  if (!points) return
-  const lw = Math.max(2, w / 700)
-  ctx.lineCap = 'round'
-  ctx.globalAlpha = phase === 'locked' ? 1 : 0.35
-  // strings: a quiet visual guide
-  ctx.setLineDash([lw * 3, lw * 3])
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'
-  ctx.lineWidth = lw * 0.6
-  for (let s = 0; s < 6; s++) {
-    ctx.beginPath()
-    for (let f = 0; f <= FRETS; f++) {
-      const inset =
-        STRING_INSET[0] + ((STRING_INSET[1] - STRING_INSET[0]) * f) / FRETS
-      const p = lerp(
-        points[kpIndex(f, 0)],
-        points[kpIndex(f, 1)],
-        inset + ((1 - 2 * inset) * s) / 5,
-      )
-      if (f === 0) ctx.moveTo(p[0], p[1])
-      else ctx.lineTo(p[0], p[1])
-    }
-    ctx.stroke()
-  }
-  ctx.setLineDash([])
-  // edges and frets; nut and 12th fret a touch heavier (monochrome by design)
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)'
-  for (const side of [0, 1] as const) {
-    ctx.beginPath()
-    for (let f = 0; f <= FRETS; f++) {
-      const [x, y] = points[kpIndex(f, side)]
-      if (f === 0) ctx.moveTo(x, y)
-      else ctx.lineTo(x, y)
-    }
-    ctx.lineWidth = lw
-    ctx.stroke()
-  }
-  for (let f = 0; f <= FRETS; f++) {
-    const a = points[kpIndex(f, 0)]
-    const b = points[kpIndex(f, 1)]
-    ctx.beginPath()
-    ctx.moveTo(a[0], a[1])
-    ctx.lineTo(b[0], b[1])
-    ctx.lineWidth = f === 0 || f === 12 ? lw * 1.8 : lw * 0.8
-    ctx.strokeStyle = f === 0 || f === 12 ? '#ffffff' : 'rgba(255,255,255,0.7)'
-    ctx.stroke()
-  }
-  ctx.globalAlpha = 1
-}
-
 // Finds the neck with the network, then keeps it on the fret wires frame by frame;
 // the heavy work runs in a worker so the interface never waits for it
 export function useFretDetection(
   videoRef: RefObject<HTMLVideoElement | null>,
   canvasRef: RefObject<HTMLCanvasElement | null>,
   active: boolean,
+  overlay: {
+    notes: RefObject<NotesToShow | null>
+    mirror: RefObject<boolean>
+  },
 ) {
   const [state, setState] = useState<DetectionState>({ status: 'off' })
+  const { notes, mirror } = overlay
 
   useEffect(() => {
     const video = videoRef.current
@@ -102,7 +49,9 @@ export function useFretDetection(
     let lastUi = 0
     let lastPhase: TrackPhase | null = null
     let sentAt = 0
-    let size = { w: 0, h: 0 }
+    let neck: Homography | null = null
+    let phase: TrackPhase = 'searching'
+    let drawRaf = 0
     const smooth = new PointsFilter(26, {
       minCutoff: 1.2,
       beta: 0.03,
@@ -133,8 +82,8 @@ export function useFretDetection(
       const pts = m.points
         ? (smooth.filter(m.points, sentAt / 1000) as Vec2[])
         : null
-      const ctx = canvas.getContext('2d')
-      if (ctx) drawNeck(ctx, pts, m.phase, size.w, size.h)
+      neck = pts ? fitHomography(TEMPLATE, pts) : null
+      phase = m.phase
       if ((sentAt - lastUi > 500 || m.phase !== lastPhase) && backend) {
         lastUi = sentAt
         lastPhase = m.phase
@@ -157,7 +106,6 @@ export function useFretDetection(
           canvas.width = w
           canvas.height = h
         }
-        size = { w, h }
         sentAt = performance.now()
         createImageBitmap(video)
           .then((bitmap) => {
@@ -172,17 +120,34 @@ export function useFretDetection(
       handle = video.requestVideoFrameCallback(tick)
     }
 
+    // overlay at display rate, so the countdown ring moves smoothly between results
+    const draw = () => {
+      if (cancelled) return
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+        if (neck) {
+          drawNeck(ctx, neck, phase, Math.max(2, canvas.width / 700))
+          if (notes.current && phase === 'locked')
+            drawNotes(ctx, neck, notes.current, mirror.current)
+        }
+      }
+      drawRaf = requestAnimationFrame(draw)
+    }
+
     setState({ status: 'loading' })
     worker.postMessage({ type: 'init' } satisfies ToWorker)
     handle = video.requestVideoFrameCallback(tick)
+    drawRaf = requestAnimationFrame(draw)
 
     return () => {
       cancelled = true
       video.cancelVideoFrameCallback(handle)
+      cancelAnimationFrame(drawRaf)
       worker.terminate()
       canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
     }
-  }, [active, canvasRef, videoRef])
+  }, [active, canvasRef, videoRef, notes, mirror])
 
   return active ? state : ({ status: 'off' } as const)
 }

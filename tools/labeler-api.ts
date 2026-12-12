@@ -14,6 +14,27 @@ import {
 } from '../src/label/types.ts'
 
 const DATA = fileURLToPath(new URL('../ml/data', import.meta.url))
+const SONGS = fileURLToPath(new URL('../songs', import.meta.url))
+const SONG_DIRS = ['public', 'private']
+
+async function listSongs() {
+  const out: { id: string; title: string }[] = []
+  for (const dir of SONG_DIRS) {
+    const files = await fs
+      .readdir(path.join(SONGS, dir))
+      .catch(() => [] as string[])
+    for (const f of files.filter((x) => x.endsWith('.alphatex')).sort()) {
+      const text = await fs.readFile(path.join(SONGS, dir, f), 'utf8')
+      const title = /\\title\s+"([^"]*)"/.exec(text)?.[1] ?? f
+      const artist = /\\artist\s+"([^"]*)"/.exec(text)?.[1]
+      out.push({
+        id: `${dir}/${f.replace(/\.alphatex$/, '')}`,
+        title: artist ? `${title} · ${artist}` : title,
+      })
+    }
+  }
+  return out
+}
 const CLIP_RE = /^[\w.-]+$/
 const STATUSES = new Set(['labeled', 'partial', 'empty', 'skip'])
 
@@ -138,6 +159,22 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (parts[0] !== 'api') return false
+  if (parts[1] === 'songs') {
+    if (parts.length === 2) return send(res, 200, await listSongs())
+    const [dir, name] = parts.slice(2)
+    if (parts.length !== 4 || !SONG_DIRS.includes(dir) || !CLIP_RE.test(name))
+      return send(res, 400, { error: 'bad song' })
+    try {
+      const text = await fs.readFile(
+        path.join(SONGS, dir, `${name}.alphatex`),
+        'utf8',
+      )
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+      return res.end(text)
+    } catch {
+      return send(res, 404, { error: 'no song' })
+    }
+  }
   if (parts[1] === 'clips' && parts.length === 2)
     return send(res, 200, await listClips())
 

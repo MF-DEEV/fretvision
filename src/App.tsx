@@ -7,6 +7,10 @@ import {
   type DetectionState,
   useFretDetection,
 } from './vision/useFretDetection'
+import type { Song } from './song/score'
+import { usePractice } from './song/usePractice'
+
+type SongRef = { id: string; title: string }
 
 const MIRROR_KEY = 'fretvision.mirror'
 const NECK_KEY = 'fretvision.neck'
@@ -36,7 +40,59 @@ export default function App() {
   const mic = useMicLevel(meterRef)
   const live = state.status === 'live'
   const fps = useVideoFps(videoRef, live)
-  const detection = useFretDetection(videoRef, overlayRef, live && neck)
+  const [songs, setSongs] = useState<SongRef[]>([])
+  const [songId, setSongId] = useState<string | null>(null)
+  const [song, setSong] = useState<Song | null>(null)
+  const [tempo, setTempo] = useState(60)
+  const practice = usePractice(song, tempo)
+  const mirrorRef = useRef(mirror)
+  const detection = useFretDetection(videoRef, overlayRef, live && neck, {
+    notes: practice.notesRef,
+    mirror: mirrorRef,
+  })
+
+  useEffect(() => {
+    mirrorRef.current = mirror
+  }, [mirror])
+
+  // songs come from the dev server (songs/public and songs/private)
+  useEffect(() => {
+    fetch('/api/songs')
+      .then((r) => (r.ok ? (r.json() as Promise<SongRef[]>) : []))
+      .then((list) => {
+        setSongs(list)
+        setSongId((id) => id ?? list[0]?.id ?? null)
+      })
+      .catch(() => setSongs([]))
+  }, [])
+
+  useEffect(() => {
+    if (!songId) return
+    let cancelled = false
+    Promise.all([
+      fetch(`/api/songs/${songId}`).then((r) => r.text()),
+      import('./song/score'),
+    ])
+      .then(([text, m]) => !cancelled && setSong(m.songFromAlphaTex(text)))
+      .catch(() => !cancelled && setSong(null))
+    return () => {
+      cancelled = true
+    }
+  }, [songId])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName
+      if (tag === 'SELECT' || tag === 'INPUT' || tag === 'BUTTON') return
+      if (e.key === ' ') {
+        e.preventDefault()
+        practice.toggle()
+      } else if (e.key === 'ArrowRight') practice.step(1)
+      else if (e.key === 'ArrowLeft') practice.step(-1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [practice])
 
   useEffect(() => {
     const video = videoRef.current
@@ -150,6 +206,68 @@ export default function App() {
           </div>
         </dl>
       </header>
+
+      <div className="bar practice">
+        <label className="field">
+          <span>Piosenka</span>
+          <select
+            value={songId ?? ''}
+            onChange={(e) => setSongId(e.target.value)}
+            disabled={songs.length === 0}
+          >
+            {songs.length === 0 && <option value="">brak</option>}
+            {songs.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="toggle"
+          aria-label="Poprzednia nuta"
+          onClick={() => practice.step(-1)}
+          disabled={!song}
+        >
+          ◀
+        </button>
+        <button
+          type="button"
+          className="toggle"
+          aria-pressed={practice.view.playing}
+          onClick={practice.toggle}
+          disabled={!song}
+        >
+          {practice.view.playing ? 'Pauza' : 'Start'}
+        </button>
+        <button
+          type="button"
+          className="toggle"
+          aria-label="Następna nuta"
+          onClick={() => practice.step(1)}
+          disabled={!song}
+        >
+          ▶
+        </button>
+        <label className="field">
+          <span>Tempo</span>
+          <input
+            type="range"
+            min={40}
+            max={120}
+            step={5}
+            value={tempo}
+            onChange={(e) => setTempo(Number(e.target.value))}
+          />
+          <span className="num">{tempo}%</span>
+        </label>
+        <span className="num" data-testid="position">
+          {song
+            ? `takt ${practice.view.bar}/${song.bars} · ${practice.view.beat + 1}/${song.beats.length}`
+            : '-'}
+        </span>
+      </div>
 
       <main className="stage">
         <div className={`frame${mirror ? ' mirrored' : ''}`}>
