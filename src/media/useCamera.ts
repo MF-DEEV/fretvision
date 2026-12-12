@@ -2,14 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { type CameraInfo, mediaErrorMessage, pickCamera } from './devices'
 import { loadString, saveString } from './storage'
 
-const STORAGE_KEY = 'fretvision.cameraId'
+export const CAMERA_KEY = 'fretvision.cameraId'
+const STORAGE_KEY = CAMERA_KEY
 
 export type CameraState =
   | { status: 'starting' }
   | { status: 'live'; stream: MediaStream; settings: MediaTrackSettings }
   | { status: 'error'; message: string }
 
-async function listCameras(): Promise<CameraInfo[]> {
+export async function listCameras(): Promise<CameraInfo[]> {
   const devices = await navigator.mediaDevices.enumerateDevices()
   return devices
     .filter((d) => d.kind === 'videoinput' && d.deviceId)

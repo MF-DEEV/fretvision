@@ -79,6 +79,7 @@ export function StageNotices({
   mic,
   onRetryCamera,
   waiting = false,
+  spoken = '',
   booting = false,
 }: {
   camera: CameraState
@@ -86,6 +87,7 @@ export function StageNotices({
   mic: MicState
   onRetryCamera: (() => void) | null
   waiting?: boolean // wait mode holds the clock until the beat is played
+  spoken?: string // the latest verdict for screen readers ("Trafione, nuta 5")
   booting?: boolean // the boot card shows the start-up, so no loading pills
 }) {
   const running = detection.status === 'running'
@@ -188,6 +190,9 @@ export function StageNotices({
 
       <p className="sr-only" aria-live="polite">
         {running ? PHASE_SPOKEN[detection.phase] : ''}
+      </p>
+      <p className="sr-only" aria-live="polite" data-testid="spoken-verdict">
+        {spoken}
       </p>
     </div>
   )

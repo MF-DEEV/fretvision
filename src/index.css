@@ -170,6 +170,11 @@
   outline: none;
 }
 
+/* headings focused from code (a new wizard step) are where reading starts, not controls */
+h1[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 /* reduced motion: keep only short fades */
 @media (prefers-reduced-motion: reduce) {
   *,

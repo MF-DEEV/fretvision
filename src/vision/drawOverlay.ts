@@ -15,6 +15,7 @@ import {
   stringPointMm,
   type StringShift,
 } from './neckGeometry'
+import { entrance, FRET_MARKS, noteName } from './overlayParts'
 import { projectAll } from './refine'
 import type { TrackPhase } from './tracker'
 
@@ -25,6 +26,23 @@ export type NotesToShow = {
 }
 
 const fx = (n: number) => fretDistance(n, CLASSICAL.scaleMm)
+
+// Optional parts of the neck drawing (settings "Na gryfie"); the defaults draw what the
+// overlay always drew
+export type NeckOptions = {
+  stringLines?: boolean // dashed lines on the measured strings, default on
+  fretNumbers?: boolean // 3, 5, 7, 9, 12 beside the bass string, default off
+  mirror?: boolean // the canvas is mirrored with CSS: keep the numbers readable
+}
+
+// Optional parts of the dots; the defaults draw what the overlay always drew
+export type NotesOptions = {
+  fingerNumbers?: boolean // 1-4 on the dots, default on
+  noteNames?: boolean // the note's name beside its dot, default off
+  tuning?: readonly number[] // open-string MIDI (index 0 = string 1) for the names
+  alpha?: number // whole layer, e.g. 0.2 while the tracker is unsure
+  appearedAt?: number // when the current notes became "now" (their entrance)
+}
 
 function line(ctx: CanvasRenderingContext2D, pts: [number, number][]) {
   ctx.beginPath()
@@ -59,7 +77,9 @@ export function drawNeck(
   phase: TrackPhase,
   lw: number,
   view?: NeckView,
+  options: NeckOptions = {},
 ) {
+  const { stringLines = true, fretNumbers = false, mirror = false } = options
   const pts = projectAll(h)
   const t = performance.now()
   const caught = lastPhase !== 'locked' && lastPhase !== 'unsure'
@@ -76,7 +96,7 @@ export function drawNeck(
   ctx.strokeStyle = 'rgba(255,255,255,0.35)'
   ctx.lineWidth = lw * 0.6
   for (let f = 1; f <= FRETS; f++) {
-    ctx.globalAlpha = base * clear(cover, f)
+    ctx.globalAlpha = stringLines ? base * clear(cover, f) : 0
     if (!ctx.globalAlpha) continue
     for (let s = 1; s <= 6; s++)
       line(
@@ -106,7 +126,45 @@ export function drawNeck(
     ctx.strokeStyle = heavy ? '#ffffff' : 'rgba(255,255,255,0.7)'
     line(ctx, [pts[2 * f], pts[2 * f + 1]])
   }
+  if (fretNumbers) drawFretNumbers(ctx, hs, lw, mirror, base, cover)
   ctx.globalAlpha = 1
+}
+
+// small and quiet: in the middle of the fret space, one string gap past the bass
+// string, faded where the hand covers the neck like the lines
+function drawFretNumbers(
+  ctx: CanvasRenderingContext2D,
+  h: Homography,
+  lw: number,
+  mirror: boolean,
+  base: number,
+  cover: NeckView['cover'],
+) {
+  const size = Math.max(11, lw * 6)
+  ctx.font = `600 ${Math.round(size)}px ui-monospace, SFMono-Regular, Menlo, monospace`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  for (const f of FRET_MARKS) {
+    const x = (fx(f - 1) + fx(f)) / 2
+    const edge = stringPointMm(6, x)
+    const inner = stringPointMm(5, x)
+    // one string gap beyond the bass string, away from the fretting fingers
+    const at: [number, number] = [x, 2 * edge[1] - inner[1]]
+    const [px, py] = project(h, at)
+    const alpha = 0.75 * base * clear(cover, f)
+    if (!alpha) continue
+    ctx.save()
+    ctx.translate(px, py)
+    if (mirror) ctx.scale(-1, 1)
+    ctx.globalAlpha = alpha
+    ctx.lineWidth = Math.max(2, size * 0.22)
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)'
+    ctx.strokeText(String(f), 0, 0)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillText(String(f), 0, 0)
+    ctx.restore()
+  }
 }
 
 // text that stays readable when the canvas is mirrored with CSS
@@ -175,8 +233,14 @@ export function drawNotes(
   mirror: boolean,
   checks?: readonly NoteCheck[] | null,
   now = performance.now(),
+  options: NotesOptions = {},
 ) {
   const still = reducedMotion?.matches ?? false
+  const { fingerNumbers = true, noteNames = false, tuning } = options
+  const layer = Math.min(1, Math.max(0, options.alpha ?? 1))
+  if (layer <= 0) return
+  ctx.save()
+  ctx.globalAlpha = layer
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   // next notes: a ring that closes exactly when it is time to play, on a dark edge so
@@ -197,7 +261,7 @@ export function drawNotes(
     ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.stroke()
     if (still) {
-      if (n.finger > 0) {
+      if (n.finger > 0 && fingerNumbers) {
         ctx.font = `700 ${Math.round(r * 1.1)}px ui-sans-serif, system-ui, sans-serif`
         ctx.lineWidth = Math.max(2, r * 0.22)
         ctx.strokeStyle = '#000000'
@@ -217,11 +281,15 @@ export function drawNotes(
     ctx.stroke()
   }
   // notes to play now: white dot with the finger number, open strings a hollow ring
+  const enter = entrance(now - (options.appearedAt ?? -Infinity), still)
   for (const n of notes.now) {
     const at = notePoint(h, n.string, n.fret)
     let x = at[0]
     const y = at[1]
-    let r = dotRadius(h, n.string, n.fret)
+    const r0 = dotRadius(h, n.string, n.fret)
+    let r = r0 * enter.scale
+    ctx.globalAlpha = layer * enter.alpha
+    if (noteNames) drawNoteName(ctx, n, x, y, r0, mirror, tuning)
     const check = checks?.find((c) => sameNote(c.note, n))
     const age = check ? now - check.since : Infinity
     if (check?.verdict === 'correct') {
@@ -268,8 +336,35 @@ export function drawNotes(
     ctx.lineWidth = Math.max(1.5, r * 0.14)
     ctx.strokeStyle = '#000000'
     ctx.stroke()
+    if (!fingerNumbers) continue
     ctx.fillStyle = '#000000'
     ctx.font = `700 ${Math.round(r * 1.25)}px ui-sans-serif, system-ui, sans-serif`
     label(ctx, String(n.finger), x, y + r * 0.05, mirror)
   }
+  ctx.restore()
+}
+
+// the note's name in a small label above its dot, white on a dark edge
+function drawNoteName(
+  ctx: CanvasRenderingContext2D,
+  n: Fingered,
+  x: number,
+  y: number,
+  r: number,
+  mirror: boolean,
+  tuning: readonly number[] | undefined,
+) {
+  const text = noteName(n.string, n.fret, tuning)
+  const size = Math.max(10, r * 0.95)
+  ctx.save()
+  ctx.font = `700 ${Math.round(size)}px ui-sans-serif, system-ui, sans-serif`
+  ctx.translate(x, y - r - size * 0.75)
+  if (mirror) ctx.scale(-1, 1)
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = Math.max(2, size * 0.28)
+  ctx.strokeStyle = 'rgba(0,0,0,0.85)'
+  ctx.strokeText(text, 0, 0)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(text, 0, 0)
+  ctx.restore()
 }

@@ -39,6 +39,11 @@ export class PracticeClock {
   metronome = false
   holding: number | null = null // beat the clock waits on in wait mode
   epoch = 0 // bumped on every jump, so clicks already scheduled can be dropped
+  // at the end of the song (outside a loop): stop and go back to the top instead of
+  // starting over on its own
+  stopAtEnd = false
+  ends = 0 // times the song played to its end and stopped (stopAtEnd)
+  wraps = 0 // times playing went from the loop end (or song end) back to the start
 
   private released = -1 // beat confirmed last, so the clock does not wait on it again
   private lastWall: number | null = null
@@ -142,8 +147,18 @@ export class PracticeClock {
         this.holding = hold.index
         return
       }
+      const loop = this.loopMs()
+      const atLoopEnd = !!loop && Math.abs(end - loop.end) < EPS
       this.time = this.wrapTarget()
       this.released = -1
+      if (this.stopAtEnd && !atLoopEnd) {
+        this.phase = 'paused'
+        this.holding = null
+        this.ends++
+        this.epoch++
+        return
+      }
+      this.wraps++
     }
   }
 
@@ -338,6 +353,8 @@ export class PracticeClock {
       }
       const stopWall = w + (stop - t) / c.rate
       if (hold || stopWall > until) break
+      const loop = c.loopMs()
+      if (c.stopAtEnd && !(loop && Math.abs(end - loop.end) < EPS)) break
       w = stopWall
       t = c.wrapTarget()
       released = -1
