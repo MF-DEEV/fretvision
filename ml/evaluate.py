@@ -94,7 +94,13 @@ def refine_frame(job: tuple) -> dict:
         out.update(ok=False, err=None, right=None, nut=None)
         return out
     e, right = point_stats(r.points, truth)
-    out.update(ok=bool(r.ok), nut=r.nut, err=e.tolist(), right=right.tolist())
+    out.update(
+        ok=bool(r.ok),
+        nut=r.nut,
+        err=e.tolist(),
+        right=right.tolist(),
+        points=np.round(r.points, 1).tolist(),  # for replaying the tracker offline
+    )
     return out
 
 

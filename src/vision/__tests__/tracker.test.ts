@@ -11,7 +11,13 @@ import {
   refine,
   type Warp,
 } from '../refine'
-import { FretTracker, MAX_MISSES, acceptUpdate } from '../tracker'
+import {
+  CONFIRM_FRAMES,
+  CONFIRM_MS,
+  FretTracker,
+  MAX_MISSES,
+  acceptUpdate,
+} from '../tracker'
 import { H_TRUE, scene } from './synthetic'
 
 const shift = (dx: number, dy: number): Homography => [
@@ -74,6 +80,90 @@ describe('FretTracker', () => {
     expect((await t.step(blank)).phase).toBe('searching')
     expect(t.locked).toBe(false)
   })
+})
+
+// every search step runs a full acquisition (5 starts) on the CPU
+const SLOW = 30_000
+
+describe('FretTracker without the nut', () => {
+  const covered = scene(true) // a finger over the nut: no confirmation of the frets
+  const slid = mul(H_TRUE, fretShift(1))
+  // a clock that moves by an even share of CONFIRM_MS per step, so both limits meet
+  const clock = () => {
+    let t = 0
+    return () => (t += CONFIRM_MS / (CONFIRM_FRAMES - 1))
+  }
+
+  it(
+    'locks only after CONFIRM_FRAMES acquisitions agree on the frets',
+    async () => {
+      let calls = 0
+      const detect = roughGuess(H_TRUE)
+      const t = new FretTracker(
+        async () => {
+          calls++
+          return detect()
+        },
+        1,
+        clock(),
+      )
+      for (let i = 1; i < CONFIRM_FRAMES; i++)
+        expect((await t.step(covered)).phase).toBe('searching')
+      const r = await t.step(covered)
+      expect(r.phase).toBe('locked')
+      expect(r.nut).toBe('missing')
+      expect(err(r.points, H_TRUE)).toBeLessThan(0.5)
+      expect(calls).toBe(CONFIRM_FRAMES)
+    },
+    SLOW,
+  )
+
+  it(
+    'starts over when two acquisitions disagree on the frets',
+    async () => {
+      let i = 0
+      const guesses = [roughGuess(H_TRUE), roughGuess(slid)]
+      const t = new FretTracker(async () => guesses[i++ % 2](), 1, clock())
+      for (let k = 0; k < 2 * CONFIRM_FRAMES; k++)
+        expect((await t.step(covered)).phase).toBe('searching')
+      expect(t.locked).toBe(false)
+      // each guess alone does snap (one fret off for the slid one), so it was the
+      // disagreement that kept the tracker searching
+      const alone = new FretTracker(roughGuess(slid), 1, clock())
+      let r = await alone.step(covered)
+      for (let k = 1; k < CONFIRM_FRAMES; k++) r = await alone.step(covered)
+      expect(r.phase).toBe('locked')
+      expect(err(r.points, slid)).toBeLessThan(5)
+      expect(err(r.points, H_TRUE)).toBeGreaterThan(10)
+    },
+    SLOW,
+  )
+
+  it(
+    'needs the agreeing acquisitions in a row',
+    async () => {
+      const t = new FretTracker(roughGuess(H_TRUE), 1, clock())
+      for (let k = 1; k < CONFIRM_FRAMES; k++) await t.step(covered)
+      expect((await t.step(blank)).phase).toBe('searching') // nothing to snap to
+      for (let k = 1; k < CONFIRM_FRAMES; k++)
+        expect((await t.step(covered)).phase).toBe('searching')
+      expect((await t.step(covered)).phase).toBe('locked')
+    },
+    SLOW,
+  )
+
+  it(
+    'also waits CONFIRM_MS when the frames come fast',
+    async () => {
+      let t = 0
+      const tracker = new FretTracker(roughGuess(H_TRUE), 1, () => (t += 10))
+      for (let k = 0; k < CONFIRM_FRAMES; k++)
+        expect((await tracker.step(covered)).phase).toBe('searching')
+      t += CONFIRM_MS
+      expect((await tracker.step(covered)).phase).toBe('locked')
+    },
+    SLOW,
+  )
 })
 
 describe('acceptUpdate', () => {
