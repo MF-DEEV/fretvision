@@ -54,3 +54,27 @@ def test_split_has_gap_before_val():
     assert ex.split_of(845, 1000) is None
     assert ex.split_of(850, 1000) == "val"
     assert ex.split_of(999, 1000) == "val"
+
+
+def test_build_holdout_and_stride(tmp_path, monkeypatch):
+    import json
+
+    data = tmp_path / "data"
+    for clip, count in (("A", 40), ("B", 20)):
+        (data / "frames" / clip).mkdir(parents=True)
+        (data / "labels" / clip).mkdir(parents=True)
+        (data / "frames" / clip / "manifest.json").write_text(
+            json.dumps({"clip": clip, "count": count, "width": 1000, "height": 500})
+        )
+        for t in range(count):
+            name = f"{clip}_t{t:05d}"
+            (data / "frames" / clip / f"{name}.jpg").write_bytes(b"x")
+            label = {"t": t, "status": "labeled", "source": "manual", "points": pts()}
+            (data / "labels" / clip / f"{name}.json").write_text(json.dumps(label))
+    monkeypatch.setattr(ex, "DATA", data)
+    stats = ex.build(tmp_path / "yolo", holdout={"B"}, train_stride=2)
+    assert stats["test_pos"] == 20  # all of B
+    assert stats["val_pos"] == 6  # last 15% of A
+    # A train frames before the gap (t < 24), every second one
+    assert stats["train_pos"] == 12
+    assert (tmp_path / "yolo" / "images" / "test" / "B_t00007.jpg").is_symlink()

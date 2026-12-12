@@ -33,3 +33,6 @@ ml/data
 *.pt
 __pycache__/
 *.pyc
+
+# trained models are built locally
+public/models/

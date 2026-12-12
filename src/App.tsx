@@ -3,17 +3,40 @@ import { loadString, saveString } from './media/storage'
 import { useCamera } from './media/useCamera'
 import { useMicLevel } from './media/useMicLevel'
 import { useVideoFps } from './media/useVideoFps'
+import {
+  type DetectionState,
+  useFretDetection,
+} from './vision/useFretDetection'
 
 const MIRROR_KEY = 'fretvision.mirror'
+const NECK_KEY = 'fretvision.neck'
+
+function modelText(d: DetectionState): string {
+  switch (d.status) {
+    case 'off':
+      return 'wył.'
+    case 'loading':
+      return 'ładuję…'
+    case 'missing':
+      return 'brak pliku'
+    case 'error':
+      return 'błąd'
+    case 'running':
+      return d.ms === null ? d.backend : `${d.backend} ${d.ms} ms`
+  }
+}
 
 export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null)
   const meterRef = useRef<HTMLDivElement>(null)
+  const overlayRef = useRef<HTMLCanvasElement>(null)
   const [mirror, setMirror] = useState(() => loadString(MIRROR_KEY) !== '0')
+  const [neck, setNeck] = useState(() => loadString(NECK_KEY) !== '0')
   const { state, cameras, activeId, selectCamera } = useCamera()
   const mic = useMicLevel(meterRef)
   const live = state.status === 'live'
   const fps = useVideoFps(videoRef, live)
+  const detection = useFretDetection(videoRef, overlayRef, live && neck)
 
   useEffect(() => {
     const video = videoRef.current
@@ -22,6 +45,7 @@ export default function App() {
   }, [state])
 
   useEffect(() => saveString(MIRROR_KEY, mirror ? '1' : '0'), [mirror])
+  useEffect(() => saveString(NECK_KEY, neck ? '1' : '0'), [neck])
 
   const settings = live ? state.settings : null
 
@@ -53,6 +77,15 @@ export default function App() {
           onClick={() => setMirror((m) => !m)}
         >
           Lustro {mirror ? 'wł.' : 'wył.'}
+        </button>
+
+        <button
+          type="button"
+          className="toggle"
+          aria-pressed={neck}
+          onClick={() => setNeck((n) => !n)}
+        >
+          Gryf {neck ? 'wł.' : 'wył.'}
         </button>
 
         <div className="mic">
@@ -99,13 +132,17 @@ export default function App() {
                 : '-'}
             </dd>
           </div>
+          <div>
+            <dt>Model</dt>
+            <dd data-testid="model">{modelText(detection)}</dd>
+          </div>
         </dl>
       </header>
 
       <main className="stage">
         <div className={`frame${mirror ? ' mirrored' : ''}`}>
           <video ref={videoRef} autoPlay playsInline muted />
-          <canvas className="overlay" aria-hidden="true" />
+          <canvas ref={overlayRef} className="overlay" aria-hidden="true" />
         </div>
 
         {state.status === 'starting' && (
@@ -124,6 +161,16 @@ export default function App() {
               </button>
             )}
           </div>
+        )}
+        {detection.status === 'missing' && (
+          <p className="notice bottom">
+            Brak modelu gryfu. Wytrenuj go i uruchom ml/export_onnx.py.
+          </p>
+        )}
+        {detection.status === 'error' && (
+          <p className="notice error bottom" role="alert">
+            Model gryfu: {detection.message}
+          </p>
         )}
         {mic.state.status === 'error' && (
           <p className="notice error bottom" role="alert">

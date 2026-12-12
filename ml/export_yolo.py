@@ -62,10 +62,13 @@ def split_of(t: int, count: int) -> str | None:
     return "train"
 
 
-def build(out: Path) -> Counter:
+def build(out: Path, holdout: set[str] | None = None, train_stride: int = 1) -> Counter:
+    """holdout clips go whole into a test split, to measure generalisation.
+    train_stride > 1 keeps every n-th training frame (neighbours are near-duplicates)."""
+    holdout = holdout or set()
     if out.exists():
         shutil.rmtree(out)
-    for s in ("train", "val"):
+    for s in ("train", "val", "test"):
         (out / "images" / s).mkdir(parents=True)
         (out / "labels" / s).mkdir(parents=True)
     stats: Counter = Counter()
@@ -75,9 +78,11 @@ def build(out: Path) -> Counter:
         for lp in sorted((DATA / "labels" / clip).glob("*.json")):
             label = json.loads(lp.read_text())
             k = kind(label)
-            split = split_of(label["t"], count)
+            split = "test" if clip in holdout else split_of(label["t"], count)
             if k is None or split is None:
                 stats["skipped"] += 1
+                continue
+            if split == "train" and label["t"] % train_stride:
                 continue
             name = lp.stem
             img = DATA / "frames" / clip / f"{name}.jpg"
@@ -94,6 +99,7 @@ def build(out: Path) -> Counter:
                 "path": str(out.resolve()),
                 "train": "images/train",
                 "val": "images/val",
+                **({"test": "images/test"} if holdout else {}),
                 "kpt_shape": [KEYPOINTS, 3],
                 # keypoints keep their meaning (fret, string side) when mirrored
                 "flip_idx": list(range(KEYPOINTS)),
@@ -108,8 +114,10 @@ def build(out: Path) -> Counter:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path, default=DATA / "yolo")
+    ap.add_argument("--holdout", nargs="*", default=[], help="clips kept whole for testing")
+    ap.add_argument("--train-stride", type=int, default=1, help="keep every n-th train frame")
     args = ap.parse_args()
-    stats = build(args.out)
+    stats = build(args.out, set(args.holdout), args.train_stride)
     print(", ".join(f"{k}: {v}" for k, v in sorted(stats.items())) or "no labels")
     print(f"dataset: {args.out / 'data.yaml'}")
 
