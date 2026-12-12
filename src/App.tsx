@@ -136,6 +136,18 @@ export default function App() {
             <dt>Model</dt>
             <dd data-testid="model">{modelText(detection)}</dd>
           </div>
+          <div>
+            <dt>Gryf</dt>
+            <dd data-testid="phase">
+              {detection.status === 'running'
+                ? {
+                    searching: 'szukam',
+                    locked: 'złapany',
+                    unsure: 'niepewny',
+                  }[detection.phase]
+                : '-'}
+            </dd>
+          </div>
         </dl>
       </header>
 
@@ -161,6 +173,13 @@ export default function App() {
               </button>
             )}
           </div>
+        )}
+        {detection.status === 'running' && detection.phase !== 'locked' && (
+          <p className="notice bottom" role="status" aria-live="polite">
+            {detection.phase === 'searching'
+              ? 'Szukam gryfu…'
+              : 'Za szybko, trzymam ostatnią pozycję'}
+          </p>
         )}
         {detection.status === 'missing' && (
           <p className="notice bottom">
