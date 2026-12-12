@@ -55,39 +55,41 @@ function strip(
   let skin = 0
   let board = 0
   const red = new Uint8Array(n + 2 * REACH + 8)
-  const wide = new Uint8Array(n + 8)
-  for (let u = u0; u < u1; u++) {
+  const near = new Int32Array(n + 9) // running count of wide skin rows
+  const { rgb, gray, valid } = canon
+  let used = 0
+  // every other column: the strings run along the strip, so that loses nothing
+  for (let u = u0; u < u1; u += 2) {
+    used++
     // red[k] for rows v0 - REACH - 4 + k
     const base = v0 - REACH - 4
     for (let k = 0; k < red.length; k++) {
-      const o = (base + k) * CW + u
-      const p = o * 3
-      const r = canon.rgb[p]
-      red[k] = r > SKIN_R && r - canon.rgb[p + 1] > SKIN_RG ? 1 : 0
+      const p = ((base + k) * CW + u) * 3
+      const r = rgb[p]
+      red[k] = r > SKIN_R && r - rgb[p + 1] > SKIN_RG ? 1 : 0
     }
-    // wide[j] for rows v0 - 4 + j: skin with skin REACH rows above and below
-    for (let j = 0; j < wide.length; j++) {
+    // wide skin at row v0 - 4 + j: skin with skin REACH rows above and below;
+    // near[j] counts it over rows before j, so a window sum is one subtraction
+    for (let j = 0; j < n + 8; j++) {
       const k = j + REACH
-      wide[j] = red[k] & red[k - REACH] & red[k + REACH]
+      near[j + 1] = near[j] + (red[k] & red[k - REACH] & red[k + REACH])
     }
     for (let i = 0; i < n; i++) {
       const o = (v0 + i) * CW + u
-      if (!canon.valid[o]) continue
-      let near = 0
-      for (let j = i; j <= i + 8; j++) near |= wide[j] // skin within 4 rows
+      if (!valid[o]) continue
       if (i >= bLo && i <= bHi) {
         board++
-        skin += wide[i + 4]
+        skin += near[i + 5] - near[i + 4]
       }
-      if (near) continue
-      sum[i] += canon.gray[o]
+      if (near[i + 9] - near[i] > 0) continue // skin within 4 rows
+      sum[i] += gray[o]
       cnt[i]++
     }
   }
   let usable = 0
   const p = new Float64Array(n)
   for (let i = 0; i < n; i++) {
-    if (cnt[i] * 2 >= cols) {
+    if (cnt[i] * 2 >= used) {
       p[i] = sum[i] / cnt[i]
       usable++
     } else p[i] = NaN
@@ -117,7 +119,7 @@ function stripShift(
   strings: readonly number[],
 ): number | null {
   // robust scale of the profile (at least 2 grey levels: a flat board is not noise-free)
-  const abs = Array.from(q, Math.abs).sort((a, b) => a - b)
+  const abs = Float64Array.from(q, Math.abs).sort()
   const scale = Math.max(2, abs[abs.length >> 1])
   const rows = strings.map((s) => vOf(stringY(s, x)) - v0)
   // the board edge itself shows as a bright rim ~0.5 mm inside it, brighter than a
