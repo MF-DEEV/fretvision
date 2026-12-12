@@ -309,7 +309,10 @@ export default function AudioDev() {
         {expected && (
           <div className="notes">
             {expected.map((n, i) => {
-              const r = last && last.notes[i]
+              const r =
+                last && (mode !== 'wait' || last.id === beat)
+                  ? last.notes[i]
+                  : null
               return (
                 <span
                   key={i}
