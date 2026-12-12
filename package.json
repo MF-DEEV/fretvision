@@ -14,13 +14,15 @@
     "format:check": "prettier --check .",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build",
     "tab": "bun scripts/tab.ts",
-    "label": "vite --open /label.html"
+    "label": "vite --open /label.html",
+    "models:hand": "bun scripts/fetch-hand-model.ts"
   },
   "dependencies": {
     "@animate-ui/react": "2.5.1",
     "@coderline/alphatab": "1.9.0",
     "@fontsource-variable/ibm-plex-sans": "5.3.1",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@mediapipe/tasks-vision": "1.3.0",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",

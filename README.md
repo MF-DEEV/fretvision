@@ -13,6 +13,8 @@ bun run dev
 
 `bun run check` runs typecheck, lint, format check, tests and build.
 
+Models live in `public/models/` (not in git): the fretboard model comes from the training below, the MediaPipe hand model is fetched with `bun run models:hand`. `/hand.html` on the dev server shows the fretting-hand fingertips, the string and fret each one maps to, and timing numbers.
+
 ## Training data
 
 ```sh
