@@ -1,6 +1,7 @@
 // Runs the network, GPU rectification and tracking off the main thread
 import type { Vec2 } from '../geometry/fretboard'
 import { loadFretModel, type FretModel } from './fretModel'
+import type { StringShift } from './neckGeometry'
 import { FretTracker, type TrackPhase } from './tracker'
 import { createGLWarp, type GLWarp } from './warpGL'
 
@@ -13,7 +14,14 @@ export type FromWorker =
   | { type: 'ready'; backend: FretModel['backend'] }
   | { type: 'missing' }
   | { type: 'error'; message: string }
-  | { type: 'result'; phase: TrackPhase; points: Vec2[] | null; ms: number }
+  | {
+      type: 'result'
+      phase: TrackPhase
+      points: Vec2[] | null
+      strings: StringShift | null
+      cover: number[] | null
+      ms: number
+    }
 
 let model: FretModel | null = null
 let gl: GLWarp | null = null
@@ -71,6 +79,8 @@ scope.onmessage = async (e: MessageEvent<ToWorker>) => {
       type: 'result',
       phase: res.phase,
       points: res.points,
+      strings: res.strings,
+      cover: res.cover,
       ms: performance.now() - t0,
     })
   } catch (err) {
