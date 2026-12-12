@@ -17,7 +17,7 @@ export type NeckLock = { h: Homography; phase: TrackPhase; t: number }
 
 export type DetectionState =
   | { status: 'off' }
-  | { status: 'loading' }
+  | { status: 'loading'; loaded?: number; total?: number | null } // model download
   | { status: 'missing' }
   | { status: 'error'; message: string }
   | {
@@ -71,6 +71,12 @@ export function useFretDetection(
       if (cancelled) return
       const m = e.data
       if (m.type === 'missing') return setState({ status: 'missing' })
+      if (m.type === 'progress')
+        return setState({
+          status: 'loading',
+          loaded: m.loaded,
+          total: m.total,
+        })
       if (m.type === 'error') {
         busy = false
         return setState({ status: 'error', message: m.message })

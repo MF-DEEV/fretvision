@@ -36,7 +36,7 @@ export type FingerFrame = {
 
 export type FingerCheckState =
   | { status: 'off' }
-  | { status: 'loading' }
+  | { status: 'loading'; loaded?: number; total?: number | null } // model download
   | { status: 'missing' }
   | { status: 'error'; message: string }
   | {
@@ -200,6 +200,12 @@ export function useFingerCheck(
         if (cancelled) return
         const m = e.data
         if (m.type === 'missing') return setState({ status: 'missing' })
+        if (m.type === 'progress')
+          return setState({
+            status: 'loading',
+            loaded: m.loaded,
+            total: m.total,
+          })
         if (m.type === 'error') return fail(m.message)
         if (m.type === 'ready') {
           delegate = m.delegate
