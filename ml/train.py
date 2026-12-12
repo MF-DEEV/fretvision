@@ -19,7 +19,57 @@ AUG = {
         "perspective": 0.0005,
         "hsv_v": 0.5,
     },
+    # base geometry plus what really differs between recordings (augment.FretAug):
+    # the fretting hand over the frets, motion blur, white balance, exposure, noise
+    "real": {"degrees": 10.0, "translate": 0.1, "scale": 0.4},
 }
+
+
+def train(
+    data: Path,
+    model: str = "yolo26s-pose.pt",
+    imgsz: int = 960,
+    epochs: int = 80,
+    batch: int = 16,
+    name: str | None = None,
+    project: Path = ML / "runs",
+    aug: str = "base",
+    cos_lr: bool = False,
+    close_mosaic: int = 10,
+    val: bool = True,
+    cache: bool | str = False,
+    fraction: float = 1.0,
+) -> Path:
+    """Returns the run directory (weights in weights/best.pt and last.pt)."""
+    if aug == "real":
+        import augment
+
+        augment.install()
+    yolo = YOLO(model)  # the pose head is rebuilt for 26 keypoints, the rest transfers
+    yolo.train(
+        data=str(data),
+        imgsz=imgsz,
+        epochs=epochs,
+        batch=batch,
+        device="mps",
+        workers=8,
+        project=str(Path(project).resolve()),
+        name=name or f"{Path(model).stem}-{imgsz}",
+        exist_ok=True,
+        patience=20,
+        fraction=fraction,
+        **AUG[aug],
+        fliplr=0.5,  # flip_idx keeps each point's meaning (fret, string side)
+        mosaic=1.0,
+        close_mosaic=close_mosaic,
+        cos_lr=cos_lr,
+        val=val,
+        cache=cache,
+        plots=val,
+        seed=0,
+        deterministic=False,
+    )
+    return Path(yolo.trainer.save_dir)
 
 
 def main() -> None:
@@ -32,35 +82,32 @@ def main() -> None:
     ap.add_argument("--name", default=None)
     ap.add_argument(
         "--aug",
-        choices=["base", "strong"],
+        choices=list(AUG),
         default="base",
-        help="strong: wide angles, scales and perspective (did not help on a held-out clip)",
+        help="strong: wide angles, scales and perspective (did not help on a held-out clip); "
+        "real: base + hand occlusion, motion blur, white balance, noise",
     )
+    ap.add_argument("--cos-lr", action="store_true")
+    ap.add_argument("--close-mosaic", type=int, default=10, help="last epochs without mosaic")
+    ap.add_argument("--no-val", action="store_true", help="validate only after the last epoch")
+    ap.add_argument("--cache", action="store_true", help="keep resized images in RAM")
     ap.add_argument(
         "--fraction", type=float, default=1.0, help="share of train set, for smoke runs"
     )
     args = ap.parse_args()
-
-    model = YOLO(args.model)  # the pose head is rebuilt for 26 keypoints, the rest transfers
-    model.train(
-        data=str(args.data),
+    train(
+        args.data,
+        model=args.model,
         imgsz=args.imgsz,
         epochs=args.epochs,
         batch=args.batch,
-        device="mps",
-        workers=8,
-        project=str(ML / "runs"),
-        name=args.name or f"{Path(args.model).stem}-{args.imgsz}",
-        exist_ok=True,
-        patience=20,
+        name=args.name,
+        aug=args.aug,
+        cos_lr=args.cos_lr,
+        close_mosaic=args.close_mosaic,
+        val=not args.no_val,
+        cache="ram" if args.cache else False,
         fraction=args.fraction,
-        **AUG[args.aug],
-        fliplr=0.5,  # flip_idx keeps each point's meaning (fret, string side)
-        mosaic=1.0,
-        close_mosaic=10,
-        plots=True,
-        seed=0,
-        deterministic=False,
     )
 
 
