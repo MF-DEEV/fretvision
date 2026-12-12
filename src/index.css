@@ -212,3 +212,108 @@
     animation: brand-press 340ms var(--ease-out-ui);
   }
 }
+
+/* Song fingerprint in the library: dots grow in from the nut once, a hover sweeps
+   a scan line along the neck */
+.fingerprint .fp-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fp-in 280ms var(--ease-out-ui) both;
+}
+@keyframes fp-in {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+.fingerprint .fp-scan {
+  opacity: 0;
+}
+@keyframes fp-scan {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(var(--fp-travel, 184px));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.song-row:hover, .song-row:focus-within) .fingerprint .fp-scan {
+    animation: fp-scan 720ms var(--ease-out-ui);
+  }
+}
+
+/* Empty-state neck: the strings settle in, the next-note ring closes, once */
+.empty-neck .neck-string {
+  animation: neck-string 520ms var(--ease-out-ui) both;
+}
+@keyframes neck-string {
+  0% {
+    transform: translateY(-3px);
+    opacity: 0;
+  }
+  45% {
+    transform: translateY(1.5px);
+  }
+}
+.empty-neck .neck-ring {
+  stroke-dasharray: 1;
+  animation: neck-ring 900ms var(--ease-out-ui) 200ms both;
+}
+@keyframes neck-ring {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.empty-neck .neck-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fp-in 320ms var(--ease-out-ui) 120ms both;
+}
+.empty-neck .neck-snap path {
+  animation: neck-snap 600ms var(--ease-out-ui) both;
+}
+@keyframes neck-snap {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fingerprint .fp-dot,
+  .empty-neck * {
+    animation: none !important;
+  }
+}
+
+/* Grain: a still noise layer and a faint light from the top-left corner, so large
+   flat panels read as material. Decorative only, painted behind the content. */
+.grain {
+  isolation: isolate;
+}
+.grain::before,
+.grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.grain::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  opacity: 0.045;
+}
+.grain::after {
+  background: radial-gradient(
+    120% 90% at 0% 0%,
+    rgb(255 255 255 / 0.045),
+    transparent 60%
+  );
+}

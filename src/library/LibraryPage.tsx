@@ -19,8 +19,9 @@ import {
   usePinnedList,
 } from '@animate-ui/react/primitives/pinned-list'
 import { PageTransitionShared } from '@/components/animate-ui/components/page-transition'
-import { Music3 } from '@/components/animate-ui/icons/hugeicons/music-3'
+import { ArrowRight01 } from '@/components/animate-ui/icons/hugeicons/arrow-right-01'
 import { Pin } from '@/components/animate-ui/icons/hugeicons/pin'
+import { Play } from '@/components/animate-ui/icons/hugeicons/play'
 import { PinOff } from '@/components/animate-ui/icons/hugeicons/pin-off'
 import { Refresh } from '@/components/animate-ui/icons/hugeicons/refresh'
 import { Search01 } from '@/components/animate-ui/icons/hugeicons/search-01'
@@ -38,6 +39,8 @@ import { Kbd } from '@/components/ui/kbd'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BrandMark } from '../app/BrandMark'
+import { EmptyNeck } from '../app/EmptyNeck'
+import { lastSong } from '../app/lastSong'
 import { usePalette } from '../app/palette-context'
 import { modKey } from '../app/platform'
 import { useSongs } from '../app/songs-context'
@@ -48,11 +51,15 @@ import {
   songCount,
   splitPinned,
 } from './songs'
+import { barCount, fretRange } from './songShape'
+import { SongFingerprint } from './SongFingerprint'
 
 const STAGGER_MS = 40
 const GROUP_LABEL =
-  'px-3 pb-2 text-xs font-medium tracking-wider text-subtle uppercase'
+  'flex items-baseline gap-2 px-3 pb-2 font-mono text-[11px] font-medium tracking-[0.08em] text-subtle uppercase'
 const ENTER = { duration: 0.26, ease: ease.out }
+const CODE =
+  'rounded-md border border-line bg-surface px-1.5 py-0.5 font-mono text-xs text-muted-foreground'
 
 // rows stagger in once, on the first load; later mounts (a pinned row moving) don't
 let entranceDone = false
@@ -66,7 +73,7 @@ export default function LibraryPage() {
       <title>Biblioteka · fretvision</title>
       <header className="flex h-16 shrink-0 items-center gap-2 border-b px-3 md:gap-3 md:px-5">
         <SidebarTrigger className="hidden md:inline-flex" />
-        <BrandMark className="size-5 shrink-0 md:hidden" />
+        <BrandMark small className="size-6 md:hidden" />
         <h1 className="text-lg font-semibold tracking-tight">Biblioteka</h1>
         {state.status === 'ready' && (
           <span className="hidden font-mono text-sm text-subtle tabular-nums sm:inline">
@@ -99,6 +106,7 @@ export default function LibraryPage() {
               description="Serwer deweloperski nie odpowiada. Sprawdź, czy działa bun run dev, i spróbuj jeszcze raz."
               action="Spróbuj ponownie"
               onAction={reload}
+              variant="error"
             />
           )}
           {state.status === 'ready' && state.songs.length === 0 && (
@@ -107,14 +115,17 @@ export default function LibraryPage() {
               description="Wrzuć plik .alphatex do folderu songs/public albo songs/private i sprawdź jeszcze raz. Import z Guitar Pro i ze zrzutów ekranu dopiero powstaje."
               action="Sprawdź jeszcze raz"
               onAction={reload}
+              variant="empty"
             />
           )}
           {state.status === 'ready' && state.songs.length > 0 && (
             <>
+              <ContinueCard songs={state.songs} />
               <SongList songs={state.songs} />
-              <p className="mt-10 px-3 text-sm text-subtle">
-                Piosenki to pliki .alphatex z folderów songs/public i
-                songs/private.
+              <p className="mt-12 px-3 text-[13px] leading-relaxed text-pretty text-subtle">
+                Piosenki to pliki .alphatex z folderów{' '}
+                <code className={CODE}>songs/public</code> i{' '}
+                <code className={CODE}>songs/private</code>.
               </p>
             </>
           )}
@@ -145,7 +156,10 @@ function SongList({ songs }: { songs: SongEntry[] }) {
       <PinnedList onPinnedChange={togglePin} className="flex flex-col gap-8">
         <MoveWatch onChange={setMoving} />
         <PinnedListPinned>
-          <PinnedListLabel className={GROUP_LABEL}>Przypięte</PinnedListLabel>
+          <PinnedListLabel className={GROUP_LABEL}>
+            Przypięte
+            <Count n={groups.pinned.length} />
+          </PinnedListLabel>
           <AnimatePresence initial={false} mode="popLayout">
             {groups.pinned.length === 0 && (
               <motion.p
@@ -154,7 +168,7 @@ function SongList({ songs }: { songs: SongEntry[] }) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1, transition: ENTER }}
                 exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                className="mx-1 flex min-h-12 items-center gap-2.5 rounded-lg border border-dashed border-line px-3 text-sm text-subtle"
+                className="mx-1 flex min-h-12 items-center gap-2.5 rounded-xl border border-dashed border-line px-3 text-[13px] text-subtle"
               >
                 <Pin size={16} className="shrink-0" />
                 Przypnij piosenkę, a zostanie na górze listy.
@@ -173,6 +187,7 @@ function SongList({ songs }: { songs: SongEntry[] }) {
             className={GROUP_LABEL}
           >
             Wszystkie
+            <Count n={groups.rest.length} />
           </PinnedListLabel>
           <PinnedListItems className="flex flex-col gap-0.5">
             {groups.rest.map((s) => (
@@ -214,35 +229,89 @@ function SongRow({
   // decided once per mount, so a row moving between groups appears in place
   const [stagger] = useState(() => !entranceDone)
 
+  const shape = song.shape
+  const details = [
+    shape && barCount(shape.bars),
+    shape?.meter && `${shape.meter[0]}/${shape.meter[1]}`,
+  ].filter(Boolean)
+
   const row = (
     <HighlightItem value={song.id}>
-      <div className="flex items-center gap-1 rounded-lg pr-1">
-        <Press asChild>
-          <Link
-            to={practicePath(song.id)}
-            className="flex min-h-16 min-w-0 flex-1 items-center gap-4 rounded-lg px-3 py-2.5"
-          >
-            <PageTransitionShared
-              name={sharedTitleName(song.id)}
-              className="min-w-0 flex-1"
+      <div className="song-row flex items-start gap-1 rounded-xl pr-1 sm:items-center">
+        <AnimateIcon animateOnHover asChild>
+          <Press asChild>
+            <Link
+              to={practicePath(song.id)}
+              className="group/row flex min-h-[4.5rem] min-w-0 flex-1 flex-col gap-2.5 rounded-xl px-3 py-3 sm:flex-row sm:items-center sm:gap-5"
             >
-              <span className="block truncate font-medium text-foreground">
-                {song.name}
+              <span className="hidden w-40 shrink-0 flex-col gap-1.5 sm:flex">
+                {shape && (
+                  <>
+                    <SongFingerprint
+                      shape={shape}
+                      animate={stagger}
+                      className="w-full opacity-85 transition-opacity duration-(--dur-state) group-hover/row:opacity-100"
+                    />
+                    <span className="pl-[8%] font-mono text-[10px] leading-none tracking-wide text-subtle">
+                      {fretRange(shape)}
+                    </span>
+                  </>
+                )}
               </span>
-              {song.artist && (
-                <span className="block truncate text-sm text-muted-foreground">
-                  {song.artist}
+              <span className="flex min-w-0 flex-1 items-center gap-4">
+                <PageTransitionShared
+                  name={sharedTitleName(song.id)}
+                  className="min-w-0 flex-1"
+                >
+                  <span className="block truncate text-[15px] leading-snug font-medium text-foreground">
+                    {song.name}
+                  </span>
+                  <span className="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-[13px] text-muted-foreground">
+                    {song.artist && (
+                      <span className="truncate">{song.artist}</span>
+                    )}
+                    {details.map((d) => (
+                      <span
+                        key={d as string}
+                        className="hidden shrink-0 font-mono text-xs text-subtle before:mr-1.5 before:content-['·'] first:before:hidden sm:inline"
+                      >
+                        {d}
+                      </span>
+                    ))}
+                  </span>
+                </PageTransitionShared>
+                {/* right-aligned meta: per-song practice stats go first in this group */}
+                <span
+                  data-slot="song-meta"
+                  className="flex shrink-0 items-center gap-4"
+                >
+                  {song.tempo !== null && (
+                    <span className="flex w-10 flex-col items-end font-mono tabular-nums">
+                      <span className="text-[15px] leading-tight text-foreground">
+                        {song.tempo}
+                      </span>
+                      <span className="text-[10px] leading-tight tracking-[0.08em] text-subtle">
+                        BPM
+                      </span>
+                    </span>
+                  )}
+                  <ArrowRight01
+                    size={18}
+                    className="hidden -translate-x-1 text-muted-foreground opacity-0 transition-[opacity,translate] duration-(--dur-state) ease-(--ease-out-ui) group-hover/row:translate-x-0 group-hover/row:opacity-100 group-focus-visible/row:translate-x-0 group-focus-visible/row:opacity-100 sm:block"
+                  />
                 </span>
-              )}
-            </PageTransitionShared>
-            {song.tempo !== null && (
-              <span className="shrink-0 font-mono text-sm text-muted-foreground tabular-nums">
-                {song.tempo}
-                <span className="ml-1 text-xs text-subtle">BPM</span>
               </span>
-            )}
-          </Link>
-        </Press>
+              {shape && (
+                <SongFingerprint
+                  shape={shape}
+                  width={320}
+                  animate={stagger}
+                  className="w-full opacity-85 sm:hidden"
+                />
+              )}
+            </Link>
+          </Press>
+        </AnimateIcon>
         <AnimateIcon animateOnHover asChild>
           <PinnedListTrigger asChild>
             <Button
@@ -252,6 +321,7 @@ function SongRow({
               aria-label={
                 pinned ? `Odepnij: ${song.name}` : `Przypnij: ${song.name}`
               }
+              className="mt-1.5 text-subtle hover:text-foreground aria-pressed:text-foreground sm:mt-0"
             >
               {pinned ? <PinOff size={20} /> : <Pin size={20} />}
             </Button>
@@ -282,20 +352,92 @@ function SongRow({
   )
 }
 
+// The song practised last, large, with one clear way back into it
+function ContinueCard({ songs }: { songs: SongEntry[] }) {
+  // read once per mount: the practice screen updates it while the library is away
+  const [song] = useState(() => lastSong(songs))
+  if (!song) return null
+  const shape = song.shape
+  const details = [
+    song.tempo !== null && `${song.tempo} BPM`,
+    shape && barCount(shape.bars),
+    shape?.meter && `${shape.meter[0]}/${shape.meter[1]}`,
+  ].filter(Boolean)
+  return (
+    <Effect fade slide={{ direction: 'up', offset: 12 }} transition={ENTER}>
+      <section aria-labelledby="continue-title" className="mb-10">
+        <h2 id="continue-title" className={GROUP_LABEL}>
+          Ostatnio ćwiczona
+        </h2>
+        <AnimateIcon animateOnHover asChild>
+          <Press asChild>
+            <Link
+              to={practicePath(song.id)}
+              className="song-row grain group/row relative flex flex-col gap-5 overflow-hidden rounded-2xl border border-line bg-surface p-5 transition-colors duration-(--dur-micro) hover:border-line-strong sm:p-6"
+            >
+              <span className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <span className="min-w-0">
+                  <span className="block truncate text-[22px] leading-tight font-semibold tracking-[-0.015em] text-foreground">
+                    {song.name}
+                  </span>
+                  <span className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm text-muted-foreground">
+                    {song.artist && <span>{song.artist}</span>}
+                    {details.map((d) => (
+                      <span
+                        key={d as string}
+                        className="font-mono text-xs text-subtle before:mr-1.5 before:content-['·'] first:before:hidden"
+                      >
+                        {d}
+                      </span>
+                    ))}
+                  </span>
+                </span>
+                <span className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors duration-(--dur-micro) group-hover/row:bg-primary/85">
+                  <Play size={18} />
+                  Ćwicz dalej
+                </span>
+              </span>
+              {shape && (
+                <SongFingerprint
+                  shape={shape}
+                  width={480}
+                  className="w-full opacity-90"
+                />
+              )}
+            </Link>
+          </Press>
+        </AnimateIcon>
+      </section>
+    </Effect>
+  )
+}
+
 function LoadingRows() {
   return (
-    <div className="flex flex-col gap-2" aria-busy="true">
+    <div className="flex flex-col gap-1 pt-7" aria-busy="true">
       <span className="sr-only">Wczytuję piosenki…</span>
       {[0, 1, 2].map((i) => (
-        <div key={i} className="flex min-h-16 items-center gap-4 px-3">
+        <div
+          key={i}
+          className="flex min-h-[4.5rem] items-center gap-3 px-2 sm:gap-5 sm:px-3"
+        >
+          <Skeleton className="h-8 w-[5.25rem] rounded-md bg-raised sm:h-11 sm:w-36" />
           <div className="flex flex-1 flex-col gap-2">
             <Skeleton className="h-4 w-1/2 bg-raised" />
-            <Skeleton className="h-3 w-1/4 bg-raised" />
+            <Skeleton className="h-3 w-1/3 bg-raised" />
           </div>
-          <Skeleton className="h-4 w-12 bg-raised" />
+          <Skeleton className="h-7 w-10 bg-raised" />
         </div>
       ))}
     </div>
+  )
+}
+
+function Count({ n }: { n: number }) {
+  return (
+    <span className="font-normal text-subtle/70 tabular-nums">
+      {String(n).padStart(2, '0')}
+    </span>
   )
 }
 
@@ -304,19 +446,21 @@ function LibraryEmpty({
   description,
   action,
   onAction,
+  variant,
 }: {
   title: string
   description: string
   action: string
   onAction: () => void
+  variant: 'empty' | 'error'
 }) {
   return (
-    <Empty className="rounded-xl border border-dashed border-line-strong py-16">
+    <Empty className="rounded-2xl border border-dashed border-line-strong py-16">
       <EmptyHeader>
-        <EmptyMedia variant="icon" className="bg-raised text-foreground">
-          <Music3 size={22} />
+        <EmptyMedia className="mb-4">
+          <EmptyNeck variant={variant} />
         </EmptyMedia>
-        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyTitle className="text-base font-semibold">{title}</EmptyTitle>
         <EmptyDescription className="text-muted-foreground">
           {description}
         </EmptyDescription>
