@@ -24,6 +24,7 @@ import { Pin } from '@/components/animate-ui/icons/hugeicons/pin'
 import { PinOff } from '@/components/animate-ui/icons/hugeicons/pin-off'
 import { Refresh } from '@/components/animate-ui/icons/hugeicons/refresh'
 import { Search01 } from '@/components/animate-ui/icons/hugeicons/search-01'
+import { Button as Press } from '@animate-ui/react/primitives/buttons/button'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
@@ -36,6 +37,7 @@ import {
 import { Kbd } from '@/components/ui/kbd'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
+import { BrandMark } from '../app/BrandMark'
 import { usePalette } from '../app/palette-context'
 import { modKey } from '../app/platform'
 import { useSongs } from '../app/songs-context'
@@ -63,6 +65,7 @@ export default function LibraryPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex h-16 shrink-0 items-center gap-2 border-b px-3 md:gap-3 md:px-5">
         <SidebarTrigger className="hidden md:inline-flex" />
+        <BrandMark className="size-5 shrink-0 md:hidden" />
         <h1 className="text-lg font-semibold tracking-tight">Biblioteka</h1>
         {state.status === 'ready' && (
           <span className="hidden font-mono text-sm text-subtle tabular-nums sm:inline">
@@ -70,7 +73,7 @@ export default function LibraryPage() {
           </span>
         )}
         <AnimateIcon animateOnHover asChild>
-          <button
+          <Press
             type="button"
             onClick={() => setOpen(true)}
             className="ml-auto flex h-11 w-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface text-sm text-muted-foreground transition-colors duration-(--dur-micro) hover:bg-raised hover:text-foreground sm:w-72 sm:justify-start sm:px-3"
@@ -82,7 +85,7 @@ export default function LibraryPage() {
             <Kbd className="ml-auto hidden font-mono sm:inline-flex">
               {modKey} K
             </Kbd>
-          </button>
+          </Press>
         </AnimateIcon>
       </header>
 
@@ -213,30 +216,32 @@ function SongRow({
   const row = (
     <HighlightItem value={song.id}>
       <div className="flex items-center gap-1 rounded-lg pr-1">
-        <Link
-          to={practicePath(song.id)}
-          className="flex min-h-16 min-w-0 flex-1 items-center gap-4 rounded-lg px-3 py-2.5"
-        >
-          <PageTransitionShared
-            name={sharedTitleName(song.id)}
-            className="min-w-0 flex-1"
+        <Press asChild>
+          <Link
+            to={practicePath(song.id)}
+            className="flex min-h-16 min-w-0 flex-1 items-center gap-4 rounded-lg px-3 py-2.5"
           >
-            <span className="block truncate font-medium text-foreground">
-              {song.name}
-            </span>
-            {song.artist && (
-              <span className="block truncate text-sm text-muted-foreground">
-                {song.artist}
+            <PageTransitionShared
+              name={sharedTitleName(song.id)}
+              className="min-w-0 flex-1"
+            >
+              <span className="block truncate font-medium text-foreground">
+                {song.name}
+              </span>
+              {song.artist && (
+                <span className="block truncate text-sm text-muted-foreground">
+                  {song.artist}
+                </span>
+              )}
+            </PageTransitionShared>
+            {song.tempo !== null && (
+              <span className="shrink-0 font-mono text-sm text-muted-foreground tabular-nums">
+                {song.tempo}
+                <span className="ml-1 text-xs text-subtle">BPM</span>
               </span>
             )}
-          </PageTransitionShared>
-          {song.tempo !== null && (
-            <span className="shrink-0 font-mono text-sm text-muted-foreground tabular-nums">
-              {song.tempo}
-              <span className="ml-1 text-xs text-subtle">BPM</span>
-            </span>
-          )}
-        </Link>
+          </Link>
+        </Press>
         <AnimateIcon animateOnHover asChild>
           <PinnedListTrigger asChild>
             <Button
