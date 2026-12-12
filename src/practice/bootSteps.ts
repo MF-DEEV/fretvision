@@ -22,10 +22,13 @@ function modelStep(
   id: string,
   label: string,
   s: DetectionState | FingerCheckState,
+  enabled: boolean, // the neck toggle; off models wait for the camera when it is on
 ): Step {
   switch (s.status) {
     case 'off':
-      return { id, label, state: 'off', text: 'wyłączony' }
+      return enabled
+        ? { id, label, state: 'wait', text: 'czekam' }
+        : { id, label, state: 'off', text: 'wyłączony' }
     case 'missing':
       return { id, label, state: 'fail', text: 'brak pliku' }
     case 'error':
@@ -58,11 +61,13 @@ export function bootSteps({
   detection,
   hand,
   song,
+  neck,
 }: {
   camera: CameraState
   detection: DetectionState
   hand: FingerCheckState
   song: SongLoad
+  neck: boolean // models run only with the neck overlay on
 }): Step[] {
   const cam: Step =
     camera.status === 'live'
@@ -79,7 +84,7 @@ export function bootSteps({
   return [
     cam,
     tab,
-    modelStep('neck', 'Model gryfu', detection),
-    modelStep('hand', 'Model dłoni', hand),
+    modelStep('neck', 'Model gryfu', detection, neck),
+    modelStep('hand', 'Model dłoni', hand, neck),
   ]
 }

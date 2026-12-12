@@ -616,6 +616,7 @@ export default function PracticePage() {
                 detection,
                 hand: fingers.state,
                 song: songLoad,
+                neck: neck && state.status !== 'error',
               })}
               onDone={onBooted}
             />
