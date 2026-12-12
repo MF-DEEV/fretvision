@@ -139,6 +139,10 @@ def run_pass(
         if fixed := rf.recover(img, r):
             r = fixed
             h = r.h  # a whole-fret correction is a jump by design
+        if not accept(r, h):
+            # wider capture (several slides along the neck); accept() still rejects
+            # any unconfirmed jump that could be a whole-fret slide
+            r = rf.acquire(img, h)
         if accept(r, h):
             h, quality, unsure = r.h, r.rms, 0
         else:

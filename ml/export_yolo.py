@@ -62,7 +62,12 @@ def split_of(t: int, count: int) -> str | None:
     return "train"
 
 
-def build(out: Path, holdout: set[str] | None = None, train_stride: int = 1) -> Counter:
+def build(
+    out: Path,
+    holdout: set[str] | None = None,
+    train_stride: int = 1,
+    only: set[str] | None = None,
+) -> Counter:
     """holdout clips go whole into a test split, to measure generalisation.
     train_stride > 1 keeps every n-th training frame (neighbours are near-duplicates)."""
     holdout = holdout or set()
@@ -75,6 +80,8 @@ def build(out: Path, holdout: set[str] | None = None, train_stride: int = 1) -> 
     for manifest_path in sorted((DATA / "frames").glob("*/manifest.json")):
         m = json.loads(manifest_path.read_text())
         clip, count, w, h = m["clip"], m["count"], m["width"], m["height"]
+        if only and clip not in only:
+            continue
         for lp in sorted((DATA / "labels" / clip).glob("*.json")):
             label = json.loads(lp.read_text())
             k = kind(label)
@@ -116,8 +123,9 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=DATA / "yolo")
     ap.add_argument("--holdout", nargs="*", default=[], help="clips kept whole for testing")
     ap.add_argument("--train-stride", type=int, default=1, help="keep every n-th train frame")
+    ap.add_argument("--only", nargs="*", default=[], help="use just these clips")
     args = ap.parse_args()
-    stats = build(args.out, set(args.holdout), args.train_stride)
+    stats = build(args.out, set(args.holdout), args.train_stride, set(args.only))
     print(", ".join(f"{k}: {v}" for k, v in sorted(stats.items())) or "no labels")
     print(f"dataset: {args.out / 'data.yaml'}")
 

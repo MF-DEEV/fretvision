@@ -335,5 +335,25 @@ def recover(img: np.ndarray, r: Refined) -> Refined | None:
     return cand if cand.ok and cand.nut == "ok" else None
 
 
+def acquire(img: np.ndarray, h: np.ndarray, shifts=(0.0, -0.5, 0.5, -1.0, 1.0)) -> Refined:
+    """Refine from a coarse guess (e.g. the network) with a wider capture range.
+
+    A single refinement only snaps estimates within about a third of a fret spacing,
+    so start from several slides along the neck and keep the best fit: most wires,
+    then the nut confirming the frets, then the lowest residual.
+    """
+    best: Refined | None = None
+    for k in shifts:
+        r = refine(img, h @ fret_shift(k))
+        if not r.ok:
+            continue
+        if (fixed := recover(img, r)) is not None:
+            r = fixed
+        key = (r.wires, r.nut == "ok", -r.rms)
+        if best is None or key > (best.wires, best.nut == "ok", -best.rms):
+            best = r
+    return best if best is not None else refine(img, h)
+
+
 def h_from_points(points: np.ndarray) -> np.ndarray | None:
     return fit_h(TEMPLATE, np.asarray(points, float)[:, :2])
