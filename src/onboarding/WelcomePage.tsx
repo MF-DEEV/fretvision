@@ -71,12 +71,13 @@ export default function WelcomePage() {
     neck: false,
     tuned: false,
   })
-  const go = useCallback((to: number) => {
-    setStep((s) => {
-      setDir(to >= s ? 1 : -1)
-      return Math.max(0, Math.min(STEPS.length - 1, to))
-    })
-  }, [])
+  const go = useCallback(
+    (to: number) => {
+      setDir(to >= step ? 1 : -1)
+      setStep(Math.max(0, Math.min(STEPS.length - 1, to)))
+    },
+    [step],
+  )
   const finish = useCallback(() => {
     markOnboardingDone()
     navigate('/', { replace: true })

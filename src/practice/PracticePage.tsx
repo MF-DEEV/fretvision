@@ -252,7 +252,7 @@ export default function PracticePage() {
     tempo,
   })
   const [spoken, setSpoken] = useState('')
-  const spokenAt = useRef(0)
+  const spokenAt = useRef({ at: 0, kind: '' })
   const { onSound } = session
   const onSoundResult = useCallback(
     (r: NoteCheckResult) => {
@@ -267,13 +267,18 @@ export default function PracticePage() {
         })),
       }
       onSound(r.id, r.verdict)
-      // screen readers hear the verdicts, at most one a second while playing
+      // screen readers hear the verdicts: a change (hit after a miss or the other way)
+      // right away, the same verdict again at most once a second
       const now = performance.now()
-      if (r.verdict !== 'silence' && now - spokenAt.current > 1000) {
-        spokenAt.current = now
+      const kind = r.verdict === 'hit' ? 'hit' : 'miss'
+      if (
+        r.verdict !== 'silence' &&
+        (kind !== spokenAt.current.kind || now - spokenAt.current.at > 1000)
+      ) {
+        spokenAt.current = { at: now, kind }
         const beat = (r.id % BEAT_ID) + 1
         setSpoken(
-          r.verdict === 'hit'
+          kind === 'hit'
             ? `Trafione, nuta ${beat}`
             : `Nie trafione, nuta ${beat}`,
         )
@@ -528,7 +533,7 @@ export default function PracticePage() {
   }, [wide])
 
   const settings = live ? state.settings : null
-  const { setLoop: setLoopRange, seek } = practice
+  const { seek } = practice
   const closeSummary = session.close
   const playAgain = useCallback(() => {
     closeSummary()
@@ -545,9 +550,9 @@ export default function PracticePage() {
   const loopHardBar = useCallback(
     (bar: number) => {
       closeSummary()
-      setLoopRange({ first: bar, last: bar })
+      setLoop({ first: bar, last: bar })
     },
-    [closeSummary, setLoopRange],
+    [closeSummary, setLoop],
   )
   const camera = useMemo(
     () => ({ cameras, activeId, select: selectCamera }),
