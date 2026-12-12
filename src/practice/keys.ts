@@ -31,6 +31,9 @@ export type KeyInput = {
   ctrlKey?: boolean
   altKey?: boolean
   defaultPrevented?: boolean
+  // the focused control got focus from a click, not from Tab: Space and Enter then
+  // stay shortcuts (a mouse user expects Space to start, not to press it again)
+  pointerFocus?: boolean
 }
 
 const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT'])
@@ -64,7 +67,10 @@ export function practiceKeyAction(e: KeyInput): PracticeAction | null {
 
   switch (e.key) {
     case ' ':
-      if (SPACE_TAGS.has(tag) || SPACE_ROLES.has(role) || ARROW_ROLES.has(role))
+      if (
+        !e.pointerFocus &&
+        (SPACE_TAGS.has(tag) || SPACE_ROLES.has(role) || ARROW_ROLES.has(role))
+      )
         return null
       return 'toggle'
     case 'ArrowLeft':
@@ -93,7 +99,8 @@ export function practiceKeyAction(e: KeyInput): PracticeAction | null {
     case '?':
       return 'help'
     case 'Enter':
-      if (SPACE_TAGS.has(tag) || ENTER_ROLES.has(role)) return null
+      if (!e.pointerFocus && (SPACE_TAGS.has(tag) || ENTER_ROLES.has(role)))
+        return null
       return 'confirm'
     default:
       return null

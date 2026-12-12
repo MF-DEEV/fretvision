@@ -2,13 +2,7 @@ import { memo } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { AnimateIcon } from '@animate-ui/react/icons'
 import { AutoHeight } from '@animate-ui/react/primitives/effects/auto-height'
-import {
-  Tabs,
-  TabsHighlight,
-  TabsHighlightItem,
-  TabsList,
-  TabsTrigger,
-} from '@animate-ui/react/primitives/tabs'
+import { Tabs, TabsList, TabsTrigger } from '@animate-ui/react/primitives/tabs'
 import { Repeat } from '@/components/animate-ui/icons/hugeicons/repeat'
 import { Toggle } from '@/components/ui/toggle'
 import {
@@ -157,8 +151,105 @@ function NotesCard({
   )
 }
 
-// Song parts (Tabs with a sliding highlight: clicking one jumps there) and the notes to
-// play now and next. Inline beside the camera on wide screens, in a sheet on phones.
+const ROW = 44 // px, one section row (h-11)
+const GAP = 2 // px, gap-0.5
+
+// Song parts as Animate UI Tabs (roles, arrow keys) with a highlight that slides on a
+// transform. Animate UI's TabsHighlight (a layoutId) hit a motion 15.0.2 projection
+// error here ("reading 'x'" in isCorrecting) when other updates ran during its glide.
+// Kept apart from the notes below, so it re-renders only when the part or loop changes.
+const SectionTabs = memo(function SectionTabs({
+  sections,
+  activeSection,
+  loop,
+  onSection,
+  onLoopSection,
+  tabStripId,
+}: {
+  sections: SongSection[]
+  activeSection: string | null
+  loop: LoopRange | null
+  onSection: (s: SongSection) => void
+  onLoopSection: (s: SongSection) => void
+  tabStripId: string
+}) {
+  const active = sections.findIndex((s) => s.id === activeSection)
+  return (
+    <section aria-labelledby="sections-title">
+      <h2
+        id="sections-title"
+        className="m-0 mb-2 text-xs font-medium tracking-wide text-subtle uppercase"
+      >
+        Sekcje
+      </h2>
+      <Tabs
+        value={activeSection ?? ''}
+        onValueChange={(id) => {
+          const s = sections.find((x) => x.id === id)
+          if (s) onSection(s)
+        }}
+        orientation="vertical"
+      >
+        <TabsList
+          className="relative flex flex-col gap-0.5"
+          aria-label="Sekcje piosenki"
+        >
+          {active >= 0 && (
+            <span
+              aria-hidden="true"
+              data-testid="section-highlight"
+              className="pointer-events-none absolute inset-x-0 top-0 h-11 rounded-lg bg-raised transition-transform duration-(--dur-state) ease-(--ease-out-ui)"
+              style={{ transform: `translateY(${active * (ROW + GAP)}px)` }}
+            />
+          )}
+          {sections.map((s) => {
+            const looped = sameLoop(loop, s)
+            return (
+              <div key={s.id} className="relative">
+                <div className="flex items-center rounded-lg transition-colors duration-(--dur-micro) hover:bg-white/[0.03]">
+                  <TabsTrigger
+                    value={s.id}
+                    aria-controls={tabStripId}
+                    data-testid="section"
+                    whileTap={{ scale: 0.97 }}
+                    className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-muted-foreground transition-colors duration-(--dur-micro) hover:text-foreground data-[state=active]:text-foreground"
+                  >
+                    <span className="truncate">{s.name}</span>
+                    <span className="shrink-0 font-mono text-xs text-subtle tabular-nums">
+                      {barsLabel(s)}
+                    </span>
+                  </TabsTrigger>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <AnimateIcon animateOnHover asChild>
+                        <Toggle
+                          size="default"
+                          pressed={looped}
+                          onPressedChange={() => onLoopSection(s)}
+                          aria-label={`Zapętl: ${s.name}`}
+                          data-testid="section-loop"
+                          className="size-11 shrink-0 px-0 text-subtle active:scale-[0.97] aria-pressed:bg-transparent aria-pressed:text-foreground"
+                        >
+                          <Repeat size={18} />
+                        </Toggle>
+                      </AnimateIcon>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">
+                      {looped ? 'Wyłącz pętlę' : 'Zapętl tę sekcję'}
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </div>
+            )
+          })}
+        </TabsList>
+      </Tabs>
+    </section>
+  )
+})
+
+// Song parts (clicking one jumps there) and the notes to play now and next. Inline
+// beside the camera on wide screens, in a sheet on phones.
 export const SidePanel = memo(function SidePanel({
   sections,
   activeSection,
@@ -186,70 +277,14 @@ export const SidePanel = memo(function SidePanel({
 }) {
   return (
     <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-4">
-      <section aria-labelledby="sections-title">
-        <h2
-          id="sections-title"
-          className="m-0 mb-2 text-xs font-medium tracking-wide text-subtle uppercase"
-        >
-          Sekcje
-        </h2>
-        <Tabs
-          value={activeSection ?? ''}
-          onValueChange={(id) => {
-            const s = sections.find((x) => x.id === id)
-            if (s) onSection(s)
-          }}
-          orientation="vertical"
-        >
-          <TabsHighlight className="inset-0 rounded-lg bg-raised">
-            <TabsList
-              className="flex flex-col gap-0.5"
-              aria-label="Sekcje piosenki"
-            >
-              {sections.map((s) => {
-                const looped = sameLoop(loop, s)
-                return (
-                  <TabsHighlightItem key={s.id} value={s.id}>
-                    <div className="flex items-center rounded-lg">
-                      <TabsTrigger
-                        value={s.id}
-                        aria-controls={tabStripId}
-                        data-testid="section"
-                        whileTap={{ scale: 0.97 }}
-                        className="flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-muted-foreground transition-colors duration-(--dur-micro) hover:text-foreground data-[state=active]:text-foreground"
-                      >
-                        <span className="truncate">{s.name}</span>
-                        <span className="shrink-0 font-mono text-xs text-subtle tabular-nums">
-                          {barsLabel(s)}
-                        </span>
-                      </TabsTrigger>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <AnimateIcon animateOnHover asChild>
-                            <Toggle
-                              size="default"
-                              pressed={looped}
-                              onPressedChange={() => onLoopSection(s)}
-                              aria-label={`Zapętl: ${s.name}`}
-                              data-testid="section-loop"
-                              className="size-11 shrink-0 px-0 text-subtle active:scale-[0.97] data-[state=on]:bg-transparent data-[state=on]:text-foreground"
-                            >
-                              <Repeat size={18} />
-                            </Toggle>
-                          </AnimateIcon>
-                        </TooltipTrigger>
-                        <TooltipContent side="left">
-                          {looped ? 'Wyłącz pętlę' : 'Zapętl tę sekcję'}
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
-                  </TabsHighlightItem>
-                )
-              })}
-            </TabsList>
-          </TabsHighlight>
-        </Tabs>
-      </section>
+      <SectionTabs
+        sections={sections}
+        activeSection={activeSection}
+        loop={loop}
+        onSection={onSection}
+        onLoopSection={onLoopSection}
+        tabStripId={tabStripId}
+      />
 
       <div className="flex flex-col gap-4">
         <div className="flex items-baseline justify-between">

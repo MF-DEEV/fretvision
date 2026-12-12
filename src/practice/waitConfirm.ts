@@ -27,12 +27,14 @@ export function noteReady(
   )
 }
 
+// The fingers can only show a fretted note; a beat of open strings alone waits for the
+// microphone (or Enter), else it would pass the moment no finger blocks the strings
 export function beatReady(
   checks: readonly NoteCheck[] | null | undefined,
   expected: readonly Fingered[],
   tolerance = WAIT_STRING_TOLERANCE,
 ): boolean {
-  if (!checks?.length || !expected.length) return false
+  if (!checks?.length || !expected.some((n) => n.fret > 0)) return false
   return expected.every((n) => {
     const c = checks.find((k) => noteKey(k.note) === noteKey(n))
     return !!c && noteReady(c, tolerance)

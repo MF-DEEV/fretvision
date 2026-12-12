@@ -62,6 +62,13 @@ describe('beatReady', () => {
     )
     expect(beatReady([check(a, 'correct')], [a, b])).toBe(false)
   })
+  it('leaves a beat of open strings to the microphone', () => {
+    const open = note(2, 0, 0)
+    expect(beatReady([check(open, 'correct')], [open])).toBe(false)
+    expect(beatReady([check(a, 'correct'), check(b, 'correct')], [a, b])).toBe(
+      true,
+    )
+  })
   it('ignores checks of other notes (an older beat) and empty input', () => {
     expect(beatReady([check(note(2, 1, 1), 'correct')], [a])).toBe(false)
     expect(beatReady(null, [a])).toBe(false)

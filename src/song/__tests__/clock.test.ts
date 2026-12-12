@@ -302,6 +302,22 @@ describe('metronome clicks', () => {
     expect(c.upcomingClicks(100, 5000)).toEqual([])
   })
 
+  it('still books the downbeat when the scheduler looks a moment late', () => {
+    const c = clock(romanza, (c) => c.setMetronome(true))
+    c.play(0)
+    expect(c.upcomingClicks(15, 100)).toEqual([
+      { wall: 0, accent: true, countIn: false },
+    ])
+    expect(c.upcomingClicks(100, 100)).toEqual([]) // too late now
+    const d = clock(romanza, (c) => c.setCountIn(true))
+    d.play(0)
+    expect(d.upcomingClicks(20, 100)[0]).toEqual({
+      wall: 0,
+      accent: true,
+      countIn: true,
+    })
+  })
+
   it('does not move the clock it looks ahead with', () => {
     const c = clock(romanza, (c) => c.setMetronome(true))
     c.play(0)

@@ -241,11 +241,15 @@ export const TabStrip = memo(function TabStrip({
             layout ? 'opacity-100' : 'opacity-0',
           )}
         />
-        <div ref={hostRef} data-testid="tab" className="tab-surface relative" />
+        <div
+          ref={hostRef}
+          data-testid="tab"
+          className="tab-surface relative isolate"
+        />
         <div
           role="presentation"
           className={cn(
-            'absolute inset-0 cursor-pointer select-none',
+            'absolute inset-0 z-10 cursor-pointer select-none',
             mode === 'page' ? 'touch-pan-y' : 'touch-pan-x',
           )}
           onPointerDown={onPointerDown}

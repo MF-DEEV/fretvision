@@ -38,7 +38,11 @@ import {
 } from '@/components/ui/sheet'
 import { rememberSong } from '../app/lastSong'
 import { songsOf, useSongs } from '../app/songs-context'
-import type { HeardEvent, NoteCheckResult } from '../audio/useNoteCheck'
+import type {
+  HeardEvent,
+  NoteCheckResult,
+  NoteCheckStatus,
+} from '../audio/useNoteCheck'
 import { useNoteCheck } from '../audio/useNoteCheck'
 import { STANDARD, type Tuning } from '../audio/tuning'
 import type { NoteCheck } from '../hand/fingerCheck'
@@ -115,6 +119,19 @@ function handText(h: FingerCheckState): string {
       return h.ms === null
         ? h.delegate.toLowerCase()
         : `${h.delegate.toLowerCase()} ${Math.round(h.ms)} ms`
+  }
+}
+
+function soundText(s: NoteCheckStatus): string {
+  switch (s.status) {
+    case 'off':
+      return '-'
+    case 'starting':
+      return 'ładuję…'
+    case 'error':
+      return 'błąd'
+    case 'live':
+      return `${Math.round(s.sampleRate / 1000)} kHz`
   }
 }
 
@@ -284,18 +301,32 @@ export default function PracticePage() {
     },
     [endCalibration],
   )
-  const tuningControl = (
-    <TuningControl
-      tuning={tuning}
-      calibrating={calibrating}
-      micReady={!!micStream}
-      onCalibrate={onCalibrate}
-      onSave={onSaveCalibration}
-      onCancel={endCalibration}
-      onStandard={() => saveTuning(STANDARD)}
-      open={tuningOpen}
-      onOpenChange={onTuningOpen}
-    />
+  const onStandardTuning = useCallback(() => saveTuning(STANDARD), [saveTuning])
+  const tuningControl = useMemo(
+    () => (
+      <TuningControl
+        tuning={tuning}
+        calibrating={calibrating}
+        micReady={!!micStream}
+        onCalibrate={onCalibrate}
+        onSave={onSaveCalibration}
+        onCancel={endCalibration}
+        onStandard={onStandardTuning}
+        open={tuningOpen}
+        onOpenChange={onTuningOpen}
+      />
+    ),
+    [
+      tuning,
+      calibrating,
+      micStream,
+      onCalibrate,
+      onSaveCalibration,
+      endCalibration,
+      onStandardTuning,
+      tuningOpen,
+      onTuningOpen,
+    ],
   )
 
   useEffect(() => {
@@ -342,6 +373,12 @@ export default function PracticePage() {
     setCountIn,
   } = practice
   useEffect(() => {
+    // how the focus got where it is: a click or the Tab key
+    let pointerFocus = false
+    const onPointer = () => (pointerFocus = true)
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') pointerFocus = false
+    }
     const onKey = (e: KeyboardEvent) => {
       const action = practiceKeyAction({
         key: e.key,
@@ -350,6 +387,7 @@ export default function PracticePage() {
         ctrlKey: e.ctrlKey,
         altKey: e.altKey,
         defaultPrevented: e.defaultPrevented,
+        pointerFocus,
       })
       if (!action) return
       e.preventDefault()
@@ -381,8 +419,14 @@ export default function PracticePage() {
           confirmBeat()
       }
     }
+    window.addEventListener('pointerdown', onPointer, true)
+    window.addEventListener('keydown', onTab, true)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer, true)
+      window.removeEventListener('keydown', onTab, true)
+      window.removeEventListener('keydown', onKey)
+    }
   }, [
     clock,
     toggle,
@@ -413,6 +457,15 @@ export default function PracticePage() {
       }),
     [navigate],
   )
+  const micStop = mic.stop
+  const onMic = useCallback(
+    (on: boolean) => (on ? void micStart() : micStop()),
+    [micStart, micStop],
+  )
+  const retryCamera = useCallback(() => {
+    if (activeId) selectCamera(activeId)
+  }, [activeId, selectCamera])
+  const openHelp = useCallback(() => setHelpOpen(true), [])
   const onPanel = useCallback(() => {
     if (wide) setPanelOpen((o) => !o)
     else setSheetOpen(true)
@@ -460,7 +513,7 @@ export default function PracticePage() {
         setNeck={setNeck}
         micLive={micLive}
         micStarting={mic.state.status === 'starting'}
-        onMic={(on) => (on ? void mic.start() : mic.stop())}
+        onMic={onMic}
         meterRef={meterRef}
         panelOpen={wide ? panelOpen : sheetOpen}
         onPanel={onPanel}
@@ -500,7 +553,7 @@ export default function PracticePage() {
                 ? { status: 'error', message: sound.state.message }
                 : mic.state
             }
-            onRetryCamera={activeId ? () => selectCamera(activeId) : null}
+            onRetryCamera={activeId ? retryCamera : null}
             waiting={view.holding}
           />
           <CountInOverlay counting={view.counting} />
@@ -559,11 +612,8 @@ export default function PracticePage() {
             <Stat
               className="hidden md:flex"
               label="Dźwięk"
-              value={
-                mic.state.status === 'live'
-                  ? `${Math.round(mic.state.sampleRate / 1000)} kHz`
-                  : '-'
-              }
+              testId="sound"
+              value={soundText(sound.state)}
             />
             <Stat
               className="hidden sm:flex"
@@ -623,7 +673,7 @@ export default function PracticePage() {
         onMetronome={setMetronome}
         countIn={practice.countIn}
         onCountIn={setCountIn}
-        onHelp={() => setHelpOpen(true)}
+        onHelp={openHelp}
         fullscreen={fullscreen}
         onFullscreen={toggleFullscreen}
       />

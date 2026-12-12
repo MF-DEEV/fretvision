@@ -154,6 +154,9 @@ export function usePractice(song: Song | null, tempoPct: number) {
   const toggle = useCallback(() => {
     metronomeOut.prime()
     act((now) => clock.toggle(now))
+    // book the first click now: by the time an effect runs the downbeat has passed
+    if (clock.playing && (clock.metronome || clock.countInEnabled))
+      metronomeOut.start()
   }, [act, clock, metronomeOut])
 
   const step = useCallback(

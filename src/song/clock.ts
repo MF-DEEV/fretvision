@@ -9,6 +9,9 @@ export type CountIn = { beat: number; of: number } // beat is 1-based
 
 const EPS = 1e-6
 const MAX_SEGMENTS = 64 // loop wraps handled in one step, guards against tiny loops
+// a click due this long ago still sounds (the scheduler may first look a frame late,
+// e.g. right after the start, and a late downbeat beats a missing one)
+export const LATE_MS = 40
 
 // Metronome grid: one click per beat of the time signature, accent on beat one
 export function clickGrid(song: Song): { ms: number; accent: boolean }[] {
@@ -293,7 +296,7 @@ export class PracticeClock {
     return c
   }
 
-  // Clicks due in [wall, wall + horizon]: the count-in, then (metronome on) every beat
+  // Clicks due in [wall - LATE_MS, wall + horizon]: the count-in, then (metronome on) every beat
   // of the bar, across loop wraps, up to where wait mode will hold.
   upcomingClicks(wall: number, horizon: number): Click[] {
     if (!this.song || this.phase === 'paused') return []
@@ -304,7 +307,7 @@ export class PracticeClock {
     if (c.phase === 'counting') {
       for (let k = 0; k < c.countBeats; k++) {
         const at = c.countStart + k * c.countBeatMs
-        if (at >= wall - EPS && at <= until)
+        if (at >= wall - LATE_MS && at <= until)
           out.push({ wall: at, accent: k === 0, countIn: true })
       }
       w = c.countStart + c.countBeats * c.countBeatMs
@@ -323,13 +326,14 @@ export class PracticeClock {
       if (end <= 0) break
       const hold = c.waitMode ? c.holdTarget(t, end, released) : null
       const stop = hold ? hold.startMs : end
+      const late = n === 0 && c.phase === 'playing' ? LATE_MS * c.rate : 0
       for (const g of c.grid) {
-        if (g.ms < t - EPS) continue
+        if (g.ms < t - late - EPS) continue
         if (hold ? g.ms > stop + EPS : g.ms >= stop - EPS) break
         const at = w + (g.ms - t) / c.rate
         if (at > until) break
         if (n === 0 && Math.abs(g.ms - skip) < EPS) continue
-        if (at >= wall - EPS)
+        if (at >= wall - LATE_MS - EPS)
           out.push({ wall: at, accent: g.accent, countIn: false })
       }
       const stopWall = w + (stop - t) / c.rate
