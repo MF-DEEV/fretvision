@@ -42,7 +42,7 @@ const RESOURCES = {
   mainGlyphColor: '#f5f5f5',
   secondaryGlyphColor: 'rgba(245,245,245,0.6)',
   scoreInfoColor: '#a3a3a3',
-  tablatureFont: '600 13px "JetBrains Mono Variable", ui-monospace, monospace',
+  tablatureFont: '600 14px "JetBrains Mono Variable", ui-monospace, monospace',
   barNumberFont: '11px "JetBrains Mono Variable", ui-monospace, monospace',
 }
 

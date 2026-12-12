@@ -5,8 +5,8 @@ import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number
 import { CircleQuestionMark } from '@/components/animate-ui/icons/hugeicons/circle-question-mark'
 import { Gauge } from '@/components/animate-ui/icons/hugeicons/gauge'
 import { Hourglass } from '@/components/animate-ui/icons/hugeicons/hourglass'
-import { Maximize01 } from '@/components/animate-ui/icons/hugeicons/maximize-01'
-import { Minimize01 } from '@/components/animate-ui/icons/hugeicons/minimize-01'
+import { Expand } from '@/components/animate-ui/icons/hugeicons/expand'
+import { Shrink } from '@/components/animate-ui/icons/hugeicons/shrink'
 import { Pause } from '@/components/animate-ui/icons/hugeicons/pause'
 import { Play } from '@/components/animate-ui/icons/hugeicons/play'
 import { Repeat } from '@/components/animate-ui/icons/hugeicons/repeat'
@@ -307,7 +307,7 @@ export const Transport = memo(function Transport(p: TransportProps) {
           shortcut="F"
           onClick={p.onFullscreen}
         >
-          {p.fullscreen ? <Minimize01 size={20} /> : <Maximize01 size={20} />}
+          {p.fullscreen ? <Shrink size={20} /> : <Expand size={20} />}
         </ActionButton>
       </div>
     </footer>

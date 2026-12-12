@@ -31,80 +31,91 @@ function barsLabel(s: SongSection) {
   return s.first === s.last ? `${s.first}` : `${s.first}–${s.last}`
 }
 
-// A vertical slice of tab: six strings, the fret on each and the finger to use, drawn
-// like the dots on the camera image (white dot with a number, ring for an open string)
-function NotesSlice({
-  notes,
-  size,
-}: {
-  notes: readonly Fingered[]
-  size: 'lg' | 'sm'
-}) {
+const spoken = (notes: readonly Fingered[]) =>
+  notes
+    .map((n) =>
+      n.fret === 0
+        ? `struna ${n.string} pusta`
+        : `struna ${n.string}, próg ${n.fret}, palec ${n.finger}`,
+    )
+    .join('; ')
+
+// the finger as on the camera image: white dot with its number, ring for an open string
+function FingerMark({ n, small }: { n: Fingered; small?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'grid shrink-0 place-items-center',
+        small ? 'size-4.5' : 'size-6',
+      )}
+    >
+      {n.finger === 0 ? (
+        <span className="size-[70%] rounded-full border-2 border-current" />
+      ) : (
+        <span
+          className={cn(
+            'grid size-full place-items-center rounded-full bg-current font-sans font-bold',
+            small ? 'text-[0.625rem]' : 'text-xs',
+          )}
+        >
+          <span className="text-background">{n.finger}</span>
+        </span>
+      )}
+    </span>
+  )
+}
+
+// A vertical slice of tab: six strings, the fret on each and the finger to use
+function NotesSlice({ notes }: { notes: readonly Fingered[] }) {
   if (!notes.length)
     return <p className="m-0 py-1 text-sm text-subtle">Pauza, nic nie grasz</p>
-  const lg = size === 'lg'
   return (
-    <ol
-      className={cn('m-0 grid list-none p-0', lg ? 'gap-0.5' : 'gap-0')}
-      aria-label={notes
-        .map((n) =>
-          n.fret === 0
-            ? `struna ${n.string} pusta`
-            : `struna ${n.string}, próg ${n.fret}, palec ${n.finger}`,
-        )
-        .join('; ')}
-    >
+    <ol className="m-0 grid list-none gap-0.5 p-0" aria-label={spoken(notes)}>
       {STRING_NAMES.map((name, i) => {
         const n = notes.find((x) => x.string === i + 1)
         return (
           <li
             key={name + i}
             aria-hidden="true"
-            className={cn(
-              'grid grid-cols-[1.25rem_1fr_auto] items-center gap-2 font-mono tabular-nums',
-              lg ? 'h-6 text-sm' : 'h-4.5 text-xs',
-            )}
+            className="grid h-6 grid-cols-[1.25rem_1fr_auto] items-center gap-2 font-mono text-sm tabular-nums"
           >
             <span className="text-subtle">{name}</span>
             <span className="relative flex h-full items-center">
               <span className="h-px w-full bg-white/20" />
               {n && (
-                <span
-                  className={cn(
-                    'absolute left-3 bg-surface px-1 font-semibold',
-                    lg ? 'text-foreground' : 'text-muted-foreground',
-                  )}
-                >
+                <span className="absolute left-3 bg-surface px-1 font-semibold text-foreground">
                   {n.fret}
                 </span>
               )}
             </span>
-            <span
-              className={cn(
-                'grid place-items-center',
-                lg ? 'size-6' : 'size-4.5',
-              )}
-            >
-              {n &&
-                (n.finger === 0 ? (
-                  <span className="size-[70%] rounded-full border-2 border-foreground" />
-                ) : (
-                  <span
-                    className={cn(
-                      'grid size-full place-items-center rounded-full font-sans font-bold',
-                      lg
-                        ? 'bg-foreground text-xs text-background'
-                        : 'bg-muted-foreground text-[0.625rem] text-background',
-                    )}
-                  >
-                    {n.finger}
-                  </span>
-                ))}
-            </span>
+            <span className="text-foreground">{n && <FingerMark n={n} />}</span>
           </li>
         )
       })}
     </ol>
+  )
+}
+
+// The notes coming next, on one line: string, fret, finger
+function NotesLine({ notes }: { notes: readonly Fingered[] }) {
+  if (!notes.length) return <p className="m-0 text-sm text-subtle">Pauza</p>
+  return (
+    <ul
+      className="m-0 flex list-none flex-wrap gap-1.5 p-0"
+      aria-label={spoken(notes)}
+    >
+      {notes.map((n) => (
+        <li
+          key={`${n.string}.${n.fret}`}
+          aria-hidden="true"
+          className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2 font-mono text-xs text-muted-foreground tabular-nums"
+        >
+          <span className="text-subtle">{STRING_NAMES[n.string - 1]}</span>
+          <span className="font-semibold">{n.fret}</span>
+          <FingerMark n={n} small />
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -134,7 +145,11 @@ function NotesCard({
             animate={{ opacity: 1, transition: FADE }}
             exit={{ opacity: 0, transition: { duration: 0.12 } }}
           >
-            <NotesSlice notes={notes} size={size} />
+            {size === 'lg' ? (
+              <NotesSlice notes={notes} />
+            ) : (
+              <NotesLine notes={notes} />
+            )}
           </motion.div>
         </AnimatePresence>
       </AutoHeight>

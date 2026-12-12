@@ -1,13 +1,15 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { openMicStream } from '../audio/capture'
 import { mediaErrorMessage, rms, rmsToLevel } from './devices'
 
 export type MicState =
   | { status: 'off' }
   | { status: 'starting' }
-  | { status: 'live'; sampleRate: number }
+  | { status: 'live'; sampleRate: number; stream: MediaStream }
   | { status: 'error'; message: string }
 
-// Writes the live level straight to the meter element, no re-render per frame
+// Writes the live level straight to the meter element, no re-render per frame. The
+// stream is shared: the note check listens to the same microphone.
 export function useMicLevel(meterRef: RefObject<HTMLElement | null>) {
   const [state, setState] = useState<MicState>({ status: 'off' })
   const cleanupRef = useRef<(() => void) | null>(null)
@@ -36,13 +38,7 @@ export function useMicLevel(meterRef: RefObject<HTMLElement | null>) {
     void ctx.resume()
     try {
       // raw signal: browser voice processing would distort guitar notes
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
-      })
+      const stream = await openMicStream()
       if (unmountedRef.current) {
         stream.getTracks().forEach((t) => t.stop())
         void ctx.close()
@@ -78,7 +74,7 @@ export function useMicLevel(meterRef: RefObject<HTMLElement | null>) {
         void ctx.close()
         if (meterRef.current) meterRef.current.style.transform = 'scaleX(0)'
       }
-      setState({ status: 'live', sampleRate: ctx.sampleRate })
+      setState({ status: 'live', sampleRate: ctx.sampleRate, stream })
     } catch (err) {
       void ctx.close()
       if (!unmountedRef.current)

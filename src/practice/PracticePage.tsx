@@ -1,6 +1,7 @@
 import {
   addTransitionType,
   memo,
+  type RefObject,
   startTransition,
   useCallback,
   useEffect,
@@ -37,6 +38,10 @@ import {
 } from '@/components/ui/sheet'
 import { rememberSong } from '../app/lastSong'
 import { songsOf, useSongs } from '../app/songs-context'
+import type { HeardEvent, NoteCheckResult } from '../audio/useNoteCheck'
+import { useNoteCheck } from '../audio/useNoteCheck'
+import { STANDARD, type Tuning } from '../audio/tuning'
+import type { NoteCheck } from '../hand/fingerCheck'
 import type { FingerCheckState } from '../hand/useFingerCheck'
 import { useFingerCheck } from '../hand/useFingerCheck'
 import { sharedTitleName } from '../library/songs'
@@ -62,6 +67,14 @@ import { StageNotices } from './StageNotices'
 import { TabStrip } from './tab/TabStrip'
 import { Transport } from './Transport'
 import { useFullscreen } from './useFullscreen'
+import { mergeChecks, type SoundMarks, soundChecks } from './noteMarks'
+import { type Calibrating, TuningControl } from './TuningControl'
+import {
+  parseTuning,
+  serializeTuning,
+  TUNING_KEY,
+  TuningCalibration,
+} from './tuningSetting'
 import { useMediaQuery } from './useMediaQuery'
 import { useSong } from './useSong'
 import { useWaitConfirm } from './useWaitConfirm'
@@ -69,6 +82,7 @@ import { useWaitConfirm } from './useWaitConfirm'
 const MIRROR_KEY = 'fretvision.mirror'
 const NECK_KEY = 'fretvision.neck'
 const PANEL_KEY = 'fretvision.panel'
+const BEAT_ID = 100000 // sound check ids: visit * BEAT_ID + beat index
 const PANEL_IN = { duration: 0.26, ease: [0.23, 1, 0.32, 1] as const }
 const PANEL_OUT = { duration: 0.18, ease: [0.4, 0, 1, 1] as const }
 
@@ -140,17 +154,36 @@ export default function PracticePage() {
   const [tempo, setTempo] = useState(60)
   const practice = usePractice(song, tempo)
   const mirrorRef = useRef(mirror)
+  const { clock, notesRef } = practice
   const fingers = useFingerCheck(videoRef, live && neck, {
     neck: neckRef,
-    notes: practice.notesRef,
+    notes: notesRef,
   })
+  // the dots show the sound check where it judged a note, the finger check elsewhere
+  const soundRef = useRef<SoundMarks | null>(null)
+  const fingerChecks = fingers.checks
+  const overlayChecks = useMemo<RefObject<readonly NoteCheck[] | null>>(
+    () => ({
+      get current() {
+        return mergeChecks(
+          soundChecks(
+            soundRef.current,
+            clock.currentBeat(),
+            notesRef.current?.now ?? [],
+          ),
+          fingerChecks.current,
+        )
+      },
+    }),
+    [clock, notesRef, fingerChecks],
+  )
   const detection = useFretDetection(videoRef, overlayRef, live && neck, {
-    notes: practice.notesRef,
+    notes: notesRef,
     mirror: mirrorRef,
     neck: neckRef,
-    checks: fingers.checks,
+    checks: overlayChecks,
   })
-  useWaitConfirm(practice, fingers.checks)
+  useWaitConfirm(practice, fingerChecks)
 
   const wide = useMediaQuery('(min-width: 1024px)')
   const [panelOpen, setPanelOpen] = useState(
@@ -161,8 +194,109 @@ export default function PracticePage() {
   const [fullscreen, toggleFullscreen] = useFullscreen(stageRef)
 
   const sections = useMemo(() => (song ? songSections(song) : []), [song])
-  const { view, loop, clock, setLoop, seekBar } = practice
+  const { view, loop, setLoop, seekBar, confirmBeat, toggle } = practice
   const activeSection = sectionOf(sections, view.bar)
+
+  // Sound check on the level meter's stream (one microphone, opened once). Every visit
+  // of a beat is a new expectation; its id carries the beat index.
+  const micStream = mic.state.status === 'live' ? mic.state.stream : null
+  const [tuning, setTuning] = useState(() =>
+    parseTuning(loadString(TUNING_KEY)),
+  )
+  const [tuningOpen, setTuningOpen] = useState(false)
+  const calibRef = useRef<TuningCalibration | null>(null)
+  const [calibrating, setCalibrating] = useState<Calibrating | null>(null)
+  const [visit, setVisit] = useState({ beat: view.beat, n: 1, song })
+  if (visit.beat !== view.beat || visit.song !== song)
+    setVisit({ beat: view.beat, n: visit.n + 1, song })
+  const soundId = visit.n * BEAT_ID + view.beat
+  const onSoundResult = useCallback((r: NoteCheckResult) => {
+    soundRef.current = {
+      beat: r.id % BEAT_ID,
+      at: performance.now(),
+      verdict: r.verdict,
+      notes: r.notes.map((n) => ({
+        string: n.string,
+        fret: n.fret,
+        heard: n.heard,
+      })),
+    }
+  }, [])
+  // wait mode: a clean hit on the beat the clock waits on moves it on
+  const onSoundHit = useCallback(
+    (r: NoteCheckResult) => {
+      if (clock.waitMode && clock.holding === r.id % BEAT_ID) confirmBeat()
+    },
+    [clock, confirmBeat],
+  )
+  const saveTuning = useCallback((t: Tuning) => {
+    setTuning(t)
+    saveString(TUNING_KEY, serializeTuning(t))
+  }, [])
+  const endCalibration = useCallback(() => {
+    calibRef.current = null
+    setCalibrating(null)
+  }, [])
+  const onHeard = useCallback(
+    (e: HeardEvent) => {
+      const cal = calibRef.current
+      if (!cal) return
+      cal.add(e.heard)
+      const est = cal.estimate()
+      const strings = est?.perString.filter((m) => m !== null).length ?? 0
+      if (est && strings === 6) {
+        saveTuning(est.tuning)
+        endCalibration()
+      } else setCalibrating({ strings, preview: est?.tuning ?? null })
+    },
+    [saveTuning, endCalibration],
+  )
+  const sound = useNoteCheck(
+    micStream,
+    calibrating || !song ? null : (song.beats[view.beat]?.notes ?? null),
+    {
+      id: soundId,
+      tuning,
+      // while the song runs, a pluck a little before the beat still counts
+      lookbackMs:
+        view.playing && !view.holding && !practice.waitMode ? 150 : undefined,
+      onResult: onSoundResult,
+      onHit: onSoundHit,
+      onHeard,
+    },
+  )
+  const micStart = mic.start
+  const onCalibrate = useCallback(async () => {
+    if (clock.playing) toggle()
+    if (!micStream) await micStart()
+    calibRef.current = new TuningCalibration(tuning.cents)
+    setCalibrating({ strings: 0, preview: null })
+  }, [clock, toggle, micStream, micStart, tuning.cents])
+  const onSaveCalibration = useCallback(() => {
+    const est = calibRef.current?.estimate()
+    if (est) saveTuning(est.tuning)
+    endCalibration()
+  }, [saveTuning, endCalibration])
+  const onTuningOpen = useCallback(
+    (open: boolean) => {
+      setTuningOpen(open)
+      if (!open) endCalibration()
+    },
+    [endCalibration],
+  )
+  const tuningControl = (
+    <TuningControl
+      tuning={tuning}
+      calibrating={calibrating}
+      micReady={!!micStream}
+      onCalibrate={onCalibrate}
+      onSave={onSaveCalibration}
+      onCancel={endCalibration}
+      onStandard={() => saveTuning(STANDARD)}
+      open={tuningOpen}
+      onOpenChange={onTuningOpen}
+    />
+  )
 
   useEffect(() => {
     mirrorRef.current = mirror
@@ -200,14 +334,12 @@ export default function PracticePage() {
   }, [clock, sections, setLoop])
 
   const {
-    toggle,
     step,
     loopStartHere,
     loopEndHere,
     setWaitMode,
     setMetronome,
     setCountIn,
-    confirmBeat,
   } = practice
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -333,7 +465,9 @@ export default function PracticePage() {
         panelOpen={wide ? panelOpen : sheetOpen}
         onPanel={onPanel}
         hasSong={!!song}
-      />
+      >
+        {tuningControl}
+      </PracticeHeader>
 
       <div className="flex min-h-0 flex-1">
         <main
@@ -361,7 +495,11 @@ export default function PracticePage() {
           <StageNotices
             camera={state}
             detection={detection}
-            mic={mic.state}
+            mic={
+              sound.state.status === 'error'
+                ? { status: 'error', message: sound.state.message }
+                : mic.state
+            }
             onRetryCamera={activeId ? () => selectCamera(activeId) : null}
             waiting={view.holding}
           />
@@ -527,6 +665,7 @@ const PracticeHeader = memo(function PracticeHeader({
   panelOpen,
   onPanel,
   hasSong,
+  children,
 }: {
   songId: string
   name: string
@@ -546,6 +685,7 @@ const PracticeHeader = memo(function PracticeHeader({
   panelOpen: boolean
   onPanel: () => void
   hasSong: boolean
+  children: React.ReactNode
 }) {
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-2 py-2 md:flex-nowrap md:px-4">
@@ -622,6 +762,7 @@ const PracticeHeader = memo(function PracticeHeader({
             className="block h-full origin-left scale-x-0 bg-foreground"
           />
         </span>
+        {children}
         <ActionButton
           label={panelOpen ? 'Schowaj panel' : 'Pokaż sekcje i chwyty'}
           onClick={onPanel}

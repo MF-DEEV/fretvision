@@ -2,7 +2,8 @@
 // calibration and wait mode on a song (advance only after a correct play)
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import romanzaTex from '../../../songs/public/romanza.alphatex?raw'
-import { songFromAlphaTex, type SongNote } from '../../song/score'
+import { songFromAlphaTex } from '../../song/importScore'
+import type { SongNote } from '../../song/score'
 import { usePractice } from '../../song/usePractice'
 import { openMicStream } from '../capture'
 import { noteName } from '../pitch'

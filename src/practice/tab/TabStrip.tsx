@@ -241,11 +241,7 @@ export const TabStrip = memo(function TabStrip({
             layout ? 'opacity-100' : 'opacity-0',
           )}
         />
-        <div
-          ref={hostRef}
-          data-testid="tab"
-          className="relative [&_.at-surface]:!bg-transparent"
-        />
+        <div ref={hostRef} data-testid="tab" className="tab-surface relative" />
         <div
           role="presentation"
           className={cn(

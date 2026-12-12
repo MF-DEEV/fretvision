@@ -18,8 +18,9 @@ export function songFromScore(score: model.Score): Song {
         bar: b + 1,
         startMs: beat.absolutePlaybackStart * msPerTick,
         durationMs: beat.playbackDuration * msPerTick,
+        // a tied note keeps ringing from the beat before: nothing new to pluck
         notes: beat.notes
-          .filter((n) => !n.isDead && n.fret >= 0)
+          .filter((n) => !n.isDead && !n.isTieDestination && n.fret >= 0)
           // alphaTab counts strings from the lowest; guitarists count from high E
           .map((n) => ({ string: strings + 1 - n.string, fret: n.fret }))
           .sort((a, c) => a.string - c.string),
