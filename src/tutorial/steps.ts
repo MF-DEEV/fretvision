@@ -23,7 +23,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'frame',
     targets: ['stage'],
     title: 'Gitara w kadrze',
-    body: 'Kamera ma widzieć cały gryf, od główki do miejsca, gdzie gryf łączy się z pudłem. Gdy aplikacja go złapie, obrys gryfu raz mignie, a w pasku pod obrazem pojawi się „Gryf: złapany”.',
+    body: 'Kamera ma widzieć cały gryf, od główki do miejsca, gdzie łączy się z pudłem. Gdy aplikacja go złapie, jego obrys raz mignie, a w pasku pod obrazem pojawi się „Gryf: złapany”.',
     sample: 'frame',
   },
   {
@@ -46,7 +46,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'verdict',
     targets: ['stage'],
     title: 'Ptaszek i krzyżyk to ocena',
-    body: 'Ptaszek: dobrze. Krzyżyk miga chwilę, gdy palec stoi gdzie indziej albo mikrofon nie usłyszał tej nuty. Potem wraca biała kropka: popraw palec i zagraj jeszcze raz. Krzyżyk nie znaczy „nie graj” jak na diagramach chwytów.',
+    body: 'Ptaszek: dobrze. Krzyżyk pojawia się na chwilę, gdy palec stoi gdzie indziej albo mikrofon nie usłyszał tej nuty. Potem wraca biała kropka: popraw palec i zagraj jeszcze raz. Krzyżyk nie znaczy „nie graj” jak na diagramach chwytów.',
     sample: 'verdict',
   },
   {
@@ -55,11 +55,11 @@ export const TOUR_STEPS: TourStep[] = [
     title: 'Od tego zaczynasz',
     body: ({ target, firstBeat }) => {
       const what = firstBeat
-        ? `Pierwsze uderzenie tej piosenki to ${firstBeat}.`
-        : 'Kursor stoi na początku piosenki.'
+        ? `Na początek zagraj ${firstBeat}.`
+        : 'Zacznij od tego, co pokazują znaczki na gryfie.'
       return target === 'notes-now'
-        ? `${what} Panel „Teraz” pokazuje je jako tabulaturę, a „Dalej” to, co przyjdzie po nim.`
-        : `${what} Na Twoim gryfie zobaczysz je tak jak tutaj.`
+        ? `${what} Panel „Teraz” pokazuje to samo jako tabulaturę, a „Dalej” to, co przyjdzie potem.`
+        : `${what} Na Twoim gryfie zobaczysz te same znaczki co tutaj.`
     },
     sample: 'first',
   },
@@ -68,7 +68,7 @@ export const TOUR_STEPS: TourStep[] = [
     targets: ['transport-play', 'tempo'],
     union: true,
     title: 'Start, pauza i tempo',
-    body: 'Spacja albo duży przycisk zaczyna i zatrzymuje. Strzałki ← → przesuwają o jedną nutę. Tempo startuje od 60%: zwolnij, gdy nie nadążasz, klawisze − i + zmieniają je o 5%.',
+    body: 'Spacja albo duży przycisk zaczyna i zatrzymuje. Strzałki ← → przesuwają o jedną nutę. Tempo zaczyna od 60%, a suwak albo klawisze − i + zmieniają je co 5%.',
   },
   {
     id: 'wait',

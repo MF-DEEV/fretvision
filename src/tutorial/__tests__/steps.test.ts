@@ -42,7 +42,7 @@ describe('tour steps', () => {
       beat,
     )
     expect(stepBody(first, { target: 'stage', firstBeat: '' })).toContain(
-      'na początku piosenki',
+      'co pokazują znaczki',
     )
   })
 })

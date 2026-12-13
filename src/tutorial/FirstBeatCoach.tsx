@@ -48,7 +48,7 @@ export function FirstBeatCoach({
       <p className="m-0 text-pretty" role="status">
         {phase === 'waiting'
           ? `Zagraj ${text || 'to, co pokazują znaczki'}. Kursor stoi i czeka na Ciebie.`
-          : 'Jest. Tak samo poczeka na każdą kolejną nutę. Spacja zatrzymuje piosenkę.'}
+          : 'Jest. Tak samo poczeka na każdą następną nutę, a spacja zatrzyma piosenkę.'}
       </p>
       {phase === 'waiting' && !micLive && (
         <>

@@ -37,12 +37,12 @@ const LEGEND_ROWS: Row[] = [
   {
     id: 'wrong',
     title: 'Nie to miejsce',
-    text: 'Miga chwilę po zagraniu: palec jest gdzie indziej, dotyka pustej struny albo mikrofon nie usłyszał nuty. Potem wraca biała kropka, zagraj jeszcze raz.',
+    text: 'Pojawia się na chwilę, gdy palec jest gdzie indziej, leży na pustej strunie albo mikrofon nie usłyszał nuty. Potem wraca biała kropka: zagraj jeszcze raz.',
   },
   {
     id: 'dim',
     title: 'Przygaszone',
-    text: 'Gitara rusza się za szybko. Znaczki stoją tam, gdzie gryf był ostatnio pewny.',
+    text: 'Gitara rusza się za szybko. Znaczki zostają tam, gdzie ostatnio dobrze było widać gryf.',
   },
 ]
 
