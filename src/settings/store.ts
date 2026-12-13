@@ -40,7 +40,7 @@ export function createStore<T>(load: () => T, save: (value: T) => void) {
 export const useStore = <T>(store: Store<T>): T =>
   useSyncExternalStore(store.subscribe, store.get, store.get)
 
-// What the camera overlay draws besides the dots (docs/DESIGN.md "4. Ustawienia")
+// What the camera overlay draws besides the dots
 export type OverlaySettings = {
   fingerNumbers: boolean // 1-4 on the dots
   noteNames: boolean // the note's name next to its dot

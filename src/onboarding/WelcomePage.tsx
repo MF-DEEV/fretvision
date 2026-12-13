@@ -60,7 +60,7 @@ type Outcome = {
   tuned: boolean // the tuning was measured here
 }
 
-// First run (docs/DESIGN.md "3. Pierwsze uruchomienie"): camera, neck, microphone,
+// First run: camera, neck, microphone,
 // done. Every step can be skipped and the wizard closed at any time, so nobody gets
 // stuck without a camera or a microphone.
 export default function WelcomePage() {

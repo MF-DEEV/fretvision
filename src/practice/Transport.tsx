@@ -35,7 +35,7 @@ import {
 } from './controls'
 import { TEMPO_MAX, TEMPO_MIN, TEMPO_STEP } from './keys'
 
-// One button whose icon turns from play into pause (DESIGN.md, kontrolki odtwarzania)
+// One button whose icon turns from play into pause
 function PlayButton({
   playing,
   onClick,

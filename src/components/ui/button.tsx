@@ -38,7 +38,7 @@ const buttonVariants = cva(
   },
 )
 
-// Presses down to 0.97 on Animate UI's spring; hover only lightens (DESIGN.md, Zasady ruchu)
+// Presses down to 0.97 on Animate UI's spring; hover only lightens
 function Button({
   className,
   variant = 'default',

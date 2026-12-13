@@ -1,4 +1,4 @@
-// Practice shortcuts (docs/DESIGN.md "Skróty"): Space start/pause, ← → previous/next
+// Practice shortcuts: Space start/pause, ← → previous/next
 // note, [ ] loop start/end, − + tempo, W wait for me, M metronome, F full screen,
 // ? the list; Enter confirms the beat the clock waits on
 

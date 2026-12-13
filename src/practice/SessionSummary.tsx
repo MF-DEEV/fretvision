@@ -71,7 +71,7 @@ function Stat({
 
 const unit = 'ml-1 text-sm font-normal text-muted-foreground'
 
-// Shown at the end of the song or of a loop (docs/DESIGN.md "5. Podsumowanie sesji")
+// Shown at the end of the song or of a loop
 export function SessionSummaryDialog({
   shown,
   songName,

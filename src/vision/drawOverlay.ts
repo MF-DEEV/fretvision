@@ -52,7 +52,7 @@ export type NeckView = {
   cover?: readonly number[] | null
 }
 
-// The outline flashes once when the neck is caught, then stays quiet (DESIGN.md); a
+// The outline flashes once when the neck is caught, then stays quiet; a
 // moment of 'unsure' in between is not a new catch, a gap in drawing (searching) is
 const FLASH_MS = 600
 const QUIET = 0.5
@@ -219,7 +219,7 @@ const reducedMotion =
 const sameNote = (a: Fingered, b: Fingered) =>
   a.string === b.string && a.fret === b.fret && a.finger === b.finger
 
-// Monochrome verdicts (docs/DESIGN.md): correct = filled dot with a check and one pulse,
+// Monochrome verdicts: correct = filled dot with a check and one pulse,
 // wrong place = hollow ring with a cross and two 6 px shakes, missing = the plain dot
 // The cross shows only this long after the verdict, then the note says "play this" again
 export const CROSS_MS = 1200
@@ -245,7 +245,7 @@ export function drawNotes(
   ctx.textBaseline = 'middle'
   // next notes: a ring that closes exactly when it is time to play, on a dark edge so
   // it reads on a bright wall too; with reduced motion a still ring with the finger
-  // number instead (DESIGN.md, Zasady ruchu 7)
+  // number instead
   for (const [i, n] of notes.next.entries()) {
     const { x, y, r } = lay.next[i]
     const lw = Math.max(1.5, r * 0.16)

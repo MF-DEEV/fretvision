@@ -36,3 +36,11 @@ __pycache__/
 
 # trained models are built locally
 public/models/
+
+# internal notes and old screenshots, kept locally only
+PLAN.md
+docs/DESIGN.md
+docs/brand/README.md
+docs/brand/concepts.png
+docs/brand/test-sheet.png
+docs/screenshots/

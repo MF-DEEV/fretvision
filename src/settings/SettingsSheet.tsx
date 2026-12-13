@@ -61,7 +61,7 @@ const OVERLAY_ROWS: (keyof OverlaySettings)[] = [
   'strings',
 ]
 
-// The settings sheet (docs/DESIGN.md "4. Ustawienia"). On the practice screen it drives
+// The settings sheet. On the practice screen it drives
 // the live camera, shares its microphone for the tuning and shows the models live; in
 // the library it only remembers the choices for the next practice.
 export function SettingsSheet({

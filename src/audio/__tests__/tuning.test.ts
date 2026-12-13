@@ -56,7 +56,7 @@ describe('tuning', () => {
   })
 
   it('is not thrown by a stray low pitch heard once', () => {
-    // Dawid's guitar (4 up) without the 5th and 1st strings, plus one D#2 from the
+    // A guitar tuned 4 up, without the 5th and 1st strings, plus one D#2 from the
     // body's boom: anchored on the lowest pitch this used to come out 1 semitone down
     const strings = [44, 54, 59, 63, 44, 54, 59, 63, 54, 59, 63]
     const est = tuningFromOpenStrum([39.2, ...strings.map((m) => m + 0.2)])!

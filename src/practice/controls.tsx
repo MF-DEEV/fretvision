@@ -63,7 +63,7 @@ export function ActionButton({
   )
 }
 
-// On/off as shape, never colour: a ring that fills (DESIGN.md "◉ kamera ◉ gryf")
+// On/off as shape, never colour: a ring that fills
 export function StateDot({ on }: { on: boolean }) {
   return (
     <span

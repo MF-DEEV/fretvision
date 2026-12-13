@@ -4,7 +4,7 @@ import { useT } from '../i18n'
 import { NeckSample } from './NeckSample'
 import { LEGEND_SAMPLES, type LegendId } from './samples'
 
-// What each mark on the camera image means (docs/DESIGN.md, Obraz z kamery); the
+// What each mark on the camera image means; the
 // words are in the dictionaries (`legend.rows`)
 const LEGEND_ROWS: LegendId[] = [
   'dot',

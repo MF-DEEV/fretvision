@@ -171,7 +171,7 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
   )
 }
 
-// phones get a bottom bar instead of the sidebar sheet (DESIGN.md: BottomNavigation)
+// phones get a bottom bar instead of the sidebar sheet
 function MobileNav() {
   const { state } = useSongs()
   const target = practiceTarget(songsOf(state))

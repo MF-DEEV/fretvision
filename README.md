@@ -277,8 +277,7 @@ Camera frames, audio and hand landmarks never leave the browser. There is no bac
 Work in progress. The camera overlay, tracking, tab strip and practice clock, note check, finger check, setup, tutorial, settings, session summary and progress tracking work. Still open:
 
 - legato (hammer-ons, slides) has no pluck, so the note check does not detect it;
-- songs can only be added as alphaTex files;
-- the repository is not public yet.
+- songs can only be added as alphaTex files.
 
 ## Licence
 

@@ -27,7 +27,7 @@ export function noteName(
 }
 
 // The dot of a note that just became "now" grows in on a critically damped spring
-// (no overshoot, docs/DESIGN.md "bez podskakiwania"); with reduced motion it only fades
+// (no overshoot); with reduced motion it only fades
 export const ENTER_MS = 180
 export function entrance(
   ageMs: number,

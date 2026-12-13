@@ -4,8 +4,8 @@ import { pl } from '../../i18n/pl'
 import { mediaErrorMessage, pickCamera, rms, rmsToLevel } from '../devices'
 
 const mac = { deviceId: 'mac', label: 'MacBook Pro Camera' }
-const phone = { deviceId: 'phone', label: 'iPhone (Dawid) Camera' }
-const desk = { deviceId: 'desk', label: 'iPhone (Dawid) Desk View Camera' }
+const phone = { deviceId: 'phone', label: 'iPhone Camera' }
+const desk = { deviceId: 'desk', label: 'iPhone Desk View Camera' }
 
 describe('pickCamera', () => {
   it('returns null with no cameras', () => {

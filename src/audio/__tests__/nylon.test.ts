@@ -1,4 +1,4 @@
-// Nylon plucks as in Dawid's phone clips (all-fundamental notes, slides), as plain sines
+// Nylon plucks as in real phone clips (all-fundamental notes, slides), as plain sines
 import { describe, expect, it } from 'vitest'
 import { NoteDetector } from '../detector'
 import { MagnitudeSpectrum } from '../fft'
