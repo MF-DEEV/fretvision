@@ -37,6 +37,8 @@ type Step = {
   nut: string | null
   miss: string | null
   searched: boolean
+  warps: number // rectified views the step asked for (the main cost of a step)
+  ms: number // CPU time of the step here
   right: boolean | null // on a sure label frame while locked: right frets?
   err: number | null // and the median point error, px
 }
@@ -185,8 +187,15 @@ async function replay(
     cur = f.index
     simT = (f.index * 1000) / FPS
     const searched = !tracker.locked
-    const warp = cpuWarp({ data: f.data, width: det.width, height: det.height })
+    const view = cpuWarp({ data: f.data, width: det.width, height: det.height })
+    let warps = 0
+    const warp: typeof view = (h) => {
+      warps++
+      return view(h)
+    }
+    const t0 = performance.now()
     const r = await tracker.step(warp)
+    const ms = performance.now() - t0
     const done = simT + (searched ? cost.search : cost.follow)
     const lab =
       f.index % LABEL_STEP === 0 && !UNRELIABLE.has(clip)
@@ -200,6 +209,8 @@ async function replay(
       nut: r.nut,
       miss: r.phase === 'unsure' ? (tracker.miss ?? null) : null,
       searched,
+      warps,
+      ms,
       right: judge ? rightFrets(r.points!, lab!) : null,
       err: judge ? medianError(r.points!, lab!) : null,
     })
@@ -207,6 +218,9 @@ async function replay(
   }
   return steps
 }
+
+const mean = (xs: number[]) =>
+  xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null
 
 function score(
   steps: Step[],
@@ -293,10 +307,11 @@ function score(
     off_frames: errs.filter((e) => e > OFF_PX).length,
     steps: steps.length,
     searches: steps.filter((s) => s.searched).length,
+    follow_warps: mean(steps.filter((s) => !s.searched).map((s) => s.warps)),
+    follow_ms: mean(steps.filter((s) => !s.searched).map((s) => s.ms)),
     miss_fit: misses.filter((s) => s.miss === 'fit').length,
     miss_slide: misses.filter((s) => s.miss === 'slide').length,
-    miss_other: misses.filter((s) => s.miss !== 'fit' && s.miss !== 'slide')
-      .length,
+    miss_scale: misses.filter((s) => s.miss === 'scale').length,
   }
 }
 
@@ -338,6 +353,7 @@ function combine(rows: Summary[]) {
     judged: sum('judged'),
     miss_fit: sum('miss_fit'),
     miss_slide: sum('miss_slide'),
+    miss_scale: sum('miss_scale'),
   }
 }
 
@@ -389,11 +405,17 @@ async function main() {
     const key = `${s.clip}:${(s.from / FPS).toFixed(1)}-${(to / FPS).toFixed(1)}`
     out[key] = {
       summary: sum,
-      steps: steps.map((x) => [x.frame, x.phase[0], x.miss ?? '', x.right]),
+      steps: steps.map((x) => [
+        x.frame,
+        x.phase[0],
+        x.miss ?? '',
+        x.right,
+        x.err === null ? null : +x.err.toFixed(2),
+      ]),
     }
     const r = (v: number | null, d = 3) => (v === null ? '-' : v.toFixed(d))
     console.log(
-      `${key} locked ${r(sum.locked)} shown ${r(sum.shown)} | motion ${r(sum.motion_seconds, 1)}s locked ${r(sum.motion_locked)} shown ${r(sum.motion_shown)} | losses ${sum.losses} (${sum.losses_motion} in motion, ${r(sum.losses_per_min, 2)}/min) recover med ${r(sum.recover_median_s, 2)}s p90 ${r(sum.recover_p90_s, 2)}s unrec ${sum.unrecovered} | wrong ${r(sum.wrong, 4)} (${sum.wrong_frames}/${sum.judged}) err med ${r(sum.err_median_px, 2)} p95 ${r(sum.err_p95_px, 2)} off ${sum.off_frames} | misses fit ${sum.miss_fit} slide ${sum.miss_slide} | first lock ${r(sum.first_lock_s, 2)}s | ${((performance.now() - t0) / 1000).toFixed(0)}s cpu`,
+      `${key} locked ${r(sum.locked)} shown ${r(sum.shown)} | motion ${r(sum.motion_seconds, 1)}s locked ${r(sum.motion_locked)} shown ${r(sum.motion_shown)} | losses ${sum.losses} (${sum.losses_motion} in motion, ${r(sum.losses_per_min, 2)}/min) recover med ${r(sum.recover_median_s, 2)}s p90 ${r(sum.recover_p90_s, 2)}s unrec ${sum.unrecovered} | wrong ${r(sum.wrong, 4)} (${sum.wrong_frames}/${sum.judged}) err med ${r(sum.err_median_px, 2)} p95 ${r(sum.err_p95_px, 2)} off ${sum.off_frames} | misses fit ${sum.miss_fit} slide ${sum.miss_slide} scale ${sum.miss_scale} | first lock ${r(sum.first_lock_s, 2)}s | follow ${r(sum.follow_warps, 2)} views ${r(sum.follow_ms, 1)} ms | ${((performance.now() - t0) / 1000).toFixed(0)}s cpu`,
     )
   }
   const all = combine(rows)

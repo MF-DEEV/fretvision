@@ -500,7 +500,8 @@ function expectedEdge(side: 0 | 1): Line {
 
 // oneEdge: when only one board edge is found and it sits where h expects it, keep the
 // other edge where h puts it too (tracking: the hand or a dark shirt often hides one)
-export type RefineOptions = { oneEdge?: boolean }
+// tol: stop the rounds once an update moves no point further than this, px
+export type RefineOptions = { oneEdge?: boolean; tol?: number }
 export const ONE_EDGE_MM = 1.5 // the found edge must be this close to where h puts it
 
 // largest distance between two edge lines over the neck, mm
@@ -588,7 +589,7 @@ export function refine(
     cur = out.h
     rms = out.rms
     wires = out.wires
-    if (shift < 0.1) break
+    if (shift < (opts.tol ?? 0.1)) break
   }
   const canon = warp(cur)
   const nut = nutStateOf(nutScore(canon))

@@ -13,6 +13,7 @@ export type ToWorker =
       bitmap: ImageBitmap
       width: number
       height: number
+      time?: number // ms, when the frame was taken (main-thread clock)
       flip?: boolean // mirror the frame first (left-handed player)
     }
   | { type: 'reset' }
@@ -40,6 +41,7 @@ let current: {
   height: number
 } | null = null
 let flipped = false
+let frameTime: number | null = null
 let flipCanvas: OffscreenCanvas | null = null
 
 // The network and the refinement learned right-handed necks; a left-handed player's
@@ -72,15 +74,19 @@ scope.onmessage = async (e: MessageEvent<ToWorker>) => {
         post({ type: 'progress', loaded, total }),
       )
       gl = createGLWarp()
-      tracker = new FretTracker(async () => {
-        if (!model || !current) return null
-        const det = await model.detect(
-          current.source,
-          current.width,
-          current.height,
-        )
-        return det ? det.points : null
-      })
+      tracker = new FretTracker(
+        async () => {
+          if (!model || !current) return null
+          const det = await model.detect(
+            current.source,
+            current.width,
+            current.height,
+          )
+          return det ? det.points : null
+        },
+        undefined,
+        () => frameTime ?? performance.now(),
+      )
       post({ type: 'ready', backend: model.backend })
     } catch (err) {
       post({
@@ -109,6 +115,7 @@ scope.onmessage = async (e: MessageEvent<ToWorker>) => {
     const w = msg.width
     const source = flip ? mirrorFrame(msg.bitmap, w, msg.height) : msg.bitmap
     current = { source, width: w, height: msg.height }
+    frameTime = msg.time ?? null
     gl.upload(source, w, msg.height)
     const res = await tracker.step(gl.warp)
     post({

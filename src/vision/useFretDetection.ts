@@ -155,13 +155,15 @@ export function useFretDetection(
       }
     }
 
-    const tick = () => {
+    const tick = (now: number, meta?: VideoFrameCallbackMetadata) => {
       if (cancelled) return
       if (backend && !busy && video.videoWidth > 0) {
         busy = true
         const w = video.videoWidth
         const h = video.videoHeight
         sentAt = performance.now()
+        // when the camera took the frame: the tracker predicts motion from these
+        const time = meta?.captureTime ?? meta?.presentationTime ?? now
         createImageBitmap(video)
           .then((bitmap) => {
             if (cancelled) return bitmap.close()
@@ -170,6 +172,7 @@ export function useFretDetection(
               bitmap,
               width: w,
               height: h,
+              time,
               flip: flip?.current ?? false,
             }
             worker.postMessage(msg, [bitmap])

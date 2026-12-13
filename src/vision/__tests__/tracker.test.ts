@@ -17,8 +17,10 @@ import {
   FretTracker,
   MAX_MISSES,
   SCALE_TOL,
+  WIDTH_TOL,
   acceptUpdate,
   scaleChange,
+  widthChange,
 } from '../tracker'
 import { H_TRUE, scene } from './synthetic'
 
@@ -256,6 +258,23 @@ describe('scaleChange', () => {
     expect(
       Math.abs(scaleChange(H_TRUE, mul(shift(25, -12), H_TRUE))),
     ).toBeLessThan(SCALE_TOL / 2)
+  })
+})
+
+describe('widthChange', () => {
+  it('reads a fit that took a string for an edge as a much narrower neck', () => {
+    // the treble edge snapped to the middle of the board: half the width
+    const squeezed = mul(H_TRUE, [1, 0, 0, 0, 0.5, -0.25 * 26, 0, 0, 1])
+    expect(widthChange(H_TRUE, squeezed)).toBeLessThan(-0.4)
+  })
+  it('stays far below its limit for a slide or a move in the picture', () => {
+    expect(
+      Math.abs(widthChange(H_TRUE, mul(shift(25, -12), H_TRUE))),
+    ).toBeLessThan(WIDTH_TOL / 3)
+    // a slide changes the width by the taper of the board only
+    expect(
+      Math.abs(widthChange(H_TRUE, mul(H_TRUE, fretShift(1)))),
+    ).toBeLessThan(WIDTH_TOL)
   })
 })
 

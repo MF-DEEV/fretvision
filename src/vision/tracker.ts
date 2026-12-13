@@ -52,7 +52,10 @@ export const PREDICT_MS = 100 // longest extrapolation of the last motion
 // A whole-fret slide is a scaling of the template by 2^(1/12) (5.9%) about the bridge,
 // while the guitar moving changes the neck's size in the view far less between frames
 export const SCALE_TOL = 0.03
-const ALIGN_MIN_PX = 0.5 // smaller coarse shifts are left to refine
+// The neck's width barely changes between frames (labels: 3.4% in 0.1 s at p99); a fit
+// that squeezes it took a string for a board edge, nut or not
+export const WIDTH_TOL = 0.1
+const ALIGN_MIN_PX = 4 // canonical px: smaller coarse shifts are left to refine (it catches 12)
 const FOLLOW: RefineOptions = { oneEdge: true }
 
 // the same view is asked for twice when the coarse shift is tiny
@@ -98,6 +101,24 @@ export function scaleChange(prev: Homography, h: Homography): number {
   return (x(len) - x(0)) / len - 1
 }
 
+// How much wider the neck is across its middle in h than in prev (template mm, 0 = same)
+export function widthChange(prev: Homography, h: Homography): number {
+  const ip = inv(prev)
+  if (!ip) return Infinity
+  const m = mul(ip, h)
+  const x = TEMPLATE[12][0] // fret 6
+  const y = TEMPLATE[13][1]
+  const at = (py: number): Vec2 => {
+    const w = m[6] * x + m[7] * py + m[8]
+    return [
+      (m[0] * x + m[1] * py + m[2]) / w,
+      (m[3] * x + m[4] * py + m[5]) / w,
+    ]
+  }
+  const [a, b] = [at(-y), at(y)]
+  return Math.hypot(a[0] - b[0], a[1] - b[1]) / (2 * y) - 1
+}
+
 // A slide by whole frets fits the wires perfectly and moves every point by at least
 // one fret spacing: trust it only when the nut confirms the frets
 export function acceptUpdate(prev: Homography, r: Refined): boolean {
@@ -126,13 +147,13 @@ export class FretTracker {
   private strings: StringShift | null = null
   private cover: number[] | null = null
   private pending: { h: Homography; count: number; since: number } | null = null
-  miss: 'fit' | 'slide' | null = null // why the last follow step failed (diagnostics)
+  miss: 'fit' | 'slide' | 'width' | 'scale' | null = null // why the last follow step failed (diagnostics)
 
   private detect: Detect
   private rounds: number
   private now: () => number
 
-  constructor(detect: Detect, rounds = 2, now = () => performance.now()) {
+  constructor(detect: Detect, rounds = 1, now = () => performance.now()) {
     this.detect = detect
     this.rounds = rounds
     this.now = now
@@ -244,7 +265,8 @@ export class FretTracker {
       const k = bestShift(warp, r.h)
       if (k) {
         const fixed = refine(warp, mul(r.h, fretShift(k)), 3)
-        if (fixed.ok && fixed.nut === 'ok') {
+        const wide = Math.abs(widthChange(pred, fixed.h)) > WIDTH_TOL
+        if (fixed.ok && fixed.nut === 'ok' && !wide) {
           r = fixed
           renumbered = true
         }
@@ -254,7 +276,13 @@ export class FretTracker {
       this.take(r, t, renumbered)
       return this.result('locked', r.points, r.nut)
     }
-    this.miss = r.ok ? 'slide' : 'fit'
+    this.miss = !r.ok
+      ? 'fit'
+      : !acceptUpdate(base, r)
+        ? 'slide'
+        : Math.abs(widthChange(pred, r.h)) > WIDTH_TOL
+          ? 'width'
+          : 'scale'
     this.misses++
     if (this.misses > MAX_MISSES) {
       this.reset()
@@ -263,9 +291,11 @@ export class FretTracker {
     return this.result('unsure', projectAll(prev), null)
   }
 
-  // refined from start; without the nut it must stay near start and keep the predicted size
+  // refined from start: it must stay near start and keep the predicted width, and
+  // without the nut also the predicted length (a whole-fret slide changes only that)
   private accept(start: Homography, pred: Homography, r: Refined): boolean {
     if (!acceptUpdate(start, r)) return false
+    if (Math.abs(widthChange(pred, r.h)) > WIDTH_TOL) return false
     return r.nut === 'ok' || Math.abs(scaleChange(pred, r.h)) < SCALE_TOL
   }
 
