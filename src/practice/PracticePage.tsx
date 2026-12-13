@@ -77,7 +77,7 @@ import { bootSteps } from './bootSteps'
 import { CountInOverlay } from './CountInOverlay'
 import { PracticeBoot } from './PracticeBoot'
 import { clampTempo, practiceKeyAction, TEMPO_STEP } from './keys'
-import { ShortcutsDialog } from './ShortcutsDialog'
+import { HelpDialog, type HelpTab } from './HelpDialog'
 import { SidePanel } from './SidePanel'
 import { StageNotices } from './StageNotices'
 import { TabStrip } from './tab/TabStrip'
@@ -88,11 +88,18 @@ import { type Calibrating, TuningControl } from './TuningControl'
 import { TuningCalibration } from './tuningSetting'
 import { SettingsSheet } from '../settings/SettingsSheet'
 import {
+  markTutorialDone,
   tuningStore,
+  tutorialDone,
   updateSettings,
   useSettings,
   useTuning,
 } from '../settings/store'
+import { fingerBeats } from '../song/fingering'
+import { describeBeat } from '../tutorial/describe'
+import { type CoachPhase, FirstBeatCoach } from '../tutorial/FirstBeatCoach'
+import { LegendButton } from '../tutorial/LegendButton'
+import { Tour, type TourEnd } from '../tutorial/Tour'
 import { SessionSummaryDialog } from './SessionSummary'
 import { useSession } from './useSession'
 import { useMediaQuery } from './useMediaQuery'
@@ -266,6 +273,9 @@ export default function PracticePage() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [helpTab, setHelpTab] = useState<HelpTab>('marks')
+  const [tourOpen, setTourOpen] = useState(false)
+  const [coach, setCoach] = useState<CoachPhase | null>(null)
   const [fullscreen, toggleFullscreen] = useFullscreen(stageRef)
   const [booted, setBooted] = useState(false)
   const onBooted = useCallback(() => setBooted(true), [])
@@ -525,6 +535,7 @@ export default function PracticePage() {
         case 'fullscreen':
           return toggleFullscreen()
         case 'help':
+          setHelpTab('keys')
           return setHelpOpen(true)
         case 'confirm':
           confirmBeat()
@@ -575,7 +586,10 @@ export default function PracticePage() {
   const retryCamera = useCallback(() => {
     if (activeId) selectCamera(activeId)
   }, [activeId, selectCamera])
-  const openHelp = useCallback(() => setHelpOpen(true), [])
+  const openHelp = useCallback(() => {
+    setHelpTab('marks')
+    setHelpOpen(true)
+  }, [])
   const onPanel = useCallback(() => {
     if (wide) setPanelOpen((o) => !o)
     else setSheetOpen(true)
@@ -603,6 +617,73 @@ export default function PracticePage() {
     },
     [closeSummary, setLoop],
   )
+
+  // Tutorial: the first time a song opens, once the boot card is gone (asked once
+  // per visit; the song is paused then)
+  const [tourAsked, setTourAsked] = useState(false)
+  if (booted && song && !tourAsked) {
+    setTourAsked(true)
+    if (!tutorialDone()) setTourOpen(true)
+  }
+  const firstBeat = useMemo(() => {
+    const beats = song ? fingerBeats(song.beats) : []
+    const at = beats.findIndex((b) => b.length > 0)
+    const next = beats.slice(at + 1).find((b) => b.length > 0)
+    return { at, now: beats[at] ?? [], next: next ?? [] }
+  }, [song])
+  // the song holds still while the tour talks
+  const openTour = useCallback(() => {
+    // the tour draws over the whole page, which a full-screen stage would hide
+    if (document.fullscreenElement) void document.exitFullscreen()
+    if (clock.playing) toggle()
+    setCoach(null)
+    setTourOpen(true)
+  }, [clock, toggle])
+  // help closes first and hands the focus to the tour instead of its button
+  const tourAfterHelp = useRef(false)
+  const tourFromHelp = useCallback(() => {
+    tourAfterHelp.current = true
+    setHelpOpen(false)
+  }, [])
+  const onHelpClosed = useCallback(
+    (e: Event) => {
+      if (!tourAfterHelp.current) return
+      tourAfterHelp.current = false
+      e.preventDefault()
+      openTour()
+    },
+    [openTour],
+  )
+  // first exercise: wait mode holds the song on its first beat until it is played
+  const startFirstBeat = useCallback(() => {
+    const beat = clock.song?.beats[firstBeat.at]
+    if (!beat) return
+    if (clock.loop) setLoop(null)
+    seek(beat.startMs)
+    setWaitMode(true)
+    if (!clock.playing) toggle()
+    setCoach('waiting')
+  }, [clock, firstBeat.at, setLoop, seek, setWaitMode, toggle])
+  const onTourEnd = useCallback(
+    (how: TourEnd) => {
+      setTourOpen(false)
+      markTutorialDone()
+      if (how === 'try') startFirstBeat()
+    },
+    [startFirstBeat],
+  )
+  // done once the cursor leaves the first beat; gone when the song stops on it. It
+  // counts only after the song was seen running on that beat (the seek lands later).
+  const [coachArmed, setCoachArmed] = useState(false)
+  if (coach !== 'waiting' && coachArmed) setCoachArmed(false)
+  if (coach === 'waiting') {
+    if (!coachArmed && view.playing && view.beat === firstBeat.at)
+      setCoachArmed(true)
+    if (coachArmed && view.beat > firstBeat.at) setCoach('done')
+    else if (coachArmed && !view.playing) setCoach(null)
+  }
+  const closeCoach = useCallback(() => setCoach(null), [])
+  const micOn = useCallback(() => void micStart(), [micStart])
   const camera = useMemo(
     () => ({ cameras, activeId, select: selectCamera }),
     [cameras, activeId, selectCamera],
@@ -675,6 +756,7 @@ export default function PracticePage() {
       <div className="flex min-h-0 flex-1">
         <main
           ref={stageRef}
+          data-tour="stage"
           className="relative min-h-0 flex-1 overflow-hidden bg-black"
         >
           <div
@@ -709,6 +791,23 @@ export default function PracticePage() {
             booting={!booted}
           />
           <CountInOverlay counting={view.counting} />
+          {booted && (
+            <div className="pointer-events-none absolute top-4 left-4 z-10">
+              <LegendButton onTour={openTour} />
+            </div>
+          )}
+          <AnimatePresence>
+            {coach && (
+              <FirstBeatCoach
+                key="first-beat"
+                phase={coach}
+                text={describeBeat(firstBeat.now)}
+                micLive={micLive}
+                onMic={micOn}
+                onClose={closeCoach}
+              />
+            )}
+          </AnimatePresence>
           {!booted && (
             <PracticeBoot
               steps={bootSteps({
@@ -893,7 +992,21 @@ export default function PracticePage() {
           </SheetContent>
         </Sheet>
       )}
-      <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <HelpDialog
+        open={helpOpen}
+        onOpenChange={setHelpOpen}
+        tab={helpTab}
+        onTab={setHelpTab}
+        onTour={tourFromHelp}
+        onCloseAutoFocus={onHelpClosed}
+      />
+      <Tour
+        open={tourOpen}
+        onEnd={onTourEnd}
+        firstBeat={firstBeat}
+        waitMode={practice.waitMode}
+        onWaitMode={setWaitMode}
+      />
       <SettingsSheet
         open={settingsOpen}
         onOpenChange={onSettingsOpen}
@@ -1007,7 +1120,11 @@ const PracticeHeader = memo(function PracticeHeader({
           </SelectContent>
         </Select>
 
-        <ControlGroup label="Obraz i dźwięk" className="shrink-0">
+        <ControlGroup
+          label="Obraz i dźwięk"
+          className="shrink-0"
+          tour="view-toggles"
+        >
           <StateToggle
             grouped
             label="Lustro"

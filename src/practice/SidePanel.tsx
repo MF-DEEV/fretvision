@@ -127,7 +127,12 @@ function NotesCard({
   testId: string
 }) {
   return (
-    <section aria-label={title} data-testid={testId} data-beat={beat}>
+    <section
+      aria-label={title}
+      data-testid={testId}
+      data-tour={testId}
+      data-beat={beat}
+    >
       <h3 className="m-0 mb-1.5 label-mono">{title}</h3>
       <AutoHeight deps={[notes.length === 0]}>
         <AnimatePresence mode="popLayout" initial={false}>

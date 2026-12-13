@@ -89,7 +89,7 @@ function TempoControl({
   onTempo: (t: number) => void
 }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3" data-tour="tempo">
       <Tooltip>
         <TooltipTrigger asChild>
           <AnimateIcon animateOnHover asChild>
@@ -151,6 +151,7 @@ function LoopControl({
             aria-label={range ? `Pętla, ${range}` : 'Pętla A–B'}
             aria-keyshortcuts="BracketLeft BracketRight"
             data-testid="loop"
+            data-tour="loop"
             className="gap-2 px-2.5 transition-[color,background-color,border-color,scale] active:scale-[0.97] sm:px-3"
           >
             <Repeat size={18} />
@@ -201,6 +202,7 @@ function WaitSwitch({
       <TooltipTrigger asChild>
         <label
           htmlFor={id}
+          data-tour="wait"
           className="flex h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors duration-(--dur-micro) select-none hover:bg-raised hover:text-foreground has-data-[state=checked]:text-foreground"
         >
           <Switch
@@ -244,7 +246,7 @@ export type TransportProps = {
 export const Transport = memo(function Transport(p: TransportProps) {
   return (
     <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t bg-surface px-2 py-2 md:gap-x-4 md:px-4">
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1" data-tour="transport-play">
         <ActionButton
           label="Poprzednia nuta"
           shortcut="←"
@@ -312,10 +314,11 @@ export const Transport = memo(function Transport(p: TransportProps) {
 
       <div className="ml-auto flex items-center gap-1">
         <ActionButton
-          label="Skróty klawiszowe"
+          label="Pomoc"
           shortcut="?"
           onClick={p.onHelp}
           data-testid="help"
+          data-tour="help"
         >
           <CircleQuestionMark size={20} />
         </ActionButton>

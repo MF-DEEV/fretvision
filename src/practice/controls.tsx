@@ -163,15 +163,18 @@ export function ControlGroup({
   label,
   children,
   className,
+  tour,
 }: {
   label: string
   children: ReactNode
   className?: string
+  tour?: string // data-tour: the tutorial points at it
 }) {
   return (
     <div
       role="group"
       aria-label={label}
+      data-tour={tour}
       className={cn(
         'flex items-center rounded-xl border border-line bg-black/25',
         className,

@@ -148,3 +148,16 @@ export function markOnboardingDone() {
   onboardedThisSession = true
   saveString(ONBOARDING_KEY, 'done')
 }
+
+// The practice-screen tutorial: shown the first time a song opens, same rules as above
+export const TUTORIAL_KEY = 'fretvision.tutorial'
+let tutorialThisSession = false
+
+export function tutorialDone(): boolean {
+  return tutorialThisSession || loadString(TUTORIAL_KEY) === 'done'
+}
+
+export function markTutorialDone() {
+  tutorialThisSession = true
+  saveString(TUTORIAL_KEY, 'done')
+}

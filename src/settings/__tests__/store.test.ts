@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   createStore,
   DEFAULT_SETTINGS,
+  markTutorialDone,
   parseSettings,
   serializeSettings,
   SETTINGS_VERSION,
+  tutorialDone,
 } from '../store'
 
 describe('settings: parsing and versions', () => {
@@ -85,5 +87,13 @@ describe('createStore', () => {
     s.set(3)
     expect(fn).toHaveBeenCalledTimes(1)
     expect(load).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('tutorial flag', () => {
+  it('holds for the session even where storage is blocked', () => {
+    expect(tutorialDone()).toBe(false)
+    markTutorialDone()
+    expect(tutorialDone()).toBe(true)
   })
 })
