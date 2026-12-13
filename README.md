@@ -23,7 +23,7 @@ An alphaTab tab strip runs with its own cursor. Click a bar to jump to it, or dr
 
 ### Note check
 
-The microphone listens for the notes of the current beat and returns hit, partial, miss or silence. The dots on the neck show which notes were heard and which are missing. A tuning step measures the open strings, so the check follows a guitar that is not at standard pitch.
+The microphone listens for the notes of the current beat and returns hit, partial, miss or silence. The dots on the neck show which notes were heard and which are missing. A tuning step measures the open strings, so the check follows a guitar that is not at standard pitch. If that step was skipped, the practice screen notices when every note comes out the same interval off and adopts the guitar's tuning (with undo), or asks first when only a note or two agree.
 
 ### Finger check
 
@@ -91,6 +91,7 @@ Other scripts:
 | `bun run tab <file>`                               | prints an alphaTex or Guitar Pro file as ASCII tab               |
 | `bun run bench:audio`                              | synthetic note-check benchmark                                   |
 | `bun scripts/audio-guitarset.ts --dir <GuitarSet>` | note check on GuitarSet microphone recordings                    |
+| `bun scripts/audio-clips.ts --labels --dir`        | note check on your own recordings against a note transcription   |
 
 ## Models
 
@@ -150,6 +151,7 @@ On 27 hand-checked frames from 6 clips, the fret was right for 72 of 77 fingers,
 - Synthetic plucks (Karplus-Strong, 600 trials, `bun run bench:audio`): note precision 97.5%, recall 93.3%. Correct plays were accepted 89.9% of the time, and wrong ones (a semitone off, an octave off, a missing note, silence) were rejected 94.5% of the time. The verdict arrives about 101 ms after the pluck.
 - GuitarSet (60 microphone recordings, 3115 plucks): 96.9% hits on single plucked notes, 63% on plucked chords on steel strings. A wrong octave was rejected 85% of the time, a wrong semitone 97%.
 - In the browser through a fake microphone: 9 of 9 verdicts were right, and wait mode passed all 36 beats of Romanza. Latency from the pluck to the verdict was 101-108 ms for hits and about 146 ms otherwise.
+- Six iPhone clips of a nylon-string guitar tuned 4 semitones up (845 plucks, Basic Pitch onsets as the reference, `scripts/audio-clips.ts`): with the tuning calibrated, 69.9% of open strings and 51.9% of single notes got a hit, and a wrong semitone was still rejected 99.4% of the time. Without calibration, 0.4% of plucks matched the tab; the practice screen learned the tuning within 4-28 seconds in every clip.
 
 ### Speed
 
