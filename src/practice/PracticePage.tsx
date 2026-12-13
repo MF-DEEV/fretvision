@@ -98,6 +98,7 @@ import { useSession } from './useSession'
 import { useMediaQuery } from './useMediaQuery'
 import { useSong } from './useSong'
 import { useWaitConfirm } from './useWaitConfirm'
+import { useTuningWatch } from './useTuningWatch'
 
 const NECK_KEY = 'fretvision.neck'
 const PANEL_KEY = 'fretvision.panel'
@@ -296,8 +297,11 @@ export default function PracticePage() {
   const [spoken, setSpoken] = useState('')
   const spokenAt = useRef({ at: 0, kind: '' })
   const { onSound } = session
+  const tuningWatch = useTuningWatch(tuning)
+  const watchResult = tuningWatch.onResult
   const onSoundResult = useCallback(
     (r: NoteCheckResult) => {
+      watchResult(r)
       soundRef.current = {
         beat: r.id % BEAT_ID,
         at: performance.now(),
@@ -326,7 +330,7 @@ export default function PracticePage() {
         )
       }
     },
-    [onSound],
+    [onSound, watchResult],
   )
   // wait mode: a clean hit on the beat the clock waits on moves it on
   const onSoundHit = useCallback(
@@ -375,6 +379,14 @@ export default function PracticePage() {
     calibRef.current = new TuningCalibration(tuning.cents)
     setCalibrating({ strings: 0, preview: null })
   }, [clock, toggle, micStream, micStart, tuning.cents])
+  // the stage notice heard a guitar off the stored tuning: open the tuning popover and
+  // listen for the open strings
+  const clearTuningNote = tuningWatch.clear
+  const onCalibrateFromNotice = useCallback(() => {
+    clearTuningNote()
+    setTuningOpen(true)
+    void onCalibrate()
+  }, [clearTuningNote, onCalibrate])
   const onSaveCalibration = useCallback(() => {
     const est = calibRef.current?.estimate()
     if (est) saveTuning(est.tuning)
@@ -707,6 +719,11 @@ export default function PracticePage() {
             waiting={view.holding}
             spoken={spoken}
             booting={!booted}
+            tuning={tuningWatch.note}
+            onTuningAccept={tuningWatch.accept}
+            onTuningUndo={tuningWatch.undo}
+            onTuningDismiss={tuningWatch.dismiss}
+            onTuningCalibrate={onCalibrateFromNotice}
           />
           <CountInOverlay counting={view.counting} />
           {!booted && (
