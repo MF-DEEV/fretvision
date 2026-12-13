@@ -127,7 +127,7 @@ export class NoteDetector {
       gapMs: 10,
       minIntervalMs: 60,
       secondLook: true,
-      onsetDelta: 0.1,
+      onsetDelta: 0.06, // a soft thumb pluck on nylon barely rises over a ringing string
       onsetMin: 0.12,
       gateDb: 8,
       ...options,
