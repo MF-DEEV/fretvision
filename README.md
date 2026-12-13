@@ -114,11 +114,11 @@ Run these from `ml/` unless noted:
 3. `bun run label` (from the repo root) opens the labelling tool. Click four points on one seed frame per clip: where the nut and a fret meet both fretboard edges.
 4. `uv run python autolabel.py` tracks the neck through every clip and snaps each frame to the fret wires. Frames it is unsure about show up under "Do sprawdzenia" in the labelling tool, where Enter accepts a frame and dragging a point fixes it.
 5. `uv run python export_yolo.py` builds the YOLO pose dataset in `ml/data/yolo`. The last 15% of every clip goes to validation.
-6. `uv run python train.py --imgsz 640` trains from the COCO-pretrained `yolo26s-pose.pt` into `ml/runs/yolo26s-pose-640/`.
-7. `uv run python export_onnx.py runs/yolo26s-pose-640/weights/best.pt --imgsz 640` writes `public/models/fretboard.onnx` and `fretboard.json`. With `--check <frame>` it also compares the ONNX output with PyTorch.
+6. `uv run python train.py --imgsz 800 --epochs 35` trains from the COCO-pretrained `yolo26s-pose.pt` into `ml/runs/yolo26s-pose-800/`.
+7. `uv run python export_onnx.py runs/yolo26s-pose-800/weights/best.pt --imgsz 800` writes `public/models/fretboard.onnx` and `fretboard.json`. With `--check <frame>` it also compares the ONNX output with PyTorch.
 8. `uv run pytest` runs the refinement, tracking and export tests.
 
-Pass the same `--imgsz` to `train.py` and `export_onnx.py` (the scripts default to 960; the models measured below use 640 and 800). To measure a model on a clip it never saw, build a split without that clip (`uv run python export_yolo.py --out data/yolo_holdout --holdout <clip>`), train with `--data data/yolo_holdout/data.yaml` and run `uv run python evaluate.py <weights> --imgsz 640`. It reports keypoint error in pixels and how often a point lands on its own fret. The leave-one-clip-out tooling behind the numbers below (`ml/loco.py`, `evaluate.py --refine`, `ml/replay_lock.py`) is on the `feat/model-v2` branch, which has not been merged yet.
+Pass the same `--imgsz` to `train.py` and `export_onnx.py` (the scripts default to 960; the shipped model uses 800). To measure a model on a clip it never saw, build a split without that clip (`uv run python export_yolo.py --out data/yolo_holdout --holdout <clip>`), train with `--data data/yolo_holdout/data.yaml` and run `uv run python evaluate.py <weights> --imgsz 800 --refine`. It reports keypoint error in pixels, how often a point lands on its own fret and, with `--refine`, how often refinement locks onto the right frets. `uv run python loco.py --name <config> --imgsz 800` does this for every clip in turn, and `uv run python replay_lock.py` replays the tracker's lock rule on the evaluated clips.
 
 ## Accuracy
 
@@ -135,7 +135,7 @@ In the leave-one-clip-out runs, a model is trained without one clip and tested o
 | IMG_4313 (from below)    | 68.3%        | 70.6%        |
 | Mean                     | 57.4%        | 68.6%        |
 
-The larger input copes better with camera views it has not seen. Which size ships is still open, and a view far from the training clips (the backlit one) is the weak spot. On `feat/model-v2`, when the nut is hidden, the tracker locks only after 4 consecutive frames over 600 ms agree on the frets. Replaying 3 clips, wrong locks fall from 5.1% (1 frame) to 0.5% (3 frames) and 0% (4 frames), and just as many starts still lock.
+The larger input copes better with camera views it has not seen, so the app ships the 800 px model. A view far from the training clips (the backlit one) is still the weak spot. On frames from the clips it was trained on, the final 800 px model (35 epochs on all clips) lands on the right frets in 93.1% of validation frames, against 94.0% for 640 px, a gap of 5 frames out of 612. When the nut is hidden, the tracker locks only after 4 consecutive frames over 600 ms agree on the frets. Replaying 3 clips, wrong locks fall from 5.1% (1 frame) to 0.5% (3 frames) and 0% (4 frames), and just as many starts still lock.
 
 ### Refinement and strings
 
@@ -153,7 +153,7 @@ On 27 hand-checked frames from 6 clips, the fret was right for 72 of 77 fingers,
 
 ### Speed
 
-With the 640 px model in Chrome, the network takes about 28 ms per frame on WebGPU. Live tracking takes 22-29 ms per frame, and the neck locks in about 0.5 s. The hand landmarker takes 11-16 ms per frame in its own worker and gives 30 results per second, while the neck keeps updating about 30 times per second. The UI stays at 60 fps throughout (longest frame gap 16.8 ms).
+In Chrome on WebGPU, the 800 px network takes about 61 ms per frame (34 ms at 640 px), but it only runs while the app searches for the neck. Live tracking takes 22-29 ms per frame. The hand landmarker takes 11-16 ms per frame in its own worker and gives 30 results per second, while the neck keeps updating about 30 times per second. The UI stays at 60 fps throughout (longest frame gap 16.8 ms).
 
 ## Privacy
 
@@ -165,7 +165,6 @@ Work in progress. The camera overlay, tracking, tab strip and practice clock, no
 
 - legato (hammer-ons, slides) has no pluck, so the note check does not detect it;
 - songs can only be added as alphaTex files;
-- the final fretboard model (640 or 800 px input) is not chosen yet;
 - the demo GIF and making the repository public.
 
 [PLAN.md](PLAN.md) (in Polish) is the detailed record of what is done and how it was measured. [docs/DESIGN.md](docs/DESIGN.md) covers the interface, and [docs/brand](docs/brand/README.md) covers the logo.
