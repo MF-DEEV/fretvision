@@ -46,7 +46,7 @@ The interface text is in Polish.
 1. The app asks the camera for 1920x1080 at 60 fps and picks an iPhone camera by default. Video frames go to a Web Worker as `ImageBitmap`s, so the UI thread stays free.
 2. A YOLO26s-pose network (trained with Ultralytics, exported to ONNX) predicts 26 keypoints: the nut and frets 1 to 12, each at both edges of the fretboard. It runs in onnxruntime-web on WebGPU and falls back to WebAssembly when WebGPU is missing.
 3. Refinement snaps that rough guess to the image. The frame is warped on the GPU (WebGL2) into template space, millimetres along and across the neck. There, fret wires and fretboard edges are found with RANSAC line fits, and a new homography is fitted to them. Fret spacing is self-similar, so a grid shifted by a whole fret fits the wires just as well, and the nut settles the numbering. It is found by colour: in CIE Lab, cream bone separates from pink skin. This code is a TypeScript port of `ml/refine.py`, which also labels the training data.
-4. The tracker uses the network only to find the neck. After that, each frame is refined starting from the previous one, without the network. The nut is re-checked from time to time, and after 6 failed frames the tracker goes back to searching.
+4. The tracker uses the network only to find the neck. After that, each frame is refined without the network, starting from where the neck should be: the last pose carried on at its measured speed (from the camera's frame times), then lined up with the last good rectified view by matching brightness profiles along and across the neck (`align.ts`). That reaches about 16 mm, while refinement alone catches about 4 mm across the neck and a third of a fret along it. An update has to stay close to where it started and keep the neck's width. Without the nut it also has to keep the neck's length in the picture, since a slide by a whole fret makes the neck 5.9% shorter or longer. The nut is re-checked from time to time, and after 6 failed frames the tracker goes back to searching.
 5. The template is a classical neck: 650 mm scale, 52 mm wide at the nut, 62 mm at the 12th fret, frets at 650 x (1 - 2^(-n/12)) mm. The template-to-image homography places every string and fret position. String lines were measured on labelled frames (`ml/strings.py`), and the offset for the current camera view is read live from the rectified neck. A One Euro filter smooths the points, and the overlay is drawn on a canvas over the mirrored video at 60 fps.
 
 ### Note check (`src/audio`)
@@ -120,6 +120,8 @@ Run these from `ml/` unless noted:
 
 Pass the same `--imgsz` to `train.py` and `export_onnx.py` (the scripts default to 960; the shipped model uses 800). To measure a model on a clip it never saw, build a split without that clip (`uv run python export_yolo.py --out data/yolo_holdout --holdout <clip>`), train with `--data data/yolo_holdout/data.yaml` and run `uv run python evaluate.py <weights> --imgsz 800 --refine`. It reports keypoint error in pixels, how often a point lands on its own fret and, with `--refine`, how often refinement locks onto the right frets. `uv run python loco.py --name <config> --imgsz 800` does this for every clip in turn, and `uv run python replay_lock.py` replays the tracker's lock rule on the evaluated clips.
 
+To test the live tracker on the recordings, `uv run python detect_clip.py <weights> <clips> --imgsz 800 --out <dir>` stores the network's guess for every frame, and `bun scripts/track-replay.ts --det <dir>` (from the repo root) runs `src/vision/tracker.ts` over the 30 fps proxies with simulated time. It reports the share of time locked (overall and while the neck moves), lost locks per minute, time to recover and locks on the wrong frets, all against the labels.
+
 ## Accuracy
 
 All of this was measured on the author's own recordings (6 clips from an iPhone on a tripod); the speed numbers come from an M4 Pro Mac. [PLAN.md](PLAN.md) has the full record.
@@ -140,6 +142,10 @@ The larger input copes better with camera views it has not seen, so the app ship
 ### Refinement and strings
 
 Started 15 px off, the browser refinement returns to the labels with a median error of 0.4 px. The old assumed string positions were off by 2.1 mm RMS. Measured string lines bring that to 1.4 mm on a new clip, and to 1.0 mm with the live per-view offset.
+
+### Tracking in motion
+
+Replaying the tracker over all clips (7.5 minutes with `scripts/track-replay.ts`, using step costs measured in Chrome) showed that every lost lock began with refinement failing to snap: the neck had moved further between two frames than refinement can reach. None came from the fret-slide check. With the prediction and the coarse alignment, and without the clip whose labels are unreliable, the neck is locked 90.0% of the time instead of 86.0%, and 85.6% instead of 70.5% while it moves. Lost locks drop from 8.5 to 4.4 a minute, and locks on the wrong frets from 15 of 3352 judged frames to 1 of 3490. In Chrome, with the fake camera playing the moving parts of four clips at 720p (two runs each), the neck is locked 65.5% of the time instead of 50.5%, and 74% instead of 37% while it moves. When the nut is in view, the lock comes back about 0.15 s after a loss instead of 0.6 s. One frame of 793 landed on the wrong frets, against none of 681 before.
 
 ### Finger check
 
