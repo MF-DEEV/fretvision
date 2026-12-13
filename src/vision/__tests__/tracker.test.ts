@@ -237,11 +237,12 @@ describe('FretTracker without the nut', () => {
 describe('scaleChange', () => {
   it('reads a whole-fret slide as the neck growing or shrinking by a semitone ratio', () => {
     const slide = scaleChange(H_TRUE, mul(H_TRUE, fretShift(1)))
-    expect(slide).toBeCloseTo(2 ** (-1 / 12) - 1, 3)
+    // 2^(-1/12) - 1 = -5.6% on the board; this view's perspective shows -4.9%
+    expect(slide).toBeLessThan(-0.04)
+    expect(slide).toBeGreaterThan(-0.065)
     expect(Math.abs(slide)).toBeGreaterThan(SCALE_TOL)
   })
-  it('reads a move of the guitar in the picture as far less than a slide', () => {
-    // perspective makes a 28 px move read as about 1%
+  it('reads a move of the guitar in the picture as no change', () => {
     expect(
       Math.abs(scaleChange(H_TRUE, mul(shift(25, -12), H_TRUE))),
     ).toBeLessThan(SCALE_TOL / 2)

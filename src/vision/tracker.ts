@@ -1,6 +1,7 @@
 // Live neck tracking: the network finds the neck, refinement keeps it on the fret wires
 import {
   fitHomography,
+  project,
   type Homography,
   type Vec2,
 } from '../geometry/fretboard'
@@ -86,17 +87,20 @@ function medianMove(a: Vec2[], b: Vec2[]): number {
   return d[d.length >> 1]
 }
 
-// How much longer the neck from nut to fret 12 is in h than in prev (template mm, 0 = same)
+// How much longer the neck between frets 2 and 10 looks in h than in prev (0 = same):
+// measured in the picture, where a change of perspective between frames barely moves it
 export function scaleChange(prev: Homography, h: Homography): number {
-  const ip = inv(prev)
-  if (!ip) return Infinity
-  const m = mul(ip, h)
-  const x = (px: number) => {
-    const w = m[6] * px + m[8]
-    return (m[0] * px + m[2]) / w
+  const mid = (m: Homography, f: number): Vec2 => {
+    const a = project(m, TEMPLATE[2 * f])
+    const b = project(m, TEMPLATE[2 * f + 1])
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
   }
-  const len = TEMPLATE[24][0]
-  return (x(len) - x(0)) / len - 1
+  const len = (m: Homography) => {
+    const a = mid(m, 2)
+    const b = mid(m, 10)
+    return Math.hypot(a[0] - b[0], a[1] - b[1])
+  }
+  return len(h) / len(prev) - 1
 }
 
 // How much wider the neck is across its middle in h than in prev (template mm, 0 = same)
