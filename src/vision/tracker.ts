@@ -36,6 +36,12 @@ export const SLIDE_FRACTION = 0.4 // of the smallest fret spacing
 export const MAX_MISSES = 6 // frames without a good snap before searching again
 export const CHECK_EVERY = 30 // frames between nut checks while locked
 export const VIEW_SMOOTH = 0.3 // weight of a new string reading (the view changes slowly)
+// Without the nut a whole-fret slide fits the wires just as well, so an acquisition the
+// nut does not confirm locks only after consecutive ones agree on the frets for this
+// many frames and this long (replay of 3 held-out clips at 5 fps, ml/replay_lock.py:
+// wrong locks 5.1% with 1 frame, 0.5% with 3, 0% with 4, same share of starts locking)
+export const CONFIRM_FRAMES = 4
+export const CONFIRM_MS = 600
 
 function minFretSpacing(pts: Vec2[]): number {
   let m = Infinity
@@ -77,13 +83,16 @@ export class FretTracker {
   private frames = 0
   private strings: StringShift | null = null
   private cover: number[] | null = null
+  private pending: { h: Homography; count: number; since: number } | null = null
 
   private detect: Detect
   private rounds: number
+  private now: () => number
 
-  constructor(detect: Detect, rounds = 1) {
+  constructor(detect: Detect, rounds = 1, now = () => performance.now()) {
     this.detect = detect
     this.rounds = rounds
+    this.now = now
   }
 
   get locked() {
@@ -95,6 +104,7 @@ export class FretTracker {
     this.misses = 0
     this.strings = null
     this.cover = null
+    this.pending = null
   }
 
   // strings and hand from the rectified view of an accepted fit, smoothed over frames
@@ -151,11 +161,22 @@ export class FretTracker {
 
   private async search(warp: Warp): Promise<TrackResult> {
     const guess = await this.detect()
-    if (!guess) return LOST
-    const hg = fitHomography(TEMPLATE, guess)
-    if (!hg) return LOST
-    const r = acquire(warp, hg)
-    if (!r.ok) return LOST
+    const hg = guess && fitHomography(TEMPLATE, guess)
+    const r = hg ? acquire(warp, hg) : null
+    if (!r || !r.ok) {
+      this.pending = null // the streak has to be consecutive
+      return LOST
+    }
+    if (r.nut !== 'ok') {
+      const p = this.pending
+      const t = this.now()
+      const agree = p !== null && acceptUpdate(p.h, r)
+      const count = agree ? p.count + 1 : 1
+      const since = agree ? p.since : t
+      this.pending = { h: r.h, count, since }
+      if (count < CONFIRM_FRAMES || t - since < CONFIRM_MS) return LOST
+    }
+    this.pending = null
     this.h = r.h
     this.misses = 0
     this.read(r)
