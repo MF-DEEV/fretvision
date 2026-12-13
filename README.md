@@ -1,61 +1,184 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/brand/fv-lockup-reversed.svg">
-    <img src="docs/brand/fv-lockup.svg" alt="fretvision" width="280">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/fv-lockup.svg">
+    <img src="docs/brand/fv-lockup.svg" alt="fretvision" width="340">
   </picture>
 </p>
 
-# fretvision
+<p align="center">
+  A browser app that teaches classical guitar from a phone camera pointed at the neck.
+</p>
 
-fretvision is a browser app for practising classical guitar in front of a camera. You put a phone on a tripod (usually an iPhone through Continuity Camera) and point it at the neck. The app finds the fretboard, follows it as the guitar moves and draws the finger positions for the current song on the mirrored live image. Under the video sits a tab strip driven by a practice clock. The microphone checks that the right notes sounded, and a hand model checks that the right finger is on the right string and fret. All of it runs locally in the browser.
+<p align="center">
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#run">Run</a> ·
+  <a href="#accuracy">Accuracy</a> ·
+  <a href="PLAN.md">PLAN.md</a>
+</p>
 
-<!-- demo GIF goes here -->
+https://github.com/user-attachments/assets/5e80539f-5c69-4a48-91a5-f5d6e870299c
+
+<p align="center">
+  <sub>Song excerpt: "Lemonade" by Internet Money. Music: "Sleepy Cat" from Mixkit.</sub>
+</p>
 
 ## What it does
 
-### Fretboard overlay
+You put a phone on a tripod (usually an iPhone through Continuity Camera) and point it at the guitar. The app finds the neck in the mirrored live picture and draws the notes of the current song on it. The microphone checks that the right notes sounded, and a hand model checks where your fingers are. It all runs locally in the browser.
 
-The app finds the nut and frets 1 to 12, tracks the neck and puts a numbered dot for each note just behind its fret wire, on the right string. Open strings get an empty ring at the nut, and the next note gets a ring that closes when it is time to play. Tabs rarely say which finger to use, so the app assigns one finger per fret and keeps hand shifts to a minimum. Finger numbers, note names, fret numbers and string lines can each be switched on or off.
+<p align="center">
+  <img src="docs/media/playing.webp" alt="Playing Lemonade: grey rings close into numbered white dots, and each dot turns into a check when the note is heard" width="840">
+</p>
 
-### Song view
+### Finding the neck
 
-An alphaTab tab strip runs with its own cursor. Click a bar to jump to it, or drag across bars to loop them. The practice clock has a wait mode (the cursor holds until the microphone, the finger check or Enter confirms the beat), an A-B loop, a count-in, a metronome and tempo from 40% to 120%. A side panel lists the song sections and the current and next chord with finger numbers. Keyboard shortcuts cover play and pause, stepping, the loop, tempo, wait mode, the metronome and full screen.
+The app looks for the nut and frets 1 to 12 and then follows the neck as the guitar moves, so the marks stay on the right frets. The first-run setup at `/start` walks through the camera, the neck and the microphone, and tells you when it has found the neck. You can skip any step.
+
+<p align="center">
+  <img src="docs/media/neck-found.jpg" alt="Setup step 2 of 4: the live camera picture of the guitar and the message Neck found, you can go on" width="520">
+</p>
+
+### Dots on the neck
+
+Each note of the current beat gets a white dot just behind its fret wire, on the right string, with the finger number inside (1 is the index finger, 4 the little finger). The next note shows up first as a grey ring, and a white arc around it closes at the moment you should play. Tabs rarely say which finger to use, so the app gives each fret one finger and keeps hand shifts to a minimum.
+
+<p align="center">
+  <img src="docs/media/marks-1-next.jpg" alt="The next chord as grey rings, each with a dot where the finger goes" width="270">
+  <img src="docs/media/marks-2-play.jpg" alt="The same chord as numbered white dots: fingers 2, 2, 3 and 4" width="270">
+  <img src="docs/media/marks-3-heard.jpg" alt="Each dot turned into a check after the microphone heard the chord" width="270">
+  <br>
+  <sub>The next chord as rings, the same chord when it is time to play it, and the checks after the microphone heard it.</sub>
+</p>
 
 ### Note check
 
-The microphone listens for the notes of the current beat and returns hit, partial, miss or silence. The dots on the neck show which notes were heard and which are missing. A tuning step measures the open strings, so the check follows a guitar that is not at standard pitch. If that step was skipped, the practice screen notices when every note comes out the same interval off and adopts the guitar's tuning (with undo), or asks first when only a note or two agree.
+The microphone listens for the notes of the current beat. A dot turns into a check when its note sounded or the camera sees your finger in the right place. A cross shows for a moment when the finger is somewhere else or the note was not heard, and then the white dot comes back so you can try again. The interface has no colour, so right and wrong differ by shape. The Legend button on the video explains every mark.
 
-### Finger check
+<p align="center">
+  <img src="docs/media/legend.png" alt="The legend: play here, open string, next note, right, wrong spot and dimmed, each drawn on a small neck" width="320">
+</p>
 
-MediaPipe's hand landmarker finds the fretting hand, and each dot turns into a check mark or an empty ring with a cross. The interface is monochrome on purpose and shows right and wrong by shape.
+### Wait mode
 
-### Other screens
+With "Wait for me" switched on, the song stops on every note until you play it. It moves on when the microphone hears the note, when the camera sees your fingers in place, or when you press Enter.
 
-- a library of songs with search (Cmd+K or Ctrl+K), pinning and practice stats;
-- a session summary with time, accuracy, longest streak and the hardest bars (click one to loop it), plus "again" and "10% slower";
-- a progress page;
-- a first-run wizard at `/start` that sets up the camera, the neck and the microphone with tuning, where every step can be skipped;
-- a settings sheet for the camera and mirror, overlay layers, right- or left-handed guitar, tuning, live model timings and shortcuts.
+<p align="center">
+  <img src="docs/media/wait-mode.jpg" alt="The practice screen with Wait for me on: the cursor holds on the first note and the video says Waiting for you to play, or press Enter" width="840">
+</p>
 
-The interface is in English and Polish. It follows the browser's language (Polish for `pl*`, English otherwise) until a language is picked in the settings. A script can force English before the app loads with `localStorage.setItem('fretvision.settings', JSON.stringify({ v: 1, lang: 'en' }))`.
+### Tab strip
+
+Under the video, an alphaTab strip scrolls with a cursor driven by the practice clock. Click a bar to jump to it, or drag across bars to loop them. Tempo goes from 40% to 120%, and there is a count-in and a metronome. A side panel lists the song's sections and the current and next chord with finger numbers. Press `?` for the keyboard shortcuts.
+
+<p align="center">
+  <img src="docs/media/tab-strip.png" alt="The tab strip of Romanza with bars 3 and 4 looped, and the transport below it" width="840">
+</p>
+
+### Library
+
+Songs are alphaTex files. Each row draws the song on a small neck, with a bigger dot where the song spends more time. Cmd+K (Ctrl+K) opens a search. Pinned songs stay at the top of the list, and once you have practised a song its row shows your stats.
+
+<p align="center">
+  <img src="docs/media/library.png" alt="The library: the last practised song, pinned songs and all songs, each with a small neck drawing" width="840">
+</p>
+
+### Tuning
+
+The setup measures your open strings, so the note check works on a guitar that is not at standard pitch. If you skip that step, the practice screen notices when every note comes out the same interval off and adjusts the tuning on its own, with an Undo button. When only one or two notes agree, it asks before changing anything.
+
+<p align="center">
+  <img src="docs/media/tuning-calibration.png" alt="Setup step 3: Tuning saved, +4 semitones, +15 cents" width="400" align="top">
+  <img src="docs/media/tuning-learned.jpg" alt="The practice screen: Your guitar sounds 4 semitones higher, tuning adjusted, with Undo" width="400" align="top">
+  <br>
+  <sub>The setup measuring a guitar tuned 4 semitones up, and the practice screen learning the same tuning from playing.</sub>
+</p>
+
+### Session summary and progress
+
+When a song or a loop ends, a summary shows the time, the accuracy, the longest streak and the hardest bars. Clicking a bar loops it, and you can go again at the same tempo or 10% slower. Accuracy only counts beats the microphone (or the finger check) could judge. The Progress page lists your recent sessions and keeps the practice time and best accuracy for each song.
+
+<p align="center">
+  <img src="docs/media/summary.jpg" alt="Song finished: 54 s, accuracy 96%, longest streak 33, hardest bars 3 and 5" width="480">
+</p>
+
+<p align="center">
+  <img src="docs/media/progress.png" alt="The Progress page with one session of Romanza at 96%" width="680">
+</p>
+
+### Tutorial
+
+The first time you open a song, a ten-step tutorial points at the real controls, one at a time. Its examples are drawn by the same code as the overlay, so they look exactly like the marks on the camera picture. It ends with the first beat of the song in wait mode, and the `?` button starts it again.
+
+<p align="center">
+  <img src="docs/media/tutorial.jpg" alt="Tutorial step 4 of 10, Check and cross show how you did, next to the camera picture" width="840">
+</p>
+
+### English and Polish
+
+The interface is in English and Polish. It follows the browser's language (Polish for `pl*`, English otherwise) until you pick one in the settings. The same sheet has the camera and mirror, the marks to draw (finger numbers, note names, fret numbers, string lines), a right- or left-handed guitar, the tuning, live model timings and the shortcuts.
+
+<p align="center">
+  <img src="docs/media/settings-en.png" alt="The settings sheet in English" width="400" align="top">
+  <img src="docs/media/settings-pl.png" alt="The same settings sheet in Polish" width="400" align="top">
+</p>
+
+A script can force English before the app loads:
+
+```js
+localStorage.setItem(
+  'fretvision.settings',
+  JSON.stringify({ v: 1, lang: 'en' }),
+)
+```
 
 ## How it works
 
+The heavy work happens in Web Workers, so the UI thread stays free for drawing. The diagram shows what runs where.
+
+```mermaid
+flowchart LR
+  cam(["Camera"])
+  mic(["Microphone"])
+  tab(["Tab and practice clock"])
+  overlay(["Overlay on the mirrored video"])
+  subgraph vision ["Vision worker"]
+    net["YOLO26s-pose<br/>rough keypoints"] --> refine["Refine to the<br/>fret wires"]
+    refine --> hom["Homography"]
+    hom --> track["Tracker"]
+    track -- "next frame" --> refine
+  end
+  subgraph handw ["Hand worker"]
+    hand["MediaPipe hands<br/>fingertip to string and fret"]
+  end
+  subgraph audio ["Audio worker"]
+    dsp["Onsets and harmonic<br/>templates (NNLS)"]
+  end
+  cam -- "while searching" --> net
+  cam --> hand
+  mic --> dsp
+  track --> overlay
+  hand --> overlay
+  dsp --> overlay
+  tab --> overlay
+```
+
 ### Vision (`src/vision`, `src/geometry`)
 
-1. The app asks the camera for 1920x1080 at 60 fps and picks an iPhone camera by default. Video frames go to a Web Worker as `ImageBitmap`s, so the UI thread stays free.
+1. The app asks the camera for 1920x1080 at 60 fps and picks an iPhone camera by default. Frames go to the vision worker as `ImageBitmap`s, so the UI thread stays free.
 2. A YOLO26s-pose network (trained with Ultralytics, exported to ONNX) predicts 26 keypoints: the nut and frets 1 to 12, each at both edges of the fretboard. It runs in onnxruntime-web on WebGPU and falls back to WebAssembly when WebGPU is missing.
-3. Refinement snaps that rough guess to the image. The frame is warped on the GPU (WebGL2) into template space, millimetres along and across the neck. There, fret wires and fretboard edges are found with RANSAC line fits, and a new homography is fitted to them. Fret spacing is self-similar, so a grid shifted by a whole fret fits the wires just as well, and the nut settles the numbering. It is found by colour: in CIE Lab, cream bone separates from pink skin. This code is a TypeScript port of `ml/refine.py`, which also labels the training data.
+3. Refinement snaps that rough guess to the image. The frame is warped on the GPU (WebGL2) into template space, millimetres along and across the neck. There, RANSAC line fits find the fret wires and fretboard edges, and a new homography is fitted to them. Fret spacing is self-similar, so a grid shifted by a whole fret fits the wires just as well, and the nut settles the numbering. The nut is found by colour: in CIE Lab, cream bone separates from pink skin. This code is a TypeScript port of `ml/refine.py`, which also labels the training data.
 4. The tracker uses the network only to find the neck. After that, each frame is refined without the network, starting from where the neck should be: the last pose carried on at its measured speed (from the camera's frame times), then lined up with the last good rectified view by matching brightness profiles along and across the neck (`align.ts`). That reaches about 16 mm, while refinement alone catches about 4 mm across the neck and a third of a fret along it. An update has to stay close to where it started and keep the neck's width. Without the nut it also has to keep the neck's length in the picture, since a slide by a whole fret makes the neck 5.9% shorter or longer. The nut is re-checked from time to time, and after 6 failed frames the tracker goes back to searching.
 5. The template is a classical neck: 650 mm scale, 52 mm wide at the nut, 62 mm at the 12th fret, frets at 650 x (1 - 2^(-n/12)) mm. The template-to-image homography places every string and fret position. String lines were measured on labelled frames (`ml/strings.py`), and the offset for the current camera view is read live from the rectified neck. A One Euro filter smooths the points, and the overlay is drawn on a canvas over the mirrored video at 60 fps.
 
 ### Note check (`src/audio`)
 
-The microphone is opened with echo cancellation, noise suppression and auto gain switched off, and its signal goes through an AudioWorklet into a Web Worker. Plucks are found as spectral flux onsets. After each onset, the new part of the spectrum (minus what was already ringing) is decomposed into harmonic templates for every guitar pitch with non-negative least squares (NNLS). Each expected note has to show its own harmonics as real peaks, and an octave inside a chord counts on the evidence of the note below it. The tab says which notes to expect, so the detector only checks whether those notes just started instead of transcribing the audio.
+The microphone is opened with echo cancellation, noise suppression and auto gain switched off, and its signal goes through an AudioWorklet into the audio worker. Plucks are found as spectral flux onsets. After each onset, the new part of the spectrum (minus what was already ringing) is decomposed into harmonic templates for every guitar pitch with non-negative least squares (NNLS). Each expected note has to show its own harmonics as real peaks, and an octave inside a chord counts on the evidence of the note below it. The tab says which notes to expect, so the detector only checks whether those notes just started instead of transcribing the audio.
 
 ### Finger check (`src/hand`)
 
-The MediaPipe Hand Landmarker (21 points per hand, GPU delegate) runs in a second worker next to the vision worker. The fretting hand is the one whose fingertips lie over the fretboard; MediaPipe's left/right label only breaks ties. Each fingertip goes through the inverse homography into template millimetres. The fret is the space between two wires, and the string is the nearest string line. A note's verdict (correct, wrong place, missing) changes only when 4 of 5 frames agree, so the dots do not flicker.
+The MediaPipe Hand Landmarker (21 points per hand, GPU delegate) runs in the hand worker. The fretting hand is the one whose fingertips lie over the fretboard, and MediaPipe's left/right label only breaks ties. Each fingertip goes through the inverse homography into template millimetres. The fret is the space between two wires, and the string is the nearest string line. A note's verdict (correct, wrong place, missing) changes only when 4 of 5 frames agree, so the marks do not flicker.
 
 ## Requirements
 
@@ -75,9 +198,9 @@ bun run dev
 
 `bun run models:hand` downloads the MediaPipe hand model. The fretboard model has to be trained first (see [Models](#models)). The dev server runs on http://localhost:5173.
 
-Songs are alphaTex files in `songs/public` (in git; it holds Romanza, a public-domain piece) and `songs/private` (gitignored, for transcriptions you cannot share). The song list is served by a dev-only Vite plugin (`tools/labeler-api.ts`), so for now the app runs from `bun run dev` only; a production build has no songs. Importing from Guitar Pro files or screenshots is not built yet.
+Songs are alphaTex files in `songs/public` (in git, with Romanza, a public-domain piece) and `songs/private` (gitignored, for transcriptions you cannot share). The song list comes from a dev-only Vite plugin (`tools/labeler-api.ts`), so for now the app runs from `bun run dev` only, and a production build has no songs. Importing Guitar Pro files or screenshots is not built yet.
 
-The dev server also has three tool pages:
+The dev server also has three tool pages, which are in Polish:
 
 - `/hand.html` shows the fretting-hand fingertips, the string and fret each one maps to, and timings.
 - `/audio.html` covers free listening, the note check, tuning calibration and wait mode on Romanza.
@@ -85,13 +208,13 @@ The dev server also has three tool pages:
 
 Other scripts:
 
-| Command                                            | What it does                                                     |
-| -------------------------------------------------- | ---------------------------------------------------------------- |
-| `bun run check`                                    | typecheck, lint (oxlint), format check, tests (Vitest) and build |
-| `bun run tab <file>`                               | prints an alphaTex or Guitar Pro file as ASCII tab               |
-| `bun run bench:audio`                              | synthetic note-check benchmark                                   |
-| `bun scripts/audio-guitarset.ts --dir <GuitarSet>` | note check on GuitarSet microphone recordings                    |
-| `bun scripts/audio-clips.ts --labels --dir`        | note check on your own recordings against a note transcription   |
+| Command                                                         | What it does                                                     |
+| --------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `bun run check`                                                 | typecheck, lint (oxlint), format check, tests (Vitest) and build |
+| `bun run tab <file>`                                            | prints an alphaTex or Guitar Pro file as ASCII tab               |
+| `bun run bench:audio`                                           | synthetic note-check benchmark                                   |
+| `bun scripts/audio-guitarset.ts --dir <GuitarSet>`              | note check on GuitarSet microphone recordings                    |
+| `bun scripts/audio-clips.ts --labels <notes.json> --dir <wavs>` | note check on your own recordings against a note transcription   |
 
 ## Models
 
@@ -119,7 +242,7 @@ Run these from `ml/` unless noted:
 7. `uv run python export_onnx.py runs/yolo26s-pose-800/weights/best.pt --imgsz 800` writes `public/models/fretboard.onnx` and `fretboard.json`. With `--check <frame>` it also compares the ONNX output with PyTorch.
 8. `uv run pytest` runs the refinement, tracking and export tests.
 
-Pass the same `--imgsz` to `train.py` and `export_onnx.py` (the scripts default to 960; the shipped model uses 800). To measure a model on a clip it never saw, build a split without that clip (`uv run python export_yolo.py --out data/yolo_holdout --holdout <clip>`), train with `--data data/yolo_holdout/data.yaml` and run `uv run python evaluate.py <weights> --imgsz 800 --refine`. It reports keypoint error in pixels, how often a point lands on its own fret and, with `--refine`, how often refinement locks onto the right frets. `uv run python loco.py --name <config> --imgsz 800` does this for every clip in turn, and `uv run python replay_lock.py` replays the tracker's lock rule on the evaluated clips.
+Pass the same `--imgsz` to `train.py` and `export_onnx.py` (the scripts default to 960; the shipped model uses 800). To measure a model on a clip it never saw, build a split without that clip (`uv run python export_yolo.py --out data/yolo_holdout --holdout <clip>`), train with `--data data/yolo_holdout/data.yaml` and run `uv run python evaluate.py <weights> --imgsz 800 --refine`. It reports keypoint error in pixels, how often a point lands on its own fret and, with `--refine`, how often refinement locks onto the right frets. `uv run python loco.py --name <config> --imgsz 800` does this for every clip in turn and writes `runs/loco-<config>/<clip>/eval.json`, and `uv run python replay_lock.py runs/loco-<config>/*/eval.json` replays the tracker's lock rule on those evaluations.
 
 To test the live tracker on the recordings, `uv run python detect_clip.py <weights> <clips> --imgsz 800 --out <dir>` stores the network's guess for every frame, and `bun scripts/track-replay.ts --det <dir>` (from the repo root) runs `src/vision/tracker.ts` over the 30 fps proxies with simulated time. It reports the share of time locked (overall and while the neck moves), lost locks per minute, time to recover and locks on the wrong frets, all against the labels.
 
@@ -169,11 +292,11 @@ Camera frames, audio and hand landmarks never leave the browser. There is no bac
 
 ## Status
 
-Work in progress. The camera overlay, tracking, tab strip and practice clock, note check, finger check, wizard, settings, session summary and progress tracking work. Still open:
+Work in progress. The camera overlay, tracking, tab strip and practice clock, note check, finger check, setup, tutorial, settings, session summary and progress tracking work. Still open:
 
 - legato (hammer-ons, slides) has no pluck, so the note check does not detect it;
 - songs can only be added as alphaTex files;
-- the demo GIF and making the repository public.
+- the repository is not public yet.
 
 [PLAN.md](PLAN.md) (in Polish) is the detailed record of what is done and how it was measured. [docs/DESIGN.md](docs/DESIGN.md) covers the interface, and [docs/brand](docs/brand/README.md) covers the logo.
 
