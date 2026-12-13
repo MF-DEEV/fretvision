@@ -221,6 +221,9 @@ const sameNote = (a: Fingered, b: Fingered) =>
 
 // Monochrome verdicts (docs/DESIGN.md): correct = filled dot with a check and one pulse,
 // wrong place = hollow ring with a cross and two 6 px shakes, missing = the plain dot
+// The cross shows only this long after the verdict, then the note says "play this" again
+export const CROSS_MS = 1200
+
 export function drawNotes(
   ctx: CanvasRenderingContext2D,
   h: Homography,
@@ -313,7 +316,7 @@ export function drawNotes(
       )
       continue
     }
-    if (check?.verdict === 'wrong-place') {
+    if (check?.verdict === 'wrong-place' && age < CROSS_MS) {
       const p = age / 320
       if (!still && p < 1) x += 6 * m.css * Math.sin(4 * Math.PI * p) * (1 - p)
       ctx.beginPath()
