@@ -232,7 +232,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
             }
             exit={{ opacity: 0, transition: fade(180) }}
           >
-            <div className="relative overflow-hidden rounded-xl border border-line-strong bg-surface text-sm text-foreground">
+            <div className="relative max-h-[calc(100svh-2rem)] overflow-x-hidden overflow-y-auto rounded-xl border border-line-strong bg-surface text-sm text-foreground">
               <span
                 aria-hidden="true"
                 className="absolute inset-x-0 top-0 h-px bg-line"

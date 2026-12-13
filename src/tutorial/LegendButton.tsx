@@ -31,7 +31,14 @@ export function LegendButton({ onTour }: { onTour: () => void }) {
   // the legend closes first, then the tour takes the focus
   const tourNext = useRef(false)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        // the legend opens over the page, which a full-screen stage would hide
+        if (o && document.fullscreenElement) void document.exitFullscreen()
+        setOpen(o)
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           variant="ghost"

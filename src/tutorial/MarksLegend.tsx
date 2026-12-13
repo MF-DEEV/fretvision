@@ -37,7 +37,7 @@ const LEGEND_ROWS: Row[] = [
   {
     id: 'wrong',
     title: 'Nie to miejsce',
-    text: 'Palec jest gdzie indziej, dotyka pustej struny albo mikrofon nie usłyszał nuty. To ocena, a nie „nie graj” z diagramów chwytów.',
+    text: 'Miga chwilę po zagraniu: palec jest gdzie indziej, dotyka pustej struny albo mikrofon nie usłyszał nuty. Potem wraca biała kropka, zagraj jeszcze raz.',
   },
   {
     id: 'dim',

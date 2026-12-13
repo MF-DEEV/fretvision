@@ -633,6 +633,8 @@ export default function PracticePage() {
   }, [song])
   // the song holds still while the tour talks
   const openTour = useCallback(() => {
+    // the tour draws over the whole page, which a full-screen stage would hide
+    if (document.fullscreenElement) void document.exitFullscreen()
     if (clock.playing) toggle()
     setCoach(null)
     setTourOpen(true)

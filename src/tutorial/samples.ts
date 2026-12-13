@@ -2,7 +2,7 @@
 // code (drawNotes), so they look exactly like the marks on the camera image
 import type { NoteCheck, Verdict } from '../hand/fingerCheck'
 import type { Fingered } from '../song/fingering'
-import type { NotesToShow } from '../vision/drawOverlay'
+import { CROSS_MS, type NotesToShow } from '../vision/drawOverlay'
 
 export type SampleFrame = {
   notes: NotesToShow
@@ -110,10 +110,16 @@ export const TOUR_SAMPLES = {
       now: 0,
     },
   },
-  // two plain dots, then a pluck: one right, one in the wrong place
+  // two plain dots, then a pluck: one right, one in the wrong place; the cross goes
+  // after CROSS_MS and that note asks to be played again, as on the camera image
   verdict: {
     lastFret: 3,
-    duration: PLUCK_AT + SETTLED,
+    duration: PLUCK_AT + CROSS_MS + 400,
+    still: {
+      notes: { now: [right, wrong], next: [], progress: 0 },
+      checks: [verdict(right, 'correct', 0), verdict(wrong, 'wrong-place', 0)],
+      now: SETTLED,
+    },
     frame: (t: number): SampleFrame => ({
       notes: { now: [right, wrong], next: [], progress: 0 },
       checks:

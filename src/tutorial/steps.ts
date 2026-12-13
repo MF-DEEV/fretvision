@@ -46,7 +46,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'verdict',
     targets: ['stage'],
     title: 'Ptaszek i krzyżyk to ocena',
-    body: 'Ptaszek: dobrze. Krzyżyk: palec stoi gdzie indziej albo mikrofon nie usłyszał tej nuty. To nie jest „nie graj” z diagramów chwytów, popraw palec i zagraj jeszcze raz.',
+    body: 'Ptaszek: dobrze. Krzyżyk miga chwilę, gdy palec stoi gdzie indziej albo mikrofon nie usłyszał tej nuty. Potem wraca biała kropka: popraw palec i zagraj jeszcze raz. Krzyżyk nie znaczy „nie graj” jak na diagramach chwytów.',
     sample: 'verdict',
   },
   {

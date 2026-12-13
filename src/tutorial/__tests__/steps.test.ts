@@ -1,21 +1,18 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { stepBody, TOUR_STEPS } from '../steps'
 
-// every file under src, to find the data-tour names the steps point at
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((f) => {
-    const p = join(dir, f)
-    if (statSync(p).isDirectory()) return f === '__tests__' ? [] : sources(p)
-    return /\.tsx?$/.test(f) ? [readFileSync(p, 'utf8')] : []
-  })
-}
+// every source file, to find the data-tour names the steps point at
+const files = import.meta.glob(
+  ['../../**/*.{ts,tsx}', '!../../**/__tests__/**'],
+  { query: '?raw', import: 'default', eager: true },
+) as Record<string, string>
 
 describe('tour steps', () => {
-  const code = sources(join(import.meta.dirname, '..', '..')).join('\n')
+  const code = Object.values(files).join('\n')
 
   it('point only at elements that exist', () => {
+    expect(Object.keys(files).length).toBeGreaterThan(50)
+    expect(code).not.toContain('data-tour="nowhere"')
     const names = new Set(TOUR_STEPS.flatMap((s) => s.targets))
     for (const n of names)
       expect(

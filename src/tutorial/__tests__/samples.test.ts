@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CROSS_MS } from '../../vision/drawOverlay'
 import { beatSample, LEGEND_SAMPLES, TOUR_SAMPLES } from '../samples'
 
 describe('drawn examples', () => {
@@ -13,7 +14,7 @@ describe('drawn examples', () => {
     expect(s.still?.notes.next).toHaveLength(1)
   })
 
-  it('the verdicts appear only after the pluck and rest once settled', () => {
+  it('the verdicts appear after the pluck, the cross stays only CROSS_MS', () => {
     const s = TOUR_SAMPLES.verdict
     expect(s.frame(100).checks).toBeNull()
     const end = s.frame(s.duration)
@@ -21,8 +22,19 @@ describe('drawn examples', () => {
       'correct',
       'wrong-place',
     ])
-    // the shake (320 ms) and the pulse (240 ms) are over in the resting picture
-    expect(end.now - (end.checks?.[0].since ?? 0)).toBeGreaterThan(320)
+    // drawNotes drops the cross after CROSS_MS: the resting picture is past it
+    const since = end.checks?.[1].since ?? 0
+    expect(end.now - since).toBeGreaterThan(CROSS_MS)
+    // the still picture (reduced motion) keeps the cross, after the shake and pulse
+    const still = s.still!
+    const age = still.now - (still.checks?.[1].since ?? 0)
+    expect(age).toBeGreaterThan(320)
+    expect(age).toBeLessThan(CROSS_MS)
+  })
+
+  it('the legend cross is drawn inside its short window', () => {
+    const f = LEGEND_SAMPLES.wrong.frame(0)
+    expect(f.now - (f.checks?.[0].since ?? 0)).toBeLessThan(CROSS_MS)
   })
 
   it('the outline is missing first, then flashes and stays quiet', () => {
