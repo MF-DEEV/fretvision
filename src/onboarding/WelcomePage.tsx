@@ -116,18 +116,18 @@ export default function WelcomePage() {
 
   const pct = ((step + 1) / STEPS.length) * 100
   return (
-    <div className="relative flex h-svh flex-col items-center overflow-y-auto bg-background px-4 py-6 sm:pt-[10vh] sm:pb-10">
+    <div className="relative flex h-svh flex-col items-center bg-background px-4 py-4 sm:pt-[8vh] sm:pb-8">
       <FretLines />
       <main
         aria-labelledby="wizard-title"
         data-testid="wizard"
         data-step={step}
-        className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface"
+        className="relative flex max-h-full w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-surface"
       >
         <ProgressRoot
           value={pct}
           aria-label={`Krok ${step + 1} z ${STEPS.length}`}
-          className="h-0.5 w-full overflow-hidden bg-line"
+          className="h-0.5 w-full shrink-0 overflow-hidden bg-line"
         >
           <ProgressIndicator
             className="h-full w-full bg-foreground"
@@ -135,7 +135,7 @@ export default function WelcomePage() {
           />
         </ProgressRoot>
 
-        <header className="flex items-start gap-3 px-5 pt-5 sm:px-6">
+        <header className="flex shrink-0 items-start gap-3 px-5 pt-5 sm:px-6">
           <div className="min-w-0 flex-1">
             <p className="m-0 font-mono text-xs text-subtle tabular-nums">
               Krok {step + 1} z {STEPS.length}
@@ -162,33 +162,36 @@ export default function WelcomePage() {
           </AnimateIcon>
         </header>
 
-        <AutoHeight deps={[step]}>
-          <div className="px-5 pt-4 pb-5 sm:px-6">
-            <AnimatePresence mode="wait" initial={false} custom={dir}>
-              <motion.div
-                key={step <= 1 ? 'camera' : step}
-                custom={dir}
-                initial={{ opacity: 0, x: 16 * dir }}
-                animate={{ opacity: 1, x: 0, transition: ENTER }}
-                exit={{ opacity: 0, x: -16 * dir, transition: EXIT }}
-              >
-                {step <= 1 ? (
-                  <CameraSteps
-                    step={step}
-                    onCamera={onCamera}
-                    onNeck={onNeck}
-                  />
-                ) : step === 2 ? (
-                  <MicStep onTuned={onTuned} />
-                ) : (
-                  <DoneStep outcome={outcome} />
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </AutoHeight>
+        {/* a short window scrolls the step, the buttons below stay in view */}
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          <AutoHeight deps={[step]}>
+            <div className="px-5 pt-4 pb-5 sm:px-6">
+              <AnimatePresence mode="wait" initial={false} custom={dir}>
+                <motion.div
+                  key={step <= 1 ? 'camera' : step}
+                  custom={dir}
+                  initial={{ opacity: 0, x: 16 * dir }}
+                  animate={{ opacity: 1, x: 0, transition: ENTER }}
+                  exit={{ opacity: 0, x: -16 * dir, transition: EXIT }}
+                >
+                  {step <= 1 ? (
+                    <CameraSteps
+                      step={step}
+                      onCamera={onCamera}
+                      onNeck={onNeck}
+                    />
+                  ) : step === 2 ? (
+                    <MicStep onTuned={onTuned} />
+                  ) : (
+                    <DoneStep outcome={outcome} />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </AutoHeight>
+        </div>
 
-        <footer className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-4 sm:px-6">
+        <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-5 py-4 sm:px-6">
           {step > 0 && (
             <AnimateIcon animateOnHover asChild>
               <Button
@@ -343,7 +346,7 @@ function CameraSteps({
     <div className="flex flex-col gap-4">
       <div
         className={cn(
-          'relative aspect-video overflow-hidden rounded-xl border bg-black transition-colors duration-(--dur-state)',
+          'relative mx-auto aspect-video w-full max-w-[calc(40svh*16/9)] overflow-hidden rounded-xl border bg-black transition-colors duration-(--dur-state)',
           found && step === 1 ? 'border-line-strong' : 'border-line',
         )}
       >
