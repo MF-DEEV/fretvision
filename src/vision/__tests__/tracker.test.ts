@@ -16,7 +16,9 @@ import {
   CONFIRM_MS,
   FretTracker,
   MAX_MISSES,
+  SCALE_TOL,
   acceptUpdate,
+  scaleChange,
 } from '../tracker'
 import { H_TRUE, scene } from './synthetic'
 
@@ -84,6 +86,83 @@ describe('FretTracker', () => {
 
 // every search step runs a full acquisition (5 starts) on the CPU
 const SLOW = 30_000
+
+describe('FretTracker in motion', () => {
+  // frames 33 ms apart; the synthetic neck is about 1.1 px per mm, so refine alone
+  // catches about 4 px across the neck and 6 px along it near fret 12
+  const clock = () => {
+    let t = 0
+    return () => (t += 33)
+  }
+  const exact = async () => projectAll(H_TRUE)
+
+  it(
+    "follows a move across the neck past refine's capture range",
+    async () => {
+      const t = new FretTracker(exact, undefined, clock())
+      expect((await t.step(scene(false, H_TRUE))).phase).toBe('locked')
+      const moved = mul(shift(3, 11), H_TRUE)
+      const r = await t.step(scene(false, moved))
+      expect(r.phase).toBe('locked')
+      expect(err(r.points, moved)).toBeLessThan(0.5)
+    },
+    SLOW,
+  )
+
+  it(
+    'follows half a fret spacing along the neck without slipping a fret',
+    async () => {
+      const t = new FretTracker(exact, undefined, clock())
+      await t.step(scene(false, H_TRUE))
+      const moved = mul(shift(-9.6, 2.6), H_TRUE) // along the neck, nut to body
+      const r = await t.step(scene(false, moved))
+      expect(r.phase).toBe('locked')
+      expect(err(r.points, moved)).toBeLessThan(0.5)
+    },
+    SLOW,
+  )
+
+  it(
+    'keeps the lock while the neck keeps moving',
+    async () => {
+      const t = new FretTracker(exact, undefined, clock())
+      await t.step(scene(false, H_TRUE))
+      let moved = H_TRUE
+      for (let k = 0; k < 5; k++) {
+        moved = mul(shift(-4, 9), moved)
+        const r = await t.step(scene(false, moved))
+        expect(r.phase).toBe('locked')
+        expect(err(r.points, moved)).toBeLessThan(0.5)
+      }
+    },
+    SLOW,
+  )
+
+  it(
+    'holds the last pose instead of locking off the neck when a move is too far',
+    async () => {
+      const t = new FretTracker(exact, undefined, clock())
+      await t.step(scene(false, H_TRUE))
+      const r = await t.step(scene(false, mul(shift(5, 18), H_TRUE)))
+      expect(r.phase).toBe('unsure')
+      expect(err(r.points, H_TRUE)).toBeLessThan(0.5)
+    },
+    SLOW,
+  )
+
+  it(
+    'follows with the bass edge hidden against a dark background',
+    async () => {
+      const t = new FretTracker(exact, undefined, clock())
+      expect((await t.step(scene(false, H_TRUE))).phase).toBe('locked')
+      const moved = mul(shift(1.5, 2), H_TRUE)
+      const r = await t.step(scene(false, moved, true))
+      expect(r.phase).toBe('locked')
+      expect(err(r.points, moved)).toBeLessThan(1)
+    },
+    SLOW,
+  )
+})
 
 describe('FretTracker without the nut', () => {
   const covered = scene(true) // a finger over the nut: no confirmation of the frets
@@ -164,6 +243,20 @@ describe('FretTracker without the nut', () => {
     },
     SLOW,
   )
+})
+
+describe('scaleChange', () => {
+  it('reads a whole-fret slide as the neck growing or shrinking by a semitone ratio', () => {
+    const slide = scaleChange(H_TRUE, mul(H_TRUE, fretShift(1)))
+    expect(slide).toBeCloseTo(2 ** (-1 / 12) - 1, 3)
+    expect(Math.abs(slide)).toBeGreaterThan(SCALE_TOL)
+  })
+  it('reads a move of the guitar in the picture as far less than a slide', () => {
+    // perspective makes a 28 px move read as about 1%
+    expect(
+      Math.abs(scaleChange(H_TRUE, mul(shift(25, -12), H_TRUE))),
+    ).toBeLessThan(SCALE_TOL / 2)
+  })
 })
 
 describe('acceptUpdate', () => {

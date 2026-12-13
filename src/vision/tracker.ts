@@ -4,17 +4,22 @@ import {
   type Homography,
   type Vec2,
 } from '../geometry/fretboard'
+import { coarseShift } from './align'
 import type { StringShift } from './neckGeometry'
 import {
+  CW,
   TEMPLATE,
   acquire,
   bestShift,
   fretShift,
+  inv,
   mul,
   projectAll,
   refine,
+  type Canon,
   type NutState,
   type Refined,
+  type RefineOptions,
   type Warp,
 } from './refine'
 import { readNeck } from './stringFit'
@@ -42,6 +47,26 @@ export const VIEW_SMOOTH = 0.3 // weight of a new string reading (the view chang
 // wrong locks 5.1% with 1 frame, 0.5% with 3, 0% with 4, same share of starts locking)
 export const CONFIRM_FRAMES = 4
 export const CONFIRM_MS = 600
+export const VEL_SMOOTH = 0.7 // weight of a new velocity reading
+export const PREDICT_MS = 100 // longest extrapolation of the last motion
+// A whole-fret slide is a scaling of the template by 2^(1/12) (5.9%) about the bridge,
+// while the guitar moving changes the neck's size in the view far less between frames
+export const SCALE_TOL = 0.03
+const ALIGN_MIN_PX = 0.5 // smaller coarse shifts are left to refine
+const FOLLOW: RefineOptions = { oneEdge: true }
+
+// the same view is asked for twice when the coarse shift is tiny
+function lastView(warp: Warp): Warp {
+  let h: Homography | null = null
+  let c: Canon | null = null
+  return (k) => {
+    if (k !== h || !c) {
+      c = warp(k)
+      h = k
+    }
+    return c
+  }
+}
 
 function minFretSpacing(pts: Vec2[]): number {
   let m = Infinity
@@ -58,6 +83,19 @@ function medianMove(a: Vec2[], b: Vec2[]): number {
     .map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]))
     .sort((x, y) => x - y)
   return d[d.length >> 1]
+}
+
+// How much longer the neck from nut to fret 12 is in h than in prev (template mm, 0 = same)
+export function scaleChange(prev: Homography, h: Homography): number {
+  const ip = inv(prev)
+  if (!ip) return Infinity
+  const m = mul(ip, h)
+  const x = (px: number) => {
+    const w = m[6] * px + m[8]
+    return (m[0] * px + m[2]) / w
+  }
+  const len = TEMPLATE[24][0]
+  return (x(len) - x(0)) / len - 1
 }
 
 // A slide by whole frets fits the wires perfectly and moves every point by at least
@@ -79,17 +117,22 @@ const LOST: TrackResult = {
 
 export class FretTracker {
   private h: Homography | null = null
+  private pts: Vec2[] | null = null // projectAll(h)
+  private t = 0 // when h was measured
+  private vel: Vec2[] | null = null // px per ms of each point
+  private canon: Canon | null = null // the rectified view at h
   private misses = 0
   private frames = 0
   private strings: StringShift | null = null
   private cover: number[] | null = null
   private pending: { h: Homography; count: number; since: number } | null = null
+  miss: 'fit' | 'slide' | null = null // why the last follow step failed (diagnostics)
 
   private detect: Detect
   private rounds: number
   private now: () => number
 
-  constructor(detect: Detect, rounds = 1, now = () => performance.now()) {
+  constructor(detect: Detect, rounds = 2, now = () => performance.now()) {
     this.detect = detect
     this.rounds = rounds
     this.now = now
@@ -101,10 +144,51 @@ export class FretTracker {
 
   reset() {
     this.h = null
+    this.pts = null
+    this.vel = null
+    this.canon = null
     this.misses = 0
     this.strings = null
     this.cover = null
     this.pending = null
+  }
+
+  // a new pose; the velocity comes from consecutive poses unless the frets were renumbered
+  private take(r: Refined, t: number, renumbered = false) {
+    const p = this.pts
+    if (p && !renumbered && t > this.t) {
+      const dt = t - this.t
+      const v = r.points.map((q, i): Vec2 => [
+        (q[0] - p[i][0]) / dt,
+        (q[1] - p[i][1]) / dt,
+      ])
+      const u = this.vel
+      const k = VEL_SMOOTH
+      this.vel = u
+        ? u.map((w, i): Vec2 => [
+            w[0] + k * (v[i][0] - w[0]),
+            w[1] + k * (v[i][1] - w[1]),
+          ])
+        : v
+    } else this.vel = null
+    this.h = r.h
+    this.pts = r.points
+    this.t = t
+    this.canon = r.canon ?? null
+    this.misses = 0
+    this.miss = null
+    this.read(r)
+  }
+
+  // where the neck should be at t if it keeps moving as it did
+  private predict(t: number): Homography {
+    const h = this.h!
+    const v = this.vel
+    const p = this.pts
+    if (!v || !p) return h
+    const dt = Math.min(t - this.t, PREDICT_MS)
+    const q = p.map((x, i): Vec2 => [x[0] + v[i][0] * dt, x[1] + v[i][1] * dt])
+    return fitHomography(TEMPLATE, q) ?? h
   }
 
   // strings and hand from the rectified view of an accepted fit, smoothed over frames
@@ -136,27 +220,53 @@ export class FretTracker {
     return this.search(warp)
   }
 
-  private follow(warp: Warp, prev: Homography): TrackResult {
-    let r = refine(warp, prev, this.rounds)
+  private follow(frame: Warp, prev: Homography): TrackResult {
+    const warp = lastView(frame)
+    const t = this.now()
+    const pred = this.predict(t)
+    // past refine's capture range: line the frame up with the last good view first
+    let start = pred
+    const m = this.canon ? coarseShift(this.canon, warp(pred)) : null
+    const far = (x: number) => Math.abs(x) > ALIGN_MIN_PX
+    if (m && (far(m.du) || far(m.dv) || far(m.tilt * CW)))
+      start = mul(pred, m.a)
+    let base = start
+    let r = refine(warp, start, this.rounds, FOLLOW)
+    if (!this.accept(start, pred, r) && start !== prev) {
+      const r2 = refine(warp, prev, this.rounds, FOLLOW)
+      if (this.accept(prev, pred, r2)) {
+        r = r2
+        base = prev
+      }
+    }
+    let renumbered = false
     if (r.ok && this.frames % CHECK_EVERY === 0) {
       const k = bestShift(warp, r.h)
       if (k) {
         const fixed = refine(warp, mul(r.h, fretShift(k)), 3)
-        if (fixed.ok && fixed.nut === 'ok') r = fixed
+        if (fixed.ok && fixed.nut === 'ok') {
+          r = fixed
+          renumbered = true
+        }
       }
     }
-    if (acceptUpdate(prev, r)) {
-      this.h = r.h
-      this.misses = 0
-      this.read(r)
+    if (renumbered || this.accept(base, pred, r)) {
+      this.take(r, t, renumbered)
       return this.result('locked', r.points, r.nut)
     }
+    this.miss = r.ok ? 'slide' : 'fit'
     this.misses++
     if (this.misses > MAX_MISSES) {
       this.reset()
       return LOST
     }
     return this.result('unsure', projectAll(prev), null)
+  }
+
+  // refined from start; without the nut it must stay near start and keep the predicted size
+  private accept(start: Homography, pred: Homography, r: Refined): boolean {
+    if (!acceptUpdate(start, r)) return false
+    return r.nut === 'ok' || Math.abs(scaleChange(pred, r.h)) < SCALE_TOL
   }
 
   private async search(warp: Warp): Promise<TrackResult> {
@@ -177,9 +287,7 @@ export class FretTracker {
       if (count < CONFIRM_FRAMES || t - since < CONFIRM_MS) return LOST
     }
     this.pending = null
-    this.h = r.h
-    this.misses = 0
-    this.read(r)
+    this.take(r, this.now(), true)
     return this.result('locked', r.points, r.nut)
   }
 }
