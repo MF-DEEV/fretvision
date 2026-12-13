@@ -96,10 +96,21 @@ function NotesSlice({ notes }: { notes: readonly Fingered[] }) {
 }
 
 // The notes coming next, on one line: string, fret, finger
-function NotesLine({ notes }: { notes: readonly Fingered[] }) {
+// end: nothing comes after these notes (the last beat of a song that stops there)
+function NotesLine({
+  notes,
+  end = false,
+}: {
+  notes: readonly Fingered[]
+  end?: boolean
+}) {
   const t = useT()
   if (!notes.length)
-    return <p className="m-0 text-sm text-subtle">{t.panel.rest}</p>
+    return (
+      <p className="m-0 text-sm text-subtle">
+        {end ? t.panel.songEnd : t.panel.rest}
+      </p>
+    )
   return (
     <ul
       className="m-0 flex list-none flex-wrap gap-1.5 p-0"
@@ -152,7 +163,7 @@ function NotesCard({
             {size === 'lg' ? (
               <NotesSlice notes={notes} />
             ) : (
-              <NotesLine notes={notes} />
+              <NotesLine notes={notes} end={beat < 0} />
             )}
           </motion.div>
         </AnimatePresence>

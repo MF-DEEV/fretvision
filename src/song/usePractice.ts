@@ -40,19 +40,22 @@ const sameView = (a: PracticeView, b: PracticeView) =>
   a.counting?.beat === b.counting?.beat &&
   a.counting?.of === b.counting?.of
 
-// beat shown after beat i: the loop goes back to its start, the song to the top
+// beat shown after beat i (-1: none): the loop goes back to its start; the song goes to
+// the top only when it starts over by itself, while one that stops at its end has nothing
+// after its last beat (the first beat is not about to be played)
 export function nextBeatIndex(clock: PracticeClock, i: number): number {
   const s = clock.song
   if (!s) return -1
   const loopEnd = clock.loop ? barEndMs(s, clock.loop.last) : Infinity
   const n = s.beats[i + 1]
   if (n && n.startMs < loopEnd - 1e-6) return i + 1
+  if (!clock.loop && clock.stopAtEnd) return -1
   const start = clock.loopMs()?.start ?? 0
   return s.beats.findIndex((b) => b.startMs >= start - 1e-6)
 }
 
 // what the overlay draws: notes now, notes next and how far the ring has closed
-function notesFor(
+export function notesFor(
   clock: PracticeClock,
   fingered: Fingered[][],
 ): NotesToShow | null {

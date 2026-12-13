@@ -374,6 +374,7 @@ export const en: Messages = {
 
   panel: {
     rest: 'Rest',
+    songEnd: 'End of the song',
     openString: (s) => `string ${s} open`,
     fretted: (s, fret, finger) => `string ${s}, fret ${fret}, finger ${finger}`,
     sections: 'Sections',

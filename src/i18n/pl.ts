@@ -399,6 +399,7 @@ export const pl = {
 
   panel: {
     rest: 'Pauza',
+    songEnd: 'Koniec piosenki',
     openString: (s: number) => `struna ${s} pusta`,
     fretted: (s: number, fret: number, finger: number) =>
       `struna ${s}, próg ${fret}, palec ${finger}`,
