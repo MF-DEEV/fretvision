@@ -14,23 +14,14 @@
   <a href="#what-it-does">What it does</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#run">Run</a> ·
-  <a href="#accuracy">Accuracy</a> ·
-  <a href="PLAN.md">PLAN.md</a>
+  <a href="#accuracy">Accuracy</a>
 </p>
 
 https://github.com/user-attachments/assets/5e80539f-5c69-4a48-91a5-f5d6e870299c
 
-<p align="center">
-  <sub>Song excerpt: "Lemonade" by Internet Money. Music: "Sleepy Cat" from Mixkit.</sub>
-</p>
-
 ## What it does
 
 You put a phone on a tripod (usually an iPhone through Continuity Camera) and point it at the guitar. The app finds the neck in the mirrored live picture and draws the notes of the current song on it. The microphone checks that the right notes sounded, and a hand model checks where your fingers are. It all runs locally in the browser.
-
-<p align="center">
-  <img src="docs/media/playing.webp" alt="Playing Lemonade: grey rings close into numbered white dots, and each dot turns into a check when the note is heard" width="840">
-</p>
 
 ### Finding the neck
 
@@ -248,20 +239,11 @@ To test the live tracker on the recordings, `uv run python detect_clip.py <weigh
 
 ## Accuracy
 
-All of this was measured on the author's own recordings (6 clips from an iPhone on a tripod); the speed numbers come from an M4 Pro Mac. [PLAN.md](PLAN.md) has the full record.
+All of this was measured on the author's own recordings (6 clips from an iPhone on a tripod); the speed numbers come from an M4 Pro Mac.
 
 ### Finding the neck
 
-In the leave-one-clip-out runs, a model is trained without one clip and tested on it. The score is the share of frames where the network plus refinement locks onto the correct frets.
-
-| Held-out clip            | 640 px input | 800 px input |
-| ------------------------ | ------------ | ------------ |
-| IMG_4310 (from the side) | 98.8%        | 96.4%        |
-| IMG_4311 (backlit)       | 5.1%         | 38.9%        |
-| IMG_4313 (from below)    | 68.3%        | 70.6%        |
-| Mean                     | 57.4%        | 68.6%        |
-
-The larger input copes better with camera views it has not seen, so the app ships the 800 px model. A view far from the training clips (the backlit one) is still the weak spot. On frames from the clips it was trained on, the final 800 px model (35 epochs on all clips) lands on the right frets in 93.1% of validation frames, against 94.0% for 640 px, a gap of 5 frames out of 612. When the nut is hidden, the tracker locks only after 4 consecutive frames over 600 ms agree on the frets. Replaying 3 clips, wrong locks fall from 5.1% (1 frame) to 0.5% (3 frames) and 0% (4 frames), and just as many starts still lock.
+The app ships the 800 px model. A camera view far from the training clips, such as a backlit one, is still the weak spot. On frames from the clips it was trained on, the final 800 px model (35 epochs on all clips) lands on the right frets in 93.1% of validation frames, against 94.0% for 640 px, a gap of 5 frames out of 612. When the nut is hidden, the tracker locks only after 4 consecutive frames over 600 ms agree on the frets. Replaying 3 clips, wrong locks fall from 5.1% (1 frame) to 0.5% (3 frames) and 0% (4 frames), and just as many starts still lock.
 
 ### Refinement and strings
 
@@ -297,8 +279,6 @@ Work in progress. The camera overlay, tracking, tab strip and practice clock, no
 - legato (hammer-ons, slides) has no pluck, so the note check does not detect it;
 - songs can only be added as alphaTex files;
 - the repository is not public yet.
-
-[PLAN.md](PLAN.md) (in Polish) is the detailed record of what is done and how it was measured. [docs/DESIGN.md](docs/DESIGN.md) covers the interface, and [docs/brand](docs/brand/README.md) covers the logo.
 
 ## Licence
 
