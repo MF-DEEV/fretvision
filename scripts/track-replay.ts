@@ -309,6 +309,7 @@ function score(
     searches: steps.filter((s) => s.searched).length,
     follow_warps: mean(steps.filter((s) => !s.searched).map((s) => s.warps)),
     follow_ms: mean(steps.filter((s) => !s.searched).map((s) => s.ms)),
+    search_warps: mean(steps.filter((s) => s.searched).map((s) => s.warps)),
     miss_fit: misses.filter((s) => s.miss === 'fit').length,
     miss_slide: misses.filter((s) => s.miss === 'slide').length,
     miss_scale: misses.filter((s) => s.miss === 'scale').length,
@@ -415,7 +416,7 @@ async function main() {
     }
     const r = (v: number | null, d = 3) => (v === null ? '-' : v.toFixed(d))
     console.log(
-      `${key} locked ${r(sum.locked)} shown ${r(sum.shown)} | motion ${r(sum.motion_seconds, 1)}s locked ${r(sum.motion_locked)} shown ${r(sum.motion_shown)} | losses ${sum.losses} (${sum.losses_motion} in motion, ${r(sum.losses_per_min, 2)}/min) recover med ${r(sum.recover_median_s, 2)}s p90 ${r(sum.recover_p90_s, 2)}s unrec ${sum.unrecovered} | wrong ${r(sum.wrong, 4)} (${sum.wrong_frames}/${sum.judged}) err med ${r(sum.err_median_px, 2)} p95 ${r(sum.err_p95_px, 2)} off ${sum.off_frames} | misses fit ${sum.miss_fit} slide ${sum.miss_slide} scale ${sum.miss_scale} | first lock ${r(sum.first_lock_s, 2)}s | follow ${r(sum.follow_warps, 2)} views ${r(sum.follow_ms, 1)} ms | ${((performance.now() - t0) / 1000).toFixed(0)}s cpu`,
+      `${key} locked ${r(sum.locked)} shown ${r(sum.shown)} | motion ${r(sum.motion_seconds, 1)}s locked ${r(sum.motion_locked)} shown ${r(sum.motion_shown)} | losses ${sum.losses} (${sum.losses_motion} in motion, ${r(sum.losses_per_min, 2)}/min) recover med ${r(sum.recover_median_s, 2)}s p90 ${r(sum.recover_p90_s, 2)}s unrec ${sum.unrecovered} | wrong ${r(sum.wrong, 4)} (${sum.wrong_frames}/${sum.judged}) err med ${r(sum.err_median_px, 2)} p95 ${r(sum.err_p95_px, 2)} off ${sum.off_frames} | misses fit ${sum.miss_fit} slide ${sum.miss_slide} scale ${sum.miss_scale} | first lock ${r(sum.first_lock_s, 2)}s | follow ${r(sum.follow_warps, 2)} views ${r(sum.follow_ms, 1)} ms, search ${r(sum.search_warps, 1)} views | ${((performance.now() - t0) / 1000).toFixed(0)}s cpu`,
     )
   }
   const all = combine(rows)

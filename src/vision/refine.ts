@@ -589,7 +589,9 @@ export function recover(warp: Warp, r: Refined): Refined | null {
 
 // Wider capture from a coarse guess: several slides along the neck; a candidate the
 // nut confirms wins, otherwise the one closest to the guess (more wires is no proof,
-// a slide towards the body also finds fret 13)
+// a slide towards the body also finds fret 13). The first confirmed candidate ends the
+// search: the nut sits at x = 0 in only one numbering, so the rest could only differ
+// in the last fraction of a pixel (the search runs while the neck moves on)
 export function acquire(
   warp: Warp,
   h: Homography,
@@ -601,6 +603,7 @@ export function acquire(
     let r = refine(warp, mul(h, fretShift(k)))
     if (!r.ok) continue
     r = recover(warp, r) ?? r
+    if (r.nut === 'ok') return r
     const moved = median(
       r.points.map((p, i) =>
         Math.hypot(p[0] - guess[i][0], p[1] - guess[i][1]),
@@ -609,11 +612,6 @@ export function acquire(
     cands.push({ r, moved })
   }
   if (!cands.length) return refine(warp, h)
-  const confirmed = cands.filter((c) => c.r.nut === 'ok')
-  if (confirmed.length)
-    return confirmed.sort(
-      (a, b) => b.r.wires - a.r.wires || a.r.rms - b.r.rms,
-    )[0].r
   return cands.sort((a, b) => a.moved - b.moved)[0].r
 }
 
