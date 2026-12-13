@@ -25,8 +25,9 @@ function sampleMap(lastFret: number, w: number, h: number): Homography {
   const x1 = fx(lastFret) + 0.45 * (fx(lastFret + 1) - fx(lastFret))
   const half = neckWidthAt(x1, CLASSICAL) / 2
   const s = Math.min(w / (x1 - x0), (h - 8) / (2 * half))
-  // the nut stays near the left edge, a wider box shows more frets on the right
-  return [s, 0, -x0 * s, 0, s, h / 2, 0, 0, 1]
+  // the nut stays near the left edge with room for an open-string ring; a wider box
+  // shows more frets on the right
+  return [s, 0, Math.max(-x0 * s, 18), 0, s, h / 2, 0, 0, 1]
 }
 
 function line(ctx: CanvasRenderingContext2D, a: number[], b: number[]) {
