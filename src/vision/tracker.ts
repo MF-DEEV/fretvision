@@ -209,7 +209,7 @@ export class FretTracker {
     const v = this.vel
     const p = this.pts
     if (!v || !p) return h
-    const dt = Math.min(t - this.t, PREDICT_MS)
+    const dt = Math.max(0, Math.min(t - this.t, PREDICT_MS)) // a clock going back predicts no move
     const q = p.map((x, i): Vec2 => [x[0] + v[i][0] * dt, x[1] + v[i][1] * dt])
     return fitHomography(TEMPLATE, q) ?? h
   }

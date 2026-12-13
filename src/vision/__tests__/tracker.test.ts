@@ -142,6 +142,26 @@ describe('FretTracker in motion', () => {
   )
 
   it(
+    'does not extrapolate backwards when the frame clock goes back',
+    async () => {
+      const times = [0, 33, 66, 20]
+      let i = 0
+      const t = new FretTracker(exact, undefined, () => times[i++])
+      let moved = H_TRUE
+      await t.step(scene(false, moved))
+      for (let k = 0; k < 2; k++) {
+        moved = mul(shift(-4, 9), moved)
+        await t.step(scene(false, moved))
+      }
+      // a still frame stamped earlier than the last one
+      const r = await t.step(scene(false, moved))
+      expect(r.phase).toBe('locked')
+      expect(err(r.points, moved)).toBeLessThan(0.5)
+    },
+    SLOW,
+  )
+
+  it(
     'holds the last pose instead of locking off the neck when a move is too far',
     async () => {
       const t = new FretTracker(exact, undefined, clock())
