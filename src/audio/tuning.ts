@@ -84,11 +84,7 @@ export function tuningFromOpenStrings(
   }
 }
 
-// From open strings strummed or plucked in any order: the measured pitches are matched
-// to the standard interval pattern (E A D G B E) moved by every shift; the shift that
-// explains the most of them wins (a stray pitch heard once, such as the body's own
-// boom below the low string, cannot outvote strings heard again and again), then the
-// one whose lowest string was heard (the player starts from the thickest string)
+// Open strings in any order: the shift of E A D G B E explaining most measured pitches
 export function tuningFromOpenStrum(
   measured: readonly number[],
   reference: readonly number[] = STANDARD_TUNING,

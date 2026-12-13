@@ -1,7 +1,4 @@
-// Real nylon-string plucks from a phone a metre away (Dawid's clips): a note near the
-// body resonance is nearly all fundamental and its upper harmonics sink into the
-// noise; a slide or a bend leaves the neighbouring semitone sounding too. These
-// scenes copy that with plain sines and check the matcher on them.
+// Nylon plucks as in Dawid's phone clips (all-fundamental notes, slides), as plain sines
 import { describe, expect, it } from 'vitest'
 import { NoteDetector } from '../detector'
 import { MagnitudeSpectrum } from '../fft'

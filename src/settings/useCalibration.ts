@@ -55,8 +55,7 @@ export function useCalibration(stream: MediaStream | null) {
 
   const standard = useCallback(() => save(STANDARD), [save])
 
-  // leaving mid-calibration (Dalej, Pomiń, closing the wizard) keeps what was already
-  // measured from three strings up; Anuluj clears it first
+  // leaving mid-calibration keeps a measurement of 3+ strings (Anuluj clears it first)
   useEffect(
     () => () => {
       const est = calibRef.current?.estimate()

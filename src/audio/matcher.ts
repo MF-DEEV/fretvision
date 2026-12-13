@@ -115,9 +115,7 @@ export type MatchOptions = {
   minSupport?: number // below this a pitch is a ghost of the fit
   minSupportExpected?: number // ... the same for expected pitches
   supportExponent?: number // weight harmonic h by h^-e (default 0: all equal)
-  // one expected note may also pass on support weighted h^-e when its fundamental and
-  // 2nd or 3rd harmonic are peaks (a nylon note near the body resonance can be all
-  // fundamental, the rest 30-50 dB down in the noise)
+  // one expected note may pass on h^-e weighted support if h1 and h2 or h3 are peaks
   expectedSupportExponent?: number
 }
 
@@ -497,8 +495,7 @@ export function judge(
   const extra = m.activity
     .filter((a) => !exp.has(a.midi) && strong(a, extraLevel) && supported(a))
     .map((a) => a.midi)
-  // a louder supported pitch a semitone or an octave away that nobody asked for: the
-  // finger (or a slide, a bend) is on that one
+  // an unasked, louder, supported pitch a semitone or octave away wins (slide, bend)
   const outvoiced = (a: PitchActivity | undefined) =>
     !!a &&
     [a.midi - 1, a.midi + 1, a.midi - 12, a.midi + 12].some((m) => {

@@ -299,8 +299,7 @@ export default function PracticePage() {
   const { onSound } = session
   const tuningWatch = useTuningWatch(tuning)
   const watchResult = tuningWatch.onResult
-  // the beat visit that already got a hit: a later pluck (another string ringing in,
-  // a slide off) does not turn its checks into crosses
+  // a beat visit that got a hit keeps its checks when a later pluck misses
   const hitIdRef = useRef(-1)
   const onSoundResult = useCallback(
     (r: NoteCheckResult) => {
@@ -384,8 +383,7 @@ export default function PracticePage() {
     calibRef.current = new TuningCalibration(tuning.cents)
     setCalibrating({ strings: 0, preview: null })
   }, [clock, toggle, micStream, micStart, tuning.cents])
-  // the stage notice heard a guitar off the stored tuning: open the tuning popover and
-  // listen for the open strings
+  // the stage notice's Dostrój: the tuning popover, listening for the open strings
   const clearTuningNote = tuningWatch.clear
   const onCalibrateFromNotice = useCallback(() => {
     clearTuningNote()

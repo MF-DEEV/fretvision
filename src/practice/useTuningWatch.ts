@@ -1,6 +1,4 @@
-// The guitar's tuning learned from what is played, for a player who skipped the
-// calibration: an offset several notes agree on is applied at once (with undo), two
-// notes ask first, one note replayed only suggests tuning; cents are corrected quietly
+// Tuning learned while playing: applied (with undo), asked about, or a hint to tune
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { transposeTuning, TuningWatch } from '../audio/autoTuning'
 import { midiOf } from '../audio/pitch'
@@ -16,16 +14,15 @@ export type TuningNote =
 const SHOW_MS = 9000
 
 export function useTuningWatch(tuning: Tuning) {
-  const watch = useRef<TuningWatch | null>(null)
-  watch.current ??= new TuningWatch()
+  const [watch] = useState(() => new TuningWatch())
   const declined = useRef(new Set<number>())
   const [note, setNote] = useState<TuningNote | null>(null)
 
   // a tuning changed anywhere (here, calibration, reset) starts the watch over
   const key = `${tuning.open.join(',')}@${tuning.cents}`
   useEffect(() => {
-    watch.current?.reset()
-  }, [key])
+    watch.reset()
+  }, [key, watch])
 
   const apply = useCallback((semitones: number, cents: number) => {
     const before = tuningStore.get()
@@ -38,7 +35,7 @@ export function useTuningWatch(tuning: Tuning) {
       // judged against an older tuning (still in flight when it changed)
       const now = tuningStore.get().open
       if (r.notes.some((n) => n.string && n.midi !== midiOf(n, now))) return
-      const g = watch.current?.add({
+      const g = watch.add({
         verdict: r.verdict,
         expected: r.notes.map((n) => n.midi),
         heard: r.heard,
@@ -57,7 +54,7 @@ export function useTuningWatch(tuning: Tuning) {
       else if (g.example)
         setNote({ kind: 'tune', semitones: g.semitones, ...g.example })
     },
-    [apply],
+    [apply, watch],
   )
 
   const accept = useCallback(() => {

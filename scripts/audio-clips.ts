@@ -1,12 +1,5 @@
-// Note check on your own recordings, with a note transcription as the reference (Basic
-// Pitch onsets were used for Dawid's iPhone clips). Plucks are notes starting within
-// 50 ms; each is checked as played, and with one note a semitone, an octave or another
-// interval (2-7 semitones) off. A verdict counts for a pluck if its onset is within
-// -100..+80 ms of the reference, the best one wins (wait mode moves on at any hit).
-//   bun scripts/audio-clips.ts --labels notes.json --dir <folder with <clip>.wav>
-//     [--shift 4 --cents 15]  the guitar's real tuning against standard
-//     [--mode cal|std|auto]   tuning calibrated / standard assumed / learned while playing
-// notes.json: { "<clip>": [{ "t": seconds, "midi": 56, "onset": 0.8 }, ...] }
+// Note check on own recordings against a transcription (labels: {clip: [{t, midi, onset}]})
+//   bun scripts/audio-clips.ts --labels notes.json --dir <wavs> [--shift 4 --cents 15] [--mode cal|std|auto]
 import { readFileSync } from 'node:fs'
 import { TuningWatch } from '../src/audio/autoTuning.ts'
 import { NoteDetector } from '../src/audio/detector.ts'
