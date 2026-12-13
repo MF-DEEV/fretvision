@@ -1,5 +1,6 @@
 // Rows of the practice boot card: what is starting and how far along it is
 import type { FingerCheckState } from '../hand/useFingerCheck'
+import type { Messages } from '../i18n'
 import { fraction } from '../media/fetchBytes'
 import type { CameraState } from '../media/useCamera'
 import type { DetectionState } from '../vision/useFretDetection'
@@ -14,43 +15,45 @@ export type Step = {
   size?: string
 }
 
-// megabytes with a Polish decimal comma: "7,8", "44"
-const mb = (bytes: number) =>
-  (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0).replace('.', ',')
+// megabytes with the language's decimal mark: "7,8" in Polish, "7.8" in English, "44"
+const mb = (bytes: number, decimal: string) =>
+  (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0).replace('.', decimal)
 
 function modelStep(
   id: string,
   label: string,
   s: DetectionState | FingerCheckState,
   enabled: boolean, // the neck toggle; off models wait for the camera when it is on
+  t: Messages,
 ): Step {
+  const b = t.boot
   switch (s.status) {
     case 'off':
       return enabled
-        ? { id, label, state: 'wait', text: 'czekam' }
-        : { id, label, state: 'off', text: 'wyłączony' }
+        ? { id, label, state: 'wait', text: b.modelWaiting }
+        : { id, label, state: 'off', text: b.modelOff }
     case 'missing':
-      return { id, label, state: 'fail', text: 'brak pliku' }
+      return { id, label, state: 'fail', text: b.modelMissing }
     case 'error':
-      return { id, label, state: 'fail', text: 'nie działa' }
+      return { id, label, state: 'fail', text: b.modelFailed }
     case 'running':
-      return { id, label, state: 'done', text: 'gotowy' }
+      return { id, label, state: 'done', text: b.modelReady }
     case 'loading': {
       if (s.loaded === undefined)
-        return { id, label, state: 'wait', text: 'czekam' }
+        return { id, label, state: 'wait', text: b.modelWaiting }
       const total = s.total ?? null
       const p = fraction(s.loaded, total)
       if (p !== null && p >= 1)
-        return { id, label, state: 'busy', text: 'uruchamiam', progress: 1 }
+        return { id, label, state: 'busy', text: b.modelStarting, progress: 1 }
       return {
         id,
         label,
         state: 'busy',
-        text: p === null ? 'pobieram' : `${Math.floor(p * 100)}%`,
+        text: p === null ? b.modelDownloading : `${Math.floor(p * 100)}%`,
         progress: p,
         size: total
-          ? `${mb(s.loaded)} / ${mb(total)} MB`
-          : `${mb(s.loaded)} MB`,
+          ? `${mb(s.loaded, t.decimal)} / ${mb(total, t.decimal)} MB`
+          : `${mb(s.loaded, t.decimal)} MB`,
       }
     }
   }
@@ -62,29 +65,37 @@ export function bootSteps({
   hand,
   song,
   neck,
+  t,
 }: {
   camera: CameraState
   detection: DetectionState
   hand: FingerCheckState
   song: SongLoad
   neck: boolean // models run only with the neck overlay on
+  t: Messages
 }): Step[] {
+  const b = t.boot
   const cam: Step =
     camera.status === 'live'
-      ? { id: 'camera', label: 'Kamera', state: 'done', text: 'gotowa' }
+      ? { id: 'camera', label: b.camera, state: 'done', text: b.cameraReady }
       : camera.status === 'error'
-        ? { id: 'camera', label: 'Kamera', state: 'fail', text: 'nie działa' }
-        : { id: 'camera', label: 'Kamera', state: 'busy', text: 'włączam' }
+        ? { id: 'camera', label: b.camera, state: 'fail', text: b.cameraFailed }
+        : {
+            id: 'camera',
+            label: b.camera,
+            state: 'busy',
+            text: b.cameraStarting,
+          }
   const tab: Step =
     song.status === 'ready'
-      ? { id: 'song', label: 'Tabulatura', state: 'done', text: 'gotowa' }
+      ? { id: 'song', label: b.tab, state: 'done', text: b.tabReady }
       : song.status === 'error'
-        ? { id: 'song', label: 'Tabulatura', state: 'fail', text: 'brak' }
-        : { id: 'song', label: 'Tabulatura', state: 'busy', text: 'wczytuję' }
+        ? { id: 'song', label: b.tab, state: 'fail', text: b.tabMissing }
+        : { id: 'song', label: b.tab, state: 'busy', text: b.tabLoading }
   return [
     cam,
     tab,
-    modelStep('neck', 'Model gryfu', detection, neck),
-    modelStep('hand', 'Model dłoni', hand, neck),
+    modelStep('neck', b.neckModel, detection, neck, t),
+    modelStep('hand', b.handModel, hand, neck, t),
   ]
 }

@@ -11,6 +11,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Kbd } from '@/components/ui/kbd'
+import { useT } from '../i18n'
 import { SongFingerprint } from '../library/SongFingerprint'
 import { practicePath, type SongEntry, splitPinned } from '../library/songs'
 import { EmptyNeck } from './EmptyNeck'
@@ -24,6 +25,7 @@ export function SongPalette({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const { state, pinned } = useSongs()
   const navigate = useNavigate()
+  const t = useT()
   const groups = splitPinned(songsOf(state), pinned)
 
   useEffect(() => {
@@ -66,7 +68,11 @@ export function SongPalette({ children }: { children: ReactNode }) {
         )}
       </span>
       {isPinned && (
-        <Pin size={16} className="text-subtle" aria-label="przypięta" />
+        <Pin
+          size={16}
+          className="text-subtle"
+          aria-label={t.palette.pinnedMark}
+        />
       )}
       {song.tempo !== null && (
         <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -83,27 +89,25 @@ export function SongPalette({ children }: { children: ReactNode }) {
         open={open}
         onOpenChange={setOpen}
         className="sm:max-w-lg"
-        title="Szukaj piosenki"
-        description="Wpisz tytuł albo wykonawcę i wybierz piosenkę do ćwiczenia"
+        title={t.palette.title}
+        description={t.palette.description}
       >
         <Command loop>
-          <CommandInput placeholder="Tytuł albo wykonawca…" />
+          <CommandInput placeholder={t.palette.placeholder} />
           <CommandList className="max-h-80 p-1">
             <CommandEmpty className="flex flex-col items-center gap-4 px-4 py-8 text-muted-foreground">
               {state.status !== 'loading' && (
                 <EmptyNeck variant="search" className="w-32" />
               )}
-              {state.status === 'loading'
-                ? 'Wczytuję piosenki…'
-                : 'Nic tu nie pasuje. Spróbuj samego tytułu albo wykonawcy.'}
+              {state.status === 'loading' ? t.palette.loading : t.palette.empty}
             </CommandEmpty>
             {groups.pinned.length > 0 && (
-              <CommandGroup heading="Przypięte" className={HEADING}>
+              <CommandGroup heading={t.palette.pinned} className={HEADING}>
                 {groups.pinned.map((s) => item(s, true))}
               </CommandGroup>
             )}
             {groups.rest.length > 0 && (
-              <CommandGroup heading="Wszystkie" className={HEADING}>
+              <CommandGroup heading={t.palette.all} className={HEADING}>
                 {groups.rest.map((s) => item(s, false))}
               </CommandGroup>
             )}
@@ -112,15 +116,15 @@ export function SongPalette({ children }: { children: ReactNode }) {
             <span className="flex items-center gap-1.5">
               <Kbd className="font-mono">↑</Kbd>
               <Kbd className="font-mono">↓</Kbd>
-              wybierz
+              {t.palette.move}
             </span>
             <span className="flex items-center gap-1.5">
               <Kbd className="font-mono">↵</Kbd>
-              ćwicz
+              {t.palette.open}
             </span>
             <span className="ml-auto flex items-center gap-1.5">
               <Kbd className="font-mono">esc</Kbd>
-              zamknij
+              {t.palette.close}
             </span>
           </footer>
         </Command>

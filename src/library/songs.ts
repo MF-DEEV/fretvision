@@ -91,14 +91,5 @@ export function splitPinned(songs: SongEntry[], pinned: string[]) {
   }
 }
 
-// "1 piosenka", "2 piosenki", "5 piosenek"
-export function songCount(n: number): string {
-  const tens = n % 100
-  const ones = n % 10
-  if (n === 1) return '1 piosenka'
-  if (ones >= 2 && ones <= 4 && (tens < 12 || tens > 14)) return `${n} piosenki`
-  return `${n} piosenek`
-}
-
 export const songLabel = (s: Pick<SongEntry, 'name' | 'artist'>) =>
   s.artist ? `${s.name}${SEPARATOR}${s.artist}` : s.name

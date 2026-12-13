@@ -152,6 +152,8 @@ export const LEGEND_SAMPLES = {
   dim: picture([one], [], 0, { alpha: 0.2 }),
 } satisfies Record<string, Sample>
 
+export type LegendId = keyof typeof LEGEND_SAMPLES
+
 // The song's own first beat and the one after it, as on the camera image
 export function beatSample(now: Fingered[], next: Fingered[]): Sample {
   const top = Math.max(0, ...now.map((x) => x.fret), ...next.map((x) => x.fret))

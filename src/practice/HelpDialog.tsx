@@ -8,8 +8,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
+import { useT } from '../i18n'
 import { MarksLegend } from '../tutorial/MarksLegend'
-import { SHORTCUTS } from './shortcuts'
+import { shortcuts } from './shortcuts'
 
 export type HelpTab = 'marks' | 'keys'
 
@@ -32,6 +33,7 @@ export function HelpDialog({
   onTour: () => void
   onCloseAutoFocus?: (e: Event) => void
 }) {
+  const t = useT()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -41,10 +43,8 @@ export function HelpDialog({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader>
-          <DialogTitle>Pomoc</DialogTitle>
-          <DialogDescription>
-            Co znaczą znaczki na gryfie i które klawisze działają.
-          </DialogDescription>
+          <DialogTitle>{t.help.title}</DialogTitle>
+          <DialogDescription>{t.help.description}</DialogDescription>
         </DialogHeader>
         <Tabs.Root
           value={tab}
@@ -52,7 +52,7 @@ export function HelpDialog({
           className="flex flex-col gap-4"
         >
           <Tabs.List
-            aria-label="Pomoc"
+            aria-label={t.help.title}
             className="flex gap-1 rounded-xl border border-line bg-black/25 p-1"
           >
             <Tabs.Trigger
@@ -60,10 +60,10 @@ export function HelpDialog({
               className={TAB}
               data-testid="help-marks"
             >
-              Jak czytać znaczki
+              {t.help.marks}
             </Tabs.Trigger>
             <Tabs.Trigger value="keys" className={TAB} data-testid="help-keys">
-              Skróty
+              {t.help.keys}
             </Tabs.Trigger>
           </Tabs.List>
           <Tabs.Content value="marks" className="outline-none">
@@ -75,10 +75,10 @@ export function HelpDialog({
             data-testid="shortcuts"
           >
             <p className="m-0 mb-3 text-meta text-muted-foreground">
-              Działają na całym ekranie ćwiczenia, poza polami tekstowymi.
+              {t.help.keysNote}
             </p>
             <dl className="m-0 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5">
-              {SHORTCUTS.map((s) => (
+              {shortcuts(t).map((s) => (
                 <div key={s.label} className="contents">
                   <dt className="flex gap-1">
                     {s.keys.map((k) => (
@@ -97,7 +97,7 @@ export function HelpDialog({
         </Tabs.Root>
         <div className="-mx-4 -mb-4 flex justify-end border-t border-line p-4">
           <Button variant="outline" data-testid="tour-restart" onClick={onTour}>
-            Przejdź samouczek jeszcze raz
+            {t.help.tour}
           </Button>
         </div>
       </DialogContent>

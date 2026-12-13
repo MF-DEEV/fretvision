@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { en } from '../../i18n/en'
+import { pl } from '../../i18n/pl'
 import { mediaErrorMessage, pickCamera, rms, rmsToLevel } from '../devices'
 
 const mac = { deviceId: 'mac', label: 'MacBook Pro Camera' }
@@ -52,15 +54,23 @@ describe('rms', () => {
 
 describe('mediaErrorMessage', () => {
   it('translates known DOMException names', () => {
-    expect(mediaErrorMessage(new DOMException('x', 'NotAllowedError'))).toMatch(
-      /zgody/,
-    )
     expect(
-      mediaErrorMessage(new DOMException('x', 'NotReadableError')),
+      mediaErrorMessage(new DOMException('x', 'NotAllowedError'), pl),
+    ).toMatch(/zgody/)
+    expect(
+      mediaErrorMessage(new DOMException('x', 'NotReadableError'), pl),
     ).toMatch(/zajęte/)
   })
+  it('speaks English with the English dictionary', () => {
+    expect(
+      mediaErrorMessage(new DOMException('x', 'NotAllowedError'), en),
+    ).toMatch(/not allowed/)
+    expect(mediaErrorMessage(new DOMException('x', 'NotFoundError'), en)).toBe(
+      'Device not found.',
+    )
+  })
   it('falls back to the error message', () => {
-    expect(mediaErrorMessage(new Error('boom'))).toBe('boom')
-    expect(mediaErrorMessage('raw')).toBe('raw')
+    expect(mediaErrorMessage(new Error('boom'), pl)).toBe('boom')
+    expect(mediaErrorMessage('raw', en)).toBe('raw')
   })
 })

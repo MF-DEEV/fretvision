@@ -5,6 +5,7 @@ import { cn } from 'cn'
 import { Dialog as SheetPrimitive } from '@animate-ui/react/primitives/radix-ui'
 
 import { Button } from '@/components/ui/button'
+import { useT } from '@/i18n'
 import { XIcon } from 'lucide-react'
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
@@ -52,6 +53,7 @@ function SheetContent({
   side?: 'top' | 'right' | 'bottom' | 'left'
   showCloseButton?: boolean
 }) {
+  const t = useT()
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -73,7 +75,7 @@ function SheetContent({
               size="icon-sm"
             >
               <XIcon />
-              <span className="sr-only">Zamknij</span>
+              <span className="sr-only">{t.common.close}</span>
             </Button>
           </SheetPrimitive.Close>
         )}

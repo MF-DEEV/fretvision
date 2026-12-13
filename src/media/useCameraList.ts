@@ -35,6 +35,7 @@ export function useCameraList(active: boolean) {
     cameras,
     activeId: pickCamera(cameras, chosen),
     select,
-    named: cameras.some((c) => !/^Kamera \d+$/.test(c.label)),
+    // listCameras names unnamed ones "Kamera 2" or "Camera 2"
+    named: cameras.some((c) => !/^(Kamera|Camera) \d+$/.test(c.label)),
   }
 }

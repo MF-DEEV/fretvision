@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import type { Tuning } from '../audio/tuning'
+import { useT } from '../i18n'
 import { isStandard, stringNames, tuningSummary } from './tuningSetting'
 
 export type Calibrating = { strings: number; preview: Tuning | null }
@@ -38,11 +39,12 @@ export function TuningPanel({
   onCancel,
   onStandard,
 }: TuningPanelProps) {
+  const t = useT()
   const shown = calibrating?.preview ?? tuning
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5 rounded-lg border border-line px-3 py-2">
-        <span data-testid="tuning-summary">{tuningSummary(shown)}</span>
+        <span data-testid="tuning-summary">{tuningSummary(shown, t)}</span>
         <span className="font-mono text-xs text-muted-foreground">
           {stringNames(shown)}
         </span>
@@ -56,10 +58,7 @@ export function TuningPanel({
             exit={{ opacity: 0, transition: { duration: 0.12 } }}
             className="flex flex-col gap-3"
           >
-            <p className="m-0 text-sm">
-              Zagraj po kolei puste struny, od najgrubszej. Możesz też uderzyć
-              wszystkie naraz.
-            </p>
+            <p className="m-0 text-sm">{t.tuning.calibrateHint}</p>
             <div className="flex items-center gap-3">
               <div className="flex gap-1" aria-hidden="true">
                 {Array.from({ length: 6 }, (_, i) => (
@@ -83,7 +82,7 @@ export function TuningPanel({
               </span>
               {calibrating.strings === 0 && (
                 <ShimmeringText
-                  text="Słucham…"
+                  text={t.common.listening}
                   className="text-xs"
                   color="var(--subtle)"
                   shimmeringColor="var(--text)"
@@ -92,14 +91,14 @@ export function TuningPanel({
             </div>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={onCancel}>
-                Anuluj
+                {t.common.cancel}
               </Button>
               <Button
                 size="sm"
                 onClick={onSave}
                 disabled={!calibrating.preview}
               >
-                Zapisz
+                {t.common.save}
               </Button>
             </div>
           </motion.div>
@@ -118,11 +117,11 @@ export function TuningPanel({
                 onClick={onStandard}
                 data-testid="tuning-standard"
               >
-                Standardowy
+                {t.tuning.standard}
               </Button>
             )}
             <Button size="sm" onClick={onCalibrate} data-testid="calibrate">
-              {micReady ? 'Dostrój' : 'Włącz mikrofon i dostrój'}
+              {micReady ? t.tuning.calibrate : t.tuning.micAndCalibrate}
             </Button>
           </motion.div>
         )}
@@ -141,6 +140,7 @@ export const TuningControl = memo(function TuningControl({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const t = useT()
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <AnimateIcon animateOnHover asChild>
@@ -148,19 +148,19 @@ export const TuningControl = memo(function TuningControl({
           <Button
             variant="outline"
             className="gap-2 px-2.5 sm:px-3"
-            aria-label={`Strój gitary: ${tuningSummary(panel.tuning)}`}
+            aria-label={t.tuning.aria(tuningSummary(panel.tuning, t))}
             data-testid="tuning"
           >
             <SlidersHorizontal size={18} />
-            <span className="hidden xl:inline">Strój</span>
+            <span className="hidden xl:inline">{t.tuning.button}</span>
           </Button>
         </PopoverTrigger>
       </AnimateIcon>
       <PopoverContent align="end" className="flex flex-col gap-3">
         <div>
-          <h2 className="m-0 text-sm font-medium">Strój gitary</h2>
+          <h2 className="m-0 text-sm font-medium">{t.tuning.title}</h2>
           <p className="m-0 mt-0.5 text-xs text-muted-foreground">
-            Mikrofon porównuje z nim to, co grasz.
+            {t.tuning.intro}
           </p>
         </div>
         <TuningPanel {...panel} />

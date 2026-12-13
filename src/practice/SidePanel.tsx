@@ -11,6 +11,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { type Messages, useT } from '../i18n'
 import type { LoopRange } from '../song/clock'
 import type { Fingered } from '../song/fingering'
 import type { SongSection } from '../song/sections'
@@ -25,12 +26,12 @@ function barsLabel(s: SongSection) {
   return s.first === s.last ? `${s.first}` : `${s.first}–${s.last}`
 }
 
-const spoken = (notes: readonly Fingered[]) =>
+const spoken = (notes: readonly Fingered[], t: Messages) =>
   notes
     .map((n) =>
       n.fret === 0
-        ? `struna ${n.string} pusta`
-        : `struna ${n.string}, próg ${n.fret}, palec ${n.finger}`,
+        ? t.panel.openString(n.string)
+        : t.panel.fretted(n.string, n.fret, n.finger),
     )
     .join('; ')
 
@@ -61,10 +62,14 @@ function FingerMark({ n, small }: { n: Fingered; small?: boolean }) {
 
 // A vertical slice of tab: six strings, the fret on each and the finger to use
 function NotesSlice({ notes }: { notes: readonly Fingered[] }) {
+  const t = useT()
   if (!notes.length)
-    return <p className="m-0 py-1 text-sm text-subtle">Pauza</p>
+    return <p className="m-0 py-1 text-sm text-subtle">{t.panel.rest}</p>
   return (
-    <ol className="m-0 grid list-none gap-0.5 p-0" aria-label={spoken(notes)}>
+    <ol
+      className="m-0 grid list-none gap-0.5 p-0"
+      aria-label={spoken(notes, t)}
+    >
       {STRING_NAMES.map((name, i) => {
         const n = notes.find((x) => x.string === i + 1)
         return (
@@ -92,11 +97,13 @@ function NotesSlice({ notes }: { notes: readonly Fingered[] }) {
 
 // The notes coming next, on one line: string, fret, finger
 function NotesLine({ notes }: { notes: readonly Fingered[] }) {
-  if (!notes.length) return <p className="m-0 text-sm text-subtle">Pauza</p>
+  const t = useT()
+  if (!notes.length)
+    return <p className="m-0 text-sm text-subtle">{t.panel.rest}</p>
   return (
     <ul
       className="m-0 flex list-none flex-wrap gap-1.5 p-0"
-      aria-label={spoken(notes)}
+      aria-label={spoken(notes, t)}
     >
       {notes.map((n) => (
         <li
@@ -176,6 +183,7 @@ const SectionTabs = memo(function SectionTabs({
   onLoopSection: (s: SongSection) => void
   tabStripId: string
 }) {
+  const t = useT()
   const active = sections.findIndex((s) => s.id === activeSection)
   const listRef = useRef<HTMLElement>(null)
   // a long song: the part playing now stays in view while the list scrolls
@@ -190,7 +198,7 @@ const SectionTabs = memo(function SectionTabs({
       className="min-h-28 shrink overflow-y-auto p-4"
     >
       <h2 id="sections-title" className="m-0 mb-2 label-mono">
-        Sekcje
+        {t.panel.sections}
       </h2>
       <Tabs
         value={activeSection ?? ''}
@@ -202,7 +210,7 @@ const SectionTabs = memo(function SectionTabs({
       >
         <TabsList
           className="relative flex flex-col gap-0.5"
-          aria-label="Sekcje piosenki"
+          aria-label={t.panel.sectionsLabel}
         >
           {active >= 0 && (
             <span
@@ -236,7 +244,7 @@ const SectionTabs = memo(function SectionTabs({
                           size="default"
                           pressed={looped}
                           onPressedChange={() => onLoopSection(s)}
-                          aria-label={`Zapętl: ${s.name}`}
+                          aria-label={t.panel.loopSection(s.name)}
                           data-testid="section-loop"
                           className="size-11 shrink-0 px-0 text-subtle active:scale-[0.97] aria-pressed:bg-transparent aria-pressed:text-foreground"
                         >
@@ -245,7 +253,7 @@ const SectionTabs = memo(function SectionTabs({
                       </AnimateIcon>
                     </TooltipTrigger>
                     <TooltipContent side="left">
-                      {looped ? 'Wyłącz pętlę' : 'Zapętl tę sekcję'}
+                      {looped ? t.panel.loopOff : t.panel.loopThis}
                     </TooltipContent>
                   </Tooltip>
                 </div>
@@ -285,6 +293,7 @@ export const SidePanel = memo(function SidePanel({
   nextBeat: number
   tabStripId: string
 }) {
+  const t = useT()
   return (
     <div className="flex h-full min-h-0 flex-col">
       <SectionTabs
@@ -298,20 +307,20 @@ export const SidePanel = memo(function SidePanel({
 
       <div className="flex shrink-0 flex-col gap-4 border-t border-line p-4">
         <div className="flex items-baseline justify-between">
-          <h2 className="m-0 label-mono">Chwyt</h2>
+          <h2 className="m-0 label-mono">{t.panel.chord}</h2>
           <span className="font-mono text-xs text-subtle tabular-nums">
-            takt {bar}
+            {t.units.barRange(bar, bar)}
           </span>
         </div>
         <NotesCard
-          title="Teraz"
+          title={t.panel.now}
           beat={beat}
           notes={now}
           size="lg"
           testId="notes-now"
         />
         <NotesCard
-          title="Dalej"
+          title={t.panel.next}
           beat={nextBeat}
           notes={next}
           size="sm"

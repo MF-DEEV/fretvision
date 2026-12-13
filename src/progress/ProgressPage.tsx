@@ -21,11 +21,11 @@ import {
 } from '@/components/ui/empty'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { songsOf, useSongs } from '../app/songs-context'
+import { type Messages, useT } from '../i18n'
 import { practicePath, type SongEntry } from '../library/songs'
 import { SettingsButton } from '../settings/SettingsButton'
 import {
   clockTime,
-  counted,
   dayLabel,
   percent,
   shortDuration,
@@ -59,6 +59,7 @@ function nameOf(songs: SongEntry[], id: string) {
 export default function ProgressPage() {
   const data = useProgress()
   const { state } = useSongs()
+  const t = useT()
   const songs = songsOf(state)
   const entries = Object.entries(data.songs).sort(
     (a, b) => b[1].lastAt - a[1].lastAt,
@@ -66,9 +67,12 @@ export default function ProgressPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <title>{`${t.progress.title}${t.common.appSuffix}`}</title>
       <header className="flex h-16 shrink-0 items-center gap-2 border-b px-3 md:gap-3 md:px-5">
         <SidebarTrigger className="hidden md:inline-flex" />
-        <h1 className="text-lg font-semibold tracking-tight">Postępy</h1>
+        <h1 className="text-lg font-semibold tracking-tight">
+          {t.progress.title}
+        </h1>
         <SettingsButton className="ml-auto md:hidden" />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -80,7 +84,7 @@ export default function ProgressPage() {
               <Totals data={data} />
               <section aria-labelledby="songs-title">
                 <h2 id="songs-title" className={GROUP_LABEL}>
-                  Piosenki
+                  {t.progress.songs}
                 </h2>
                 <Highlight
                   controlledItems
@@ -111,6 +115,7 @@ export default function ProgressPage() {
 }
 
 function Totals({ data }: { data: ProgressData }) {
+  const t = useT()
   const all = Object.values(data.songs)
   const sessions = all.reduce((n, s) => n + s.sessions, 0)
   const ms = all.reduce((n, s) => n + s.totalMs, 0)
@@ -118,18 +123,20 @@ function Totals({ data }: { data: ProgressData }) {
   const hours = Math.floor(min / 60)
   const items = [
     {
-      label: 'Sesje',
+      id: 'sessions',
+      label: t.progress.sessions,
       value: <CountingNumber number={sessions} />,
       testId: 'total-sessions',
     },
     {
-      label: 'Czas ćwiczenia',
+      id: 'time',
+      label: t.progress.time,
       value:
         hours > 0 ? (
           <>
             <CountingNumber number={hours} />
             <span className="ml-1 text-sm font-normal text-muted-foreground">
-              godz.
+              {t.progress.hoursUnit}
             </span>{' '}
             <CountingNumber number={min % 60} />
             <span className="ml-1 text-sm font-normal text-muted-foreground">
@@ -147,7 +154,8 @@ function Totals({ data }: { data: ProgressData }) {
       testId: 'total-time',
     },
     {
-      label: 'Piosenki',
+      id: 'songs',
+      label: t.progress.songs,
       value: <CountingNumber number={all.length} />,
       testId: 'total-songs',
     },
@@ -156,7 +164,7 @@ function Totals({ data }: { data: ProgressData }) {
     <dl className="m-0 grid grid-cols-3 gap-2">
       {items.map((it, i) => (
         <Effect
-          key={it.label}
+          key={it.id}
           fade
           slide={{ direction: 'up', offset: 8 }}
           delay={i * 60}
@@ -188,6 +196,8 @@ function SongRow({
   index: number
   song: { name: string; artist: string | null; known: boolean }
 }) {
+  const t = useT()
+  const sessions = t.units.sessions(p.sessions)
   const body = (
     <span className="flex min-h-16 w-full items-center gap-4 rounded-lg px-3 py-2.5">
       <span className="min-w-0 flex-1">
@@ -195,18 +205,18 @@ function SongRow({
           {song.name}
         </span>
         <span className="block truncate text-sm text-muted-foreground">
-          {[song.artist, `ostatnio ${dayLabel(p.lastAt)}`]
+          {[song.artist, t.progress.last(dayLabel(p.lastAt, t))]
             .filter(Boolean)
             .join(' · ')}
         </span>
       </span>
       <span className="hidden shrink-0 flex-col items-end font-mono text-xs text-subtle tabular-nums sm:flex">
-        <span>{counted(p.sessions, 'sesja', 'sesje', 'sesji')}</span>
-        <span>{shortDuration(p.totalMs)}</span>
+        <span>{sessions}</span>
+        <span>{shortDuration(p.totalMs, t)}</span>
       </span>
       <span className="flex w-20 shrink-0 items-center justify-end gap-1.5 font-mono text-sm text-muted-foreground tabular-nums">
         {p.best === null ? (
-          <span className="text-xs text-subtle">bez oceny</span>
+          <span className="text-xs text-subtle">{t.common.noScore}</span>
         ) : (
           <>
             <AccuracyMeter value={p.best} />
@@ -232,7 +242,12 @@ function SongRow({
               <Link
                 to={practicePath(id)}
                 className="flex rounded-lg"
-                aria-label={`${song.name}: ${counted(p.sessions, 'sesja', 'sesje', 'sesji')}, ${shortDuration(p.totalMs)}${p.best === null ? '' : `, najlepiej ${percent(p.best)}`}. Ćwicz dalej`}
+                aria-label={t.progress.rowLabel(
+                  song.name,
+                  sessions,
+                  shortDuration(p.totalMs, t),
+                  p.best === null ? null : percent(p.best),
+                )}
               >
                 {body}
               </Link>
@@ -246,22 +261,20 @@ function SongRow({
   )
 }
 
-function sessionWhat(r: SessionRecord) {
-  if (r.loop)
-    return r.loop[0] === r.loop[1]
-      ? `pętla, takt ${r.loop[0]}`
-      : `pętla, takty ${r.loop[0]}–${r.loop[1]}`
-  return r.end === 'song' ? 'do końca' : 'przerwana'
+function sessionWhat(r: SessionRecord, t: Messages) {
+  if (r.loop) return t.progress.loop(r.loop[0], r.loop[1])
+  return r.end === 'song' ? t.progress.toEnd : t.progress.stopped
 }
 
 function Recent({ data, songs }: { data: ProgressData; songs: SongEntry[] }) {
   const [limit, setLimit] = useState(8)
+  const t = useT()
   const all = recentSessions(data, 50)
   const shown = all.slice(0, limit)
   return (
     <section aria-labelledby="recent-title">
       <h2 id="recent-title" className={GROUP_LABEL}>
-        Ostatnie sesje
+        {t.progress.recent}
       </h2>
       <ol className="m-0 flex list-none flex-col p-0">
         {shown.map((r, i) => {
@@ -275,7 +288,7 @@ function Recent({ data, songs }: { data: ProgressData; songs: SongEntry[] }) {
               <Effect fade delay={200 + i * STAGGER_MS} transition={ENTER}>
                 <div className="flex min-h-14 items-center gap-3 px-3 py-2 text-sm">
                   <span className="w-14 shrink-0 font-mono text-xs text-subtle tabular-nums sm:w-20">
-                    {dayLabel(r.at)}
+                    {dayLabel(r.at, t)}
                     <span className="block">{clockTime(r.at)}</span>
                   </span>
                   <span className="min-w-0 flex-1">
@@ -283,20 +296,22 @@ function Recent({ data, songs }: { data: ProgressData; songs: SongEntry[] }) {
                       {nameOf(songs, r.songId).name}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {sessionWhat(r)}, tempo {r.tempo}%
+                      {t.progress.tempo(sessionWhat(r, t), r.tempo)}
                     </span>
                   </span>
                   <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
-                    {shortDuration(r.ms)}
+                    {shortDuration(r.ms, t)}
                   </span>
                   <span className="w-20 shrink-0 text-right font-mono tabular-nums">
                     {acc === null ? (
-                      <span className="text-xs text-subtle">bez oceny</span>
+                      <span className="text-xs text-subtle">
+                        {t.common.noScore}
+                      </span>
                     ) : (
                       <>
                         {percent(acc)}
                         <span className="block text-xs text-subtle">
-                          seria {r.streak}
+                          {t.progress.streak(r.streak)}
                         </span>
                       </>
                     )}
@@ -313,7 +328,7 @@ function Recent({ data, songs }: { data: ProgressData; songs: SongEntry[] }) {
           className="mt-2"
           onClick={() => setLimit((l) => l + 8)}
         >
-          Pokaż starsze
+          {t.progress.older}
         </Button>
       )}
     </section>
@@ -321,6 +336,7 @@ function Recent({ data, songs }: { data: ProgressData; songs: SongEntry[] }) {
 }
 
 function NoProgress() {
+  const t = useT()
   return (
     <Empty
       className="rounded-xl border border-dashed border-line-strong py-16"
@@ -330,10 +346,9 @@ function NoProgress() {
         <EmptyMedia variant="icon" className="bg-raised text-foreground">
           <ChartLine size={22} />
         </EmptyMedia>
-        <EmptyTitle>Na razie pusto</EmptyTitle>
+        <EmptyTitle>{t.progress.emptyTitle}</EmptyTitle>
         <EmptyDescription className="text-muted-foreground">
-          Zagraj piosenkę do końca albo przećwicz pętlę. Czas, trafność i
-          ostatnie sesje pojawią się tutaj.
+          {t.progress.emptyBody}
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
@@ -341,7 +356,7 @@ function NoProgress() {
           <Button variant="outline" asChild>
             <Link to="/">
               <LibraryBig size={18} />
-              Do biblioteki
+              {t.progress.toLibrary}
             </Link>
           </Button>
         </AnimateIcon>

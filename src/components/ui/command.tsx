@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { SearchIcon } from 'lucide-react'
+import { useT } from '@/i18n'
 
 function Command({
   className,
@@ -31,8 +32,8 @@ function Command({
 }
 
 function CommandDialog({
-  title = 'Szukaj piosenki',
-  description = 'Wpisz tytuł albo wykonawcę',
+  title,
+  description,
   children,
   className,
   showCloseButton = false,
@@ -43,6 +44,9 @@ function CommandDialog({
   className?: string
   showCloseButton?: boolean
 }) {
+  const t = useT()
+  title ??= t.palette.title
+  description ??= t.palette.shortDescription
   return (
     <Dialog {...props}>
       <DialogHeader className="sr-only">

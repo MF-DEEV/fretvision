@@ -18,7 +18,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { counted, plural, splitDuration } from '../progress/format'
+import { useT } from '../i18n'
+import { splitDuration } from '../progress/format'
 import { TEMPO_MIN } from './keys'
 import type { ShownSummary } from './useSession'
 
@@ -116,40 +117,28 @@ function SummaryBody({
   onSlower: () => void
   onLoopBar: (bar: number) => void
 }) {
+  const t = useT()
   const { summary: s, ms, tempo, loop } = shown
   const time = splitDuration(ms)
   const measured = s.accuracy !== null
-  const where = loop
-    ? loop.first === loop.last
-      ? `takt ${loop.first}`
-      : `takty ${loop.first}–${loop.last}`
-    : null
+  const where = loop ? t.units.barRange(loop.first, loop.last) : null
 
   let note: string
-  if (s.listened === 0)
-    note =
-      'Mikrofon był wyłączony, więc nie mam z czego policzyć trafności. Włącz go przy następnym podejściu.'
-  else if (!measured)
-    note =
-      'Mikrofon nie usłyszał żadnej nuty, którą dałoby się ocenić. Zagraj głośniej albo usiądź bliżej mikrofonu.'
+  if (s.listened === 0) note = t.summary.micOff
+  else if (!measured) note = t.summary.nothingHeard
   else
-    note = `Ocenione ${s.judged} z ${counted(s.visits, 'uderzenia', 'uderzeń', 'uderzeń')}: ${s.byMic} ze słuchu${
-      s.byFingers ? `, ${s.byFingers} z kamery` : ''
-    }.${
-      s.judged < s.visits
-        ? ' Reszta przeszła bez oceny i nie liczy się do wyniku.'
-        : ''
+    note = `${t.summary.judged(s.judged, s.visits, s.byMic, s.byFingers)}${
+      s.judged < s.visits ? t.summary.rest : ''
     }`
 
   return (
     <>
       <DialogHeader>
         <DialogTitle className="text-lg">
-          {shown.end === 'song' ? 'Piosenka zagrana' : 'Pętla zagrana'}
+          {shown.end === 'song' ? t.summary.song : t.summary.loop}
         </DialogTitle>
         <DialogDescription>
-          {songName}
-          {where ? `, ${where}` : ''}, tempo {tempo}%
+          {t.summary.where(songName, where, tempo)}
         </DialogDescription>
       </DialogHeader>
 
@@ -157,7 +146,7 @@ function SummaryBody({
         <Stat
           index={0}
           icon={<Clock01 size={14} />}
-          label="Czas"
+          label={t.summary.time}
           testId="summary-time"
         >
           {time.min > 0 && (
@@ -172,7 +161,7 @@ function SummaryBody({
         <Stat
           index={1}
           icon={<Target01 size={14} />}
-          label="Trafność"
+          label={t.summary.accuracy}
           testId="summary-accuracy"
         >
           {measured ? (
@@ -182,21 +171,21 @@ function SummaryBody({
             </>
           ) : (
             <span className="font-sans text-base font-normal text-muted-foreground">
-              brak
+              {t.summary.none}
             </span>
           )}
         </Stat>
         <Stat
           index={2}
           icon={<Flame size={14} />}
-          label="Najdłuższa seria"
+          label={t.summary.streak}
           testId="summary-streak"
         >
           {measured ? (
             <Count n={s.streak} index={2} />
           ) : (
             <span className="font-sans text-base font-normal text-muted-foreground">
-              brak
+              {t.summary.none}
             </span>
           )}
         </Stat>
@@ -215,7 +204,7 @@ function SummaryBody({
           className="flex flex-col gap-2"
         >
           <h3 id="hardest-title" className="m-0 label-mono">
-            Najtrudniejsze takty
+            {t.summary.hardest}
           </h3>
           {s.hardest.length ? (
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -233,20 +222,22 @@ function SummaryBody({
                         onClick={() => onLoopBar(b.bar)}
                         data-testid="hard-bar"
                         data-bar={b.bar}
-                        aria-label={`Zapętl takt ${b.bar}: ${counted(b.misses, 'pomyłka', 'pomyłki', 'pomyłek')} na ${b.judged}`}
+                        aria-label={t.summary.loopBar(
+                          b.bar,
+                          b.misses,
+                          b.judged,
+                        )}
                         className="group flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border border-line px-3 text-left text-sm transition-colors duration-(--dur-micro) hover:border-line-strong hover:bg-raised"
                       >
                         <span className="font-mono text-foreground tabular-nums">
-                          Takt {b.bar}
+                          {t.summary.bar(b.bar)}
                         </span>
                         <span className="flex-1 font-mono text-xs text-muted-foreground tabular-nums">
-                          {b.misses}{' '}
-                          {plural(b.misses, 'pomyłka', 'pomyłki', 'pomyłek')} na{' '}
-                          {b.judged}
+                          {t.summary.misses(b.misses, b.judged)}
                         </span>
                         <span className="flex items-center gap-1.5 text-xs text-subtle transition-colors duration-(--dur-micro) group-hover:text-foreground">
                           <Repeat size={14} />
-                          Zapętl
+                          {t.summary.loopIt}
                         </span>
                       </Press>
                     </AnimateIcon>
@@ -256,7 +247,7 @@ function SummaryBody({
             </ul>
           ) : (
             <p className="m-0 text-sm text-muted-foreground">
-              Ani jednej pomyłki w ocenionych taktach.
+              {t.summary.clean}
             </p>
           )}
         </section>
@@ -271,13 +262,13 @@ function SummaryBody({
             data-testid="summary-slower"
           >
             <Gauge size={18} />
-            Wolniej o 10%
+            {t.summary.slower}
           </Button>
         </AnimateIcon>
         <AnimateIcon animateOnHover asChild>
           <Button onClick={onAgain} autoFocus data-testid="summary-again">
             <RotateCcw size={18} />
-            Jeszcze raz
+            {t.summary.again}
           </Button>
         </AnimateIcon>
       </DialogFooter>

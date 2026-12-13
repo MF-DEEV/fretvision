@@ -1,3 +1,5 @@
+import type { Messages } from '../i18n'
+
 export type CameraInfo = { deviceId: string; label: string }
 
 // Desk View is a cropped top-down view, never the right default
@@ -29,16 +31,16 @@ export function rms(samples: Float32Array): number {
   return Math.sqrt(sum / samples.length)
 }
 
-export function mediaErrorMessage(err: unknown): string {
+export function mediaErrorMessage(err: unknown, t: Messages): string {
   const name = err instanceof DOMException ? err.name : ''
   switch (name) {
     case 'NotAllowedError':
-      return 'Brak zgody na dostęp. Zezwól w ustawieniach przeglądarki i odśwież.'
+      return t.media.denied
     case 'NotFoundError':
     case 'OverconstrainedError':
-      return 'Nie znaleziono urządzenia.'
+      return t.media.notFound
     case 'NotReadableError':
-      return 'Urządzenie jest zajęte przez inną aplikację.'
+      return t.media.busy
     default:
       return err instanceof Error ? err.message : String(err)
   }

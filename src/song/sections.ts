@@ -1,4 +1,5 @@
 // Parts of a song for the side panel: the tab's \section markers, or groups of bars
+import type { Messages } from '../i18n'
 import type { Song } from './score'
 
 export type SongSection = {
@@ -12,6 +13,7 @@ export const BARS_PER_GROUP = 4
 
 export function songSections(
   song: Song,
+  t: Messages, // names the parts the tab leaves unnamed
   group = BARS_PER_GROUP,
 ): SongSection[] {
   const total = song.bars
@@ -22,7 +24,7 @@ export function songSections(
     if (marks[0].bar > 1)
       out.push({
         id: 's1',
-        name: 'Początek',
+        name: t.sections.start,
         first: 1,
         last: marks[0].bar - 1,
       })
@@ -41,7 +43,7 @@ export function songSections(
     const last = Math.min(total, first + group - 1)
     out.push({
       id: `s${first}`,
-      name: first === last ? `Takt ${first}` : `Takty ${first}–${last}`,
+      name: t.sections.bars(first, last),
       first,
       last,
     })

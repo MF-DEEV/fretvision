@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { cn } from '@/lib/utils'
 import { BrandMark } from '../app/BrandMark'
+import { useT } from '../i18n'
 import type { Step } from './bootSteps'
 
 const IN = { duration: 0.26, ease: [0.23, 1, 0.32, 1] as const }
@@ -17,6 +18,7 @@ export function PracticeBoot({
   steps: Step[]
   onDone: () => void
 }) {
+  const t = useT()
   const settled = steps.every((s) => s.state !== 'busy' && s.state !== 'wait')
   const failed = steps.some((s) => s.state === 'fail' && s.id === 'camera')
   const [gone, setGone] = useState(false)
@@ -42,7 +44,7 @@ export function PracticeBoot({
           className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-black/55 p-4"
         >
           <motion.section
-            aria-label="Przygotowanie ćwiczenia"
+            aria-label={t.boot.label}
             initial={{ opacity: 0, y: 8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1, transition: IN }}
             exit={{ opacity: 0, scale: 0.98, transition: OUT }}
@@ -52,11 +54,9 @@ export function PracticeBoot({
               <BrandMark small className="size-7" />
               <div className="min-w-0">
                 <h2 className="m-0 text-row leading-tight font-semibold">
-                  Przygotowuję ćwiczenie
+                  {t.boot.title}
                 </h2>
-                <p className="m-0 mt-0.5 text-xs text-subtle">
-                  Za pierwszym razem pobieram modele, potem idzie szybciej.
-                </p>
+                <p className="m-0 mt-0.5 text-xs text-subtle">{t.boot.note}</p>
               </div>
             </header>
             <ol className="m-0 flex list-none flex-col gap-1 p-0">
@@ -65,7 +65,7 @@ export function PracticeBoot({
               ))}
             </ol>
             <p className="sr-only" aria-live="polite">
-              {current ? `${current.label}: ${current.text}` : 'Gotowe'}
+              {current ? `${current.label}: ${current.text}` : t.boot.ready}
             </p>
           </motion.section>
         </motion.div>

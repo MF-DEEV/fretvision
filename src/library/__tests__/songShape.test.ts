@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { barCount, fretRange, parseShape, songShape } from '../songShape'
+import { en } from '../../i18n/en'
+import { pl } from '../../i18n/pl'
+import { fretRange, parseShape, songShape } from '../songShape'
 
 const romanza = `\\title "Romanza (intro)"
 \\artist "tradycyjna"
@@ -56,19 +58,30 @@ describe('songShape', () => {
   })
 })
 
-describe('barCount', () => {
+describe('bar count', () => {
   it('declines the Polish word for bar', () => {
-    expect(barCount(1)).toBe('1 takt')
-    expect(barCount(3)).toBe('3 takty')
-    expect(barCount(8)).toBe('8 taktów')
-    expect(barCount(12)).toBe('12 taktów')
-    expect(barCount(22)).toBe('22 takty')
+    expect(pl.units.bars(1)).toBe('1 takt')
+    expect(pl.units.bars(3)).toBe('3 takty')
+    expect(pl.units.bars(8)).toBe('8 taktów')
+    expect(pl.units.bars(12)).toBe('12 taktów')
+    expect(pl.units.bars(22)).toBe('22 takty')
+  })
+  it('has two forms in English', () => {
+    expect(en.units.bars(1)).toBe('1 bar')
+    expect(en.units.bars(3)).toBe('3 bars')
+    expect(en.units.bars(22)).toBe('22 bars')
   })
 })
 
 describe('fretRange', () => {
-  it('names the frets a song spans', () => {
-    expect(fretRange(songShape(romanza)!)).toBe('progi 0–12')
-    expect(fretRange(songShape('.\n5.1 5.2')!)).toBe('próg 5')
+  it('finds the frets a song spans and names them', () => {
+    const romanzaFrets = fretRange(songShape(romanza)!)
+    expect(romanzaFrets).toEqual([0, 12])
+    expect(pl.units.frets(...romanzaFrets)).toBe('progi 0–12')
+    expect(en.units.frets(...romanzaFrets)).toBe('frets 0–12')
+    const one = fretRange(songShape('.\n5.1 5.2')!)
+    expect(one).toEqual([5, 5])
+    expect(pl.units.frets(...one)).toBe('próg 5')
+    expect(en.units.frets(...one)).toBe('fret 5')
   })
 })

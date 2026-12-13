@@ -1,6 +1,7 @@
 // The guitar's tuning for the sound check: stored on this device, standard by default,
 // and measured from the open strings with a short calibration
 import type { HeardPitch } from '../audio/detector'
+import type { Messages } from '../i18n'
 import { STANDARD_TUNING } from '../audio/pitch'
 import {
   measuredMidi,
@@ -55,34 +56,16 @@ export const stringNames = (t: Tuning) =>
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`)
 
-// "Standardowy" or "+4 półtony, +14 centów"
-export function tuningSummary(t: Tuning): string {
-  if (isStandard(t)) return 'Standardowy'
+// "Standardowy" or "+4 półtony, +14 centów"; "Standard" or "+4 semitones, +14 cents"
+export function tuningSummary(t: Tuning, words: Messages): string {
+  if (isStandard(t)) return words.tuning.standard
   const s = commonShift(t)
   const parts: string[] = []
   if (s === null) parts.push(stringNames(t))
-  else if (s !== 0)
-    parts.push(`${signed(s)} ${plural(s, 'półton', 'półtony', 'półtonów')}`)
+  else if (s !== 0) parts.push(`${signed(s)} ${words.units.semitoneWord(s)}`)
   if (t.cents !== 0)
-    parts.push(
-      `${signed(t.cents)} ${plural(t.cents, 'cent', 'centy', 'centów')}`,
-    )
-  return parts.join(', ') || 'Standardowy'
-}
-
-// "o 4 półtony wyżej", "o 1 półton niżej"
-export function shiftPhrase(semitones: number): string {
-  const n = Math.abs(semitones)
-  const unit = plural(n, 'półton', 'półtony', 'półtonów')
-  return `o ${n} ${unit} ${semitones > 0 ? 'wyżej' : 'niżej'}`
-}
-
-function plural(n: number, one: string, few: string, many: string): string {
-  const a = Math.abs(n)
-  if (a === 1) return one
-  const last = a % 10
-  const teen = a % 100 >= 12 && a % 100 <= 14
-  return last >= 2 && last <= 4 && !teen ? few : many
+    parts.push(`${signed(t.cents)} ${words.units.centWord(t.cents)}`)
+  return parts.join(', ') || words.tuning.standard
 }
 
 // Collects what the microphone hears while the player plucks or strums the open

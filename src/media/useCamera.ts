@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { getT } from '../i18n'
 import { type CameraInfo, mediaErrorMessage, pickCamera } from './devices'
 import { loadString, saveString } from './storage'
 
@@ -16,7 +17,7 @@ export async function listCameras(): Promise<CameraInfo[]> {
     .filter((d) => d.kind === 'videoinput' && d.deviceId)
     .map((d, i) => ({
       deviceId: d.deviceId,
-      label: d.label || `Kamera ${i + 1}`,
+      label: d.label || getT().media.cameraN(i + 1),
     }))
 }
 
@@ -56,7 +57,7 @@ export function useCamera() {
       ? { status: 'starting' }
       : {
           status: 'error',
-          message: 'Ta przeglądarka nie daje dostępu do kamery.',
+          message: getT().media.noCameraApi,
         },
   )
 
@@ -90,13 +91,16 @@ export function useCamera() {
           if (!cancelled)
             setState({
               status: 'error',
-              message: 'Kamera się rozłączyła. Wybierz ją ponownie.',
+              message: getT().media.cameraLost,
             })
         })
         setState({ status: 'live', stream, settings: track.getSettings() })
       } catch (err) {
         if (!cancelled)
-          setState({ status: 'error', message: mediaErrorMessage(err) })
+          setState({
+            status: 'error',
+            message: mediaErrorMessage(err, getT()),
+          })
       }
     }
 

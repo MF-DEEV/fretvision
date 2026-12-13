@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
+import { useT } from '../i18n'
 import {
   isStandard,
   stringNames,
@@ -49,7 +50,7 @@ import { useCalibration } from '../settings/useCalibration'
 import type { NotesToShow } from '../vision/drawOverlay'
 import { useFretDetection } from '../vision/useFretDetection'
 
-const STEPS = ['Kamera', 'Gryf', 'Mikrofon', 'Gotowe'] as const
+const STEPS = ['camera', 'neck', 'mic', 'done'] as const
 const ENTER = { duration: 0.26, ease: [0.23, 1, 0.32, 1] as const }
 const EXIT = { duration: 0.14, ease: [0.4, 0, 1, 1] as const }
 
@@ -64,6 +65,7 @@ type Outcome = {
 // stuck without a camera or a microphone.
 export default function WelcomePage() {
   const navigate = useNavigate()
+  const t = useT()
   const [step, setStep] = useState(0)
   const [dir, setDir] = useState(1)
   const [outcome, setOutcome] = useState<Outcome>({
@@ -117,6 +119,7 @@ export default function WelcomePage() {
   const pct = ((step + 1) / STEPS.length) * 100
   return (
     <div className="relative flex h-svh flex-col items-center bg-background px-4 py-4 sm:pt-[8vh] sm:pb-8">
+      <title>{`${t.wizard.title}${t.common.appSuffix}`}</title>
       <FretLines />
       <main
         aria-labelledby="wizard-title"
@@ -126,7 +129,7 @@ export default function WelcomePage() {
       >
         <ProgressRoot
           value={pct}
-          aria-label={`Krok ${step + 1} z ${STEPS.length}`}
+          aria-label={t.wizard.step(step + 1, STEPS.length)}
           className="h-0.5 w-full shrink-0 overflow-hidden bg-line"
         >
           <ProgressIndicator
@@ -138,7 +141,7 @@ export default function WelcomePage() {
         <header className="flex shrink-0 items-start gap-3 px-5 pt-5 sm:px-6">
           <div className="min-w-0 flex-1">
             <p className="m-0 font-mono text-xs text-subtle tabular-nums">
-              Krok {step + 1} z {STEPS.length}
+              {t.wizard.step(step + 1, STEPS.length)}
             </p>
             <h1
               id="wizard-title"
@@ -146,14 +149,14 @@ export default function WelcomePage() {
               tabIndex={-1}
               className="m-0 mt-1 text-xl font-semibold tracking-tight"
             >
-              {TITLES[step]}
+              {t.wizard.titles[step]}
             </h1>
           </div>
           <AnimateIcon animateOnHover asChild>
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Zamknij kreator"
+              aria-label={t.wizard.close}
               onClick={finish}
               data-testid="wizard-close"
             >
@@ -200,7 +203,7 @@ export default function WelcomePage() {
                 data-testid="wizard-back"
               >
                 <ArrowLeft01 size={18} />
-                Wstecz
+                {t.common.back}
               </Button>
             </AnimateIcon>
           )}
@@ -211,7 +214,7 @@ export default function WelcomePage() {
                 onClick={() => go(step + 1)}
                 data-testid="wizard-skip"
               >
-                Pomiń
+                {t.common.skip}
               </Button>
             )}
             {step < STEPS.length - 1 ? (
@@ -221,14 +224,14 @@ export default function WelcomePage() {
                   disabled={!ready}
                   data-testid="wizard-next"
                 >
-                  Dalej
+                  {t.common.next}
                   <ArrowRight01 size={18} />
                 </Button>
               </AnimateIcon>
             ) : (
               <AnimateIcon animateOnHover asChild>
                 <Button onClick={finish} data-testid="wizard-finish">
-                  Przejdź do biblioteki
+                  {t.wizard.finish}
                   <ArrowRight01 size={18} />
                 </Button>
               </AnimateIcon>
@@ -239,13 +242,6 @@ export default function WelcomePage() {
     </div>
   )
 }
-
-const TITLES = [
-  'Kamera',
-  'Pokaż cały gryf w kadrze',
-  'Mikrofon i strój',
-  'Gotowe',
-] as const
 
 // quiet fret wires behind the card, spaced like a real neck (2^(-n/12))
 function FretLines() {
@@ -312,6 +308,7 @@ function CameraSteps({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const t = useT()
   const { mirror, handedness } = useSettings()
   const mirrorRef = useRef(mirror)
   const flipRef = useRef(handedness === 'left')
@@ -335,7 +332,7 @@ function CameraSteps({
     if (video) video.srcObject = live ? state.stream : null
   }, [live, state])
   const label = live
-    ? (cameras.find((c) => c.deviceId === activeId)?.label ?? 'Kamera')
+    ? (cameras.find((c) => c.deviceId === activeId)?.label ?? t.common.camera)
     : null
   useEffect(() => onCamera(label), [label, onCamera])
   useEffect(() => {
@@ -378,7 +375,7 @@ function CameraSteps({
               className="absolute inset-0 grid place-items-center text-sm"
             >
               <ShimmeringText
-                text="Włączam kamerę…"
+                text={t.common.cameraStarting}
                 color="var(--muted)"
                 shimmeringColor="var(--text)"
               />
@@ -413,8 +410,7 @@ function CameraSteps({
             className="flex flex-col gap-3"
           >
             <p className="m-0 text-sm text-muted-foreground">
-              Najlepiej iPhone na statywie, tak żeby widział cały gryf. Wybierz
-              go z listy, jeśli nie włączył się sam.
+              {t.wizard.cameraBody}
             </p>
             <Select
               value={activeId ?? ''}
@@ -423,7 +419,7 @@ function CameraSteps({
             >
               <AnimateIcon animateOnHover asChild>
                 <SelectTrigger
-                  aria-label="Kamera"
+                  aria-label={t.common.camera}
                   className="w-full gap-2"
                   data-testid="wizard-camera"
                 >
@@ -431,7 +427,7 @@ function CameraSteps({
                     size={18}
                     className="shrink-0 text-muted-foreground"
                   />
-                  <SelectValue placeholder="Nie widzę żadnej kamery" />
+                  <SelectValue placeholder={t.common.noCameraFound} />
                 </SelectTrigger>
               </AnimateIcon>
               <SelectContent position="popper">
@@ -444,9 +440,9 @@ function CameraSteps({
             </Select>
             <label className="-mx-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 transition-colors duration-(--dur-micro) select-none hover:bg-raised">
               <span className="flex flex-1 flex-col">
-                <span className="text-sm">Lustro</span>
+                <span className="text-sm">{t.common.mirror}</span>
                 <span className="text-xs text-muted-foreground">
-                  Obraz odbity jak w lustrze, tak się łatwiej ćwiczy.
+                  {t.common.mirrorHint}
                 </span>
               </span>
               <Switch
@@ -458,8 +454,7 @@ function CameraSteps({
             <HandChoice />
             {state.status === 'error' && (
               <p className="m-0 text-sm text-muted-foreground">
-                Bez kamery nadal działa tabulatura, metronom i słuchanie przez
-                mikrofon. Kamerę włączysz później w ustawieniach.
+                {t.wizard.noCamera}
               </p>
             )}
           </motion.div>
@@ -472,8 +467,7 @@ function CameraSteps({
             className="flex flex-col gap-3"
           >
             <p className="m-0 text-sm text-muted-foreground">
-              Od siodełka do 12. progu, razem z obiema krawędziami gryfu. Gdy go
-              znajdę, obrys raz mignie.
+              {t.wizard.neckBody}
             </p>
             <NeckStatus cameraOk={live} detection={detection} found={found} />
           </motion.div>
@@ -492,6 +486,7 @@ function NeckStatus({
   detection: ReturnType<typeof useFretDetection>
   found: boolean
 }) {
+  const t = useT()
   if (found)
     return (
       <StatusLine
@@ -502,16 +497,11 @@ function NeckStatus({
           </span>
         }
       >
-        Gryf złapany. Możesz iść dalej.
+        {t.wizard.neckFound}
       </StatusLine>
     )
   if (!cameraOk)
-    return (
-      <StatusLine testId="wizard-neck">
-        Bez obrazu z kamery nie znajdę gryfu. Pomiń ten krok i wróć do niego
-        później z ustawień.
-      </StatusLine>
-    )
+    return <StatusLine testId="wizard-neck">{t.wizard.neckNoCamera}</StatusLine>
   switch (detection.status) {
     case 'loading':
     case 'off': {
@@ -526,7 +516,7 @@ function NeckStatus({
       return (
         <StatusLine testId="wizard-neck">
           <ShimmeringText
-            text="Ładuję model gryfu…"
+            text={t.common.neckModelLoading}
             color="var(--muted)"
             shimmeringColor="var(--text)"
           />
@@ -540,15 +530,12 @@ function NeckStatus({
     }
     case 'missing':
       return (
-        <StatusLine testId="wizard-neck">
-          Nie ma pliku modelu gryfu (public/models), więc tego kroku nie da się
-          teraz zrobić. Pomiń go.
-        </StatusLine>
+        <StatusLine testId="wizard-neck">{t.wizard.neckMissing}</StatusLine>
       )
     case 'error':
       return (
         <StatusLine testId="wizard-neck">
-          Model gryfu nie ruszył: {detection.message}
+          {t.wizard.neckError(detection.message)}
         </StatusLine>
       )
     case 'running':
@@ -557,8 +544,8 @@ function NeckStatus({
           <ShimmeringText
             text={
               detection.phase === 'unsure'
-                ? 'Prawie mam, potrzymaj gitarę chwilę nieruchomo…'
-                : 'Szukam gryfu…'
+                ? t.wizard.almost
+                : t.common.searchingNeck
             }
             color="var(--muted)"
             shimmeringColor="var(--text)"
@@ -574,6 +561,7 @@ function MicStep({ onTuned }: { onTuned: () => void }) {
   const stream = mic.state.status === 'live' ? mic.state.stream : null
   const cal = useCalibration(stream)
   const tuning = useTuning()
+  const t = useT()
   const { start, calibrating, saved } = cal
   const micStart = mic.start
   // listening for the open strings starts together with the microphone
@@ -587,17 +575,14 @@ function MicStep({ onTuned }: { onTuned: () => void }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-sm text-muted-foreground">
-        Mikrofon słucha, czy nuta naprawdę zabrzmiała. Najpierw zmierzę strój
-        twojej gitary z pustych strun.
-      </p>
+      <p className="m-0 text-sm text-muted-foreground">{t.wizard.micBody}</p>
       <div className="flex items-center gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-lg border border-line text-muted-foreground">
           <Mic size={20} />
         </span>
         <span
           role="meter"
-          aria-label="Poziom mikrofonu"
+          aria-label={t.common.micLevel}
           aria-valuemin={0}
           aria-valuemax={1}
           className="block h-2 flex-1 overflow-hidden rounded-full bg-line-strong"
@@ -618,14 +603,14 @@ function MicStep({ onTuned }: { onTuned: () => void }) {
             data-testid="wizard-mic"
           >
             <Mic size={18} />
-            Włącz mikrofon
+            {t.common.micOn}
           </Button>
         </AnimateIcon>
       )}
       {mic.state.status === 'starting' && (
         <StatusLine>
           <ShimmeringText
-            text="Włączam mikrofon…"
+            text={t.wizard.micStarting}
             color="var(--muted)"
             shimmeringColor="var(--text)"
           />
@@ -633,20 +618,14 @@ function MicStep({ onTuned }: { onTuned: () => void }) {
       )}
       {mic.state.status === 'error' && (
         <div className="flex flex-col gap-2" role="alert">
-          <p className="m-0 text-sm">Mikrofon: {mic.state.message}</p>
-          <p className="m-0 text-sm text-muted-foreground">
-            Bez mikrofonu kropki dalej pokażą, co zagrać, tylko nie sprawdzę
-            dźwięku. Możesz pominąć ten krok.
-          </p>
+          <p className="m-0 text-sm">{t.common.micError(mic.state.message)}</p>
+          <p className="m-0 text-sm text-muted-foreground">{t.wizard.noMic}</p>
         </div>
       )}
 
       {stream && calibrating && (
         <div className="flex flex-col gap-3" data-testid="wizard-calibrating">
-          <p className="m-0 text-sm">
-            Zagraj pustą strunę E, tę najgrubszą, a potem kolejne. Możesz też
-            uderzyć wszystkie naraz.
-          </p>
+          <p className="m-0 text-sm">{t.wizard.calibrateHint}</p>
           <div className="flex items-center gap-3">
             <div className="flex gap-1" aria-hidden="true">
               {Array.from({ length: 6 }, (_, i) => (
@@ -670,7 +649,7 @@ function MicStep({ onTuned }: { onTuned: () => void }) {
             </span>
             {calibrating.strings === 0 && (
               <ShimmeringText
-                text="Słucham…"
+                text={t.common.listening}
                 className="text-xs"
                 color="var(--subtle)"
                 shimmeringColor="var(--text)"
@@ -684,7 +663,7 @@ function MicStep({ onTuned }: { onTuned: () => void }) {
               className="self-start"
               onClick={cal.save}
             >
-              Zapisz to, co już słyszę
+              {t.wizard.saveSoFar}
             </Button>
           )}
         </div>
@@ -699,7 +678,7 @@ function MicStep({ onTuned }: { onTuned: () => void }) {
               </span>
             }
           >
-            Strój zapisany: {tuningSummary(tuning)}
+            {t.wizard.saved(tuningSummary(tuning, t))}
           </StatusLine>
           <p className="m-0 font-mono text-xs text-muted-foreground">
             {stringNames(tuning)}
@@ -710,7 +689,7 @@ function MicStep({ onTuned }: { onTuned: () => void }) {
             className="self-start"
             onClick={start}
           >
-            Zmierz jeszcze raz
+            {t.wizard.again}
           </Button>
         </div>
       )}
@@ -720,40 +699,42 @@ function MicStep({ onTuned }: { onTuned: () => void }) {
 
 function DoneStep({ outcome }: { outcome: Outcome }) {
   const tuning = useTuning()
-  const rows: { label: string; value: string; ok: boolean }[] = [
+  const t = useT()
+  const w = t.wizard
+  const rows: { id: string; label: string; value: string; ok: boolean }[] = [
     {
-      label: 'Kamera',
-      value: outcome.camera ?? 'pominięta, włączysz ją przy ćwiczeniu',
+      id: 'camera',
+      label: w.camera,
+      value: outcome.camera ?? w.cameraSkipped,
       ok: outcome.camera !== null,
     },
     {
-      label: 'Gryf',
-      value: outcome.neck ? 'złapany' : 'jeszcze nie sprawdzony',
+      id: 'neck',
+      label: w.neck,
+      value: outcome.neck ? w.neckOk : w.neckNotYet,
       ok: outcome.neck,
     },
     {
-      label: 'Strój',
+      id: 'tuning',
+      label: w.tuning,
       value: outcome.tuned
-        ? tuningSummary(tuning)
+        ? tuningSummary(tuning, t)
         : isStandard(tuning)
-          ? 'standardowy, bez pomiaru'
-          : `${tuningSummary(tuning)}, zapisany wcześniej`,
+          ? w.tuningDefault
+          : w.tuningEarlier(tuningSummary(tuning, t)),
       ok: outcome.tuned,
     },
   ]
   return (
     <div className="flex flex-col gap-4">
-      <p className="m-0 text-sm text-muted-foreground">
-        Wybierz piosenkę w bibliotece. Wszystko to zmienisz później w
-        ustawieniach.
-      </p>
+      <p className="m-0 text-sm text-muted-foreground">{w.doneBody}</p>
       <ul
         className="m-0 flex list-none flex-col gap-1 p-0"
         data-testid="wizard-summary"
       >
         {rows.map((r, i) => (
           <motion.li
-            key={r.label}
+            key={r.id}
             initial={{ opacity: 0, y: 6 }}
             animate={{
               opacity: 1,

@@ -26,6 +26,7 @@ import {
   SidebarProvider,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import { useT } from '../i18n'
 import { practicePath } from '../library/songs'
 import { SettingsOpenContext } from '../settings/settings-context'
 import { SettingsSheet } from '../settings/SettingsSheet'
@@ -75,12 +76,13 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
   const { state } = useSongs()
   const target = practiceTarget(songsOf(state))
   const { pathname } = useLocation()
+  const t = useT()
   const here = (path: string) => (pathname === path ? 'page' : undefined)
 
   return (
     <Sidebar
       collapsible="icon"
-      aria-label="Nawigacja"
+      aria-label={t.nav.label}
       className="[--brand-ink:var(--sidebar)]"
     >
       <SidebarHeader className="h-16 justify-center border-b border-sidebar-border px-2">
@@ -91,7 +93,7 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
               tooltip="fretvision"
               className="brand-hover gap-3 text-sidebar-foreground hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:p-2.5!"
             >
-              <Link to="/" aria-label="fretvision, biblioteka">
+              <Link to="/" aria-label={t.nav.home}>
                 <BrandMark small className="size-6!" />
                 <Wordmark className="h-[15px] w-auto! group-data-[collapsible=icon]:hidden" />
               </Link>
@@ -105,16 +107,16 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
           <SidebarMenu className="gap-1">
             <SidebarMenuItem>
               {target ? (
-                <NavButton asChild tooltip="Ćwicz">
+                <NavButton asChild tooltip={t.nav.practice}>
                   <Link to={practicePath(target.id)}>
                     <Music3 />
-                    <span>Ćwicz</span>
+                    <span>{t.nav.practice}</span>
                   </Link>
                 </NavButton>
               ) : (
-                <NavButton aria-disabled tooltip="Najpierw dodaj piosenkę">
+                <NavButton aria-disabled tooltip={t.nav.addSongFirst}>
                   <Music3 />
-                  <span>Ćwicz</span>
+                  <span>{t.nav.practice}</span>
                 </NavButton>
               )}
             </SidebarMenuItem>
@@ -122,11 +124,11 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
               <NavButton
                 asChild
                 isActive={pathname === '/'}
-                tooltip="Biblioteka"
+                tooltip={t.nav.library}
               >
                 <Link to="/" aria-current={here('/')}>
                   <LibraryBig />
-                  <span>Biblioteka</span>
+                  <span>{t.nav.library}</span>
                 </Link>
               </NavButton>
             </SidebarMenuItem>
@@ -134,11 +136,11 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
               <NavButton
                 asChild
                 isActive={pathname === '/progress'}
-                tooltip="Postępy"
+                tooltip={t.nav.progress}
               >
                 <Link to="/progress" aria-current={here('/progress')}>
                   <ChartLine />
-                  <span>Postępy</span>
+                  <span>{t.nav.progress}</span>
                 </Link>
               </NavButton>
             </SidebarMenuItem>
@@ -148,18 +150,18 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
 
       <SidebarFooter className="border-t border-sidebar-border p-2">
         <p className="flex items-center gap-1.5 px-2 pt-1 text-xs text-subtle group-data-[collapsible=icon]:hidden">
-          <Kbd>{modKey} K</Kbd> szukaj
-          <Kbd className="ml-2">{modKey} B</Kbd> zwiń
+          <Kbd>{modKey} K</Kbd> {t.nav.search}
+          <Kbd className="ml-2">{modKey} B</Kbd> {t.nav.collapse}
         </p>
         <SidebarMenu>
           <SidebarMenuItem>
             <NavButton
-              tooltip="Ustawienia"
+              tooltip={t.common.settings}
               onClick={onSettings}
               data-testid="sidebar-settings"
             >
               <Settings02 />
-              <span>Ustawienia</span>
+              <span>{t.common.settings}</span>
             </NavButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -174,11 +176,12 @@ function MobileNav() {
   const { state } = useSongs()
   const target = practiceTarget(songsOf(state))
   const { pathname } = useLocation()
+  const t = useT()
   const items = [
     {
       value: 'library',
       to: '/',
-      label: 'Biblioteka',
+      label: t.nav.library,
       icon: <LibraryBig className="size-5" />,
     },
     ...(target
@@ -186,7 +189,7 @@ function MobileNav() {
           {
             value: 'practice',
             to: practicePath(target.id),
-            label: 'Ćwicz',
+            label: t.nav.practice,
             icon: <Music3 className="size-5" />,
           },
         ]
@@ -194,7 +197,7 @@ function MobileNav() {
     {
       value: 'progress',
       to: '/progress',
-      label: 'Postępy',
+      label: t.nav.progress,
       icon: <ChartLine className="size-5" />,
     },
   ]
@@ -202,7 +205,7 @@ function MobileNav() {
   return (
     <BottomNavigation
       value={pathname === '/progress' ? 'progress' : 'library'}
-      aria-label="Nawigacja"
+      aria-label={t.nav.label}
       className="fixed inset-x-0 bottom-3 z-30 mx-auto flex w-fit md:hidden"
     >
       <BottomNavigationHighlight className="absolute inset-1 rounded-xl bg-raised">

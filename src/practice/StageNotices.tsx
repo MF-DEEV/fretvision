@@ -12,7 +12,7 @@ import type { CameraState } from '../media/useCamera'
 import type { MicState } from '../media/useMicLevel'
 import type { DetectionState } from '../vision/useFretDetection'
 import { noteName } from '../audio/pitch'
-import { shiftPhrase } from './tuningSetting'
+import { useT } from '../i18n'
 import type { TuningNote } from './useTuningWatch'
 
 const PILL =
@@ -69,12 +69,6 @@ function useScanning(searching: boolean) {
   return searching && !expired
 }
 
-const PHASE_SPOKEN = {
-  searching: 'Szukam gryfu',
-  locked: 'Gryf złapany',
-  unsure: 'Gryf się wymyka, trzymam ostatnią pozycję',
-} as const
-
 // Messages over the camera image: the stage stays calm, only state changes move
 export function StageNotices({
   camera,
@@ -95,7 +89,7 @@ export function StageNotices({
   mic: MicState
   onRetryCamera: (() => void) | null
   waiting?: boolean // wait mode holds the clock until the beat is played
-  spoken?: string // the latest verdict for screen readers ("Trafione, nuta 5")
+  spoken?: string // the latest verdict for screen readers ("Hit, note 5")
   booting?: boolean // the boot card shows the start-up, so no loading pills
   tuning?: TuningNote | null // the tuning learned from what was played
   onTuningAccept?: () => void
@@ -103,6 +97,7 @@ export function StageNotices({
   onTuningDismiss?: () => void
   onTuningCalibrate?: () => void
 }) {
+  const t = useT()
   const running = detection.status === 'running'
   const searching = running && detection.phase === 'searching'
   const unsure = running && detection.phase === 'unsure'
@@ -112,7 +107,7 @@ export function StageNotices({
   if (detection.status === 'loading' && !booting)
     bottom = (
       <Notice key="loading" id="loading" place="bottom">
-        <ShimmeringText text="Ładuję model gryfu…" {...SHIMMER} />
+        <ShimmeringText text={t.common.neckModelLoading} {...SHIMMER} />
       </Notice>
     )
   else if (detection.status === 'loading') bottom = null
@@ -129,33 +124,33 @@ export function StageNotices({
             <MotionGridCells className="size-1 rounded-full bg-foreground/20 transition-colors duration-150 data-[active=true]:bg-foreground" />
           </MotionGrid>
         )}
-        <ShimmeringText text="Szukam gryfu…" {...SHIMMER} />
+        <ShimmeringText text={t.common.searchingNeck} {...SHIMMER} />
       </Notice>
     )
   else if (detection.status === 'missing')
     bottom = (
       <Notice key="missing" id="missing" place="bottom">
-        Brak modelu gryfu. Wytrenuj go i uruchom ml/export_onnx.py.
+        {t.notices.modelMissing}
       </Notice>
     )
   else if (detection.status === 'error')
     bottom = (
       <Notice key="model-error" id="model-error" place="bottom" role="alert">
-        Model gryfu nie działa: {detection.message}
+        {t.notices.modelError(detection.message)}
       </Notice>
     )
   else if (mic.status === 'error')
     bottom = (
       <Notice key="mic-error" id="mic-error" place="bottom" role="alert">
-        Mikrofon: {mic.message}
+        {t.common.micError(mic.message)}
       </Notice>
     )
   else if (waiting)
     bottom = (
       <Notice key="waiting" id="waiting" place="bottom">
-        <span data-testid="waiting">Czekam, aż zagrasz</span>
+        <span data-testid="waiting">{t.notices.waiting}</span>
         <span className="flex items-center gap-1.5 text-muted-foreground">
-          albo naciśnij <Kbd className="font-mono">Enter</Kbd>
+          {t.notices.orPress} <Kbd className="font-mono">Enter</Kbd>
         </span>
       </Notice>
     )
@@ -167,7 +162,7 @@ export function StageNotices({
           {tuning?.kind === 'applied' && (
             <Notice key="tuning-applied" id="tuning-applied" place="top">
               <span data-testid="tuning-learned">
-                Gitara brzmi {shiftPhrase(tuning.semitones)}, strój dopasowany
+                {t.notices.tuningApplied(t.tuning.shift(tuning.semitones))}
               </span>
               <Button
                 variant="ghost"
@@ -175,14 +170,14 @@ export function StageNotices({
                 onClick={onTuningUndo}
                 data-testid="tuning-undo"
               >
-                Cofnij
+                {t.notices.undo}
               </Button>
             </Notice>
           )}
           {tuning?.kind === 'ask' && (
             <Notice key="tuning-ask" id="tuning-ask" place="top">
               <span data-testid="tuning-ask">
-                Nuty brzmią {shiftPhrase(tuning.semitones)}. Dopasować strój?
+                {t.notices.tuningAsk(t.tuning.shift(tuning.semitones))}
               </span>
               <span className="flex gap-1">
                 <Button
@@ -190,10 +185,10 @@ export function StageNotices({
                   onClick={onTuningAccept}
                   data-testid="tuning-accept"
                 >
-                  Dopasuj
+                  {t.notices.adjust}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={onTuningDismiss}>
-                  Nie
+                  {t.common.no}
                 </Button>
               </span>
             </Notice>
@@ -201,8 +196,10 @@ export function StageNotices({
           {tuning?.kind === 'tune' && (
             <Notice key="tuning-tune" id="tuning-tune" place="top">
               <span data-testid="tuning-tune">
-                Słyszę {noteName(tuning.heard)} zamiast{' '}
-                {noteName(tuning.expected)}. Inny strój gitary?
+                {t.notices.tuningTune(
+                  noteName(tuning.heard),
+                  noteName(tuning.expected),
+                )}
               </span>
               <span className="flex gap-1">
                 <Button
@@ -210,17 +207,17 @@ export function StageNotices({
                   onClick={onTuningCalibrate}
                   data-testid="tuning-calibrate"
                 >
-                  Dostrój
+                  {t.notices.calibrate}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={onTuningDismiss}>
-                  Nie
+                  {t.common.no}
                 </Button>
               </span>
             </Notice>
           )}
           {!tuning && unsure && (
             <Notice key="unsure" id="unsure" place="top">
-              Za szybko, trzymam ostatnią pozycję
+              {t.notices.tooFast}
             </Notice>
           )}
         </AnimatePresence>
@@ -229,7 +226,7 @@ export function StageNotices({
       <AnimatePresence>
         {camera.status === 'starting' && !booting && (
           <Notice key="camera-starting" id="camera-starting" place="center">
-            <ShimmeringText text="Włączam kamerę…" {...SHIMMER} />
+            <ShimmeringText text={t.common.cameraStarting} {...SHIMMER} />
           </Notice>
         )}
         {camera.status === 'error' && (
@@ -244,7 +241,7 @@ export function StageNotices({
             <p className="m-0">{camera.message}</p>
             {onRetryCamera && (
               <Button variant="outline" onClick={onRetryCamera}>
-                Spróbuj ponownie
+                {t.common.retry}
               </Button>
             )}
           </motion.div>
@@ -256,7 +253,13 @@ export function StageNotices({
       </div>
 
       <p className="sr-only" aria-live="polite">
-        {running ? PHASE_SPOKEN[detection.phase] : ''}
+        {running
+          ? {
+              searching: t.notices.spokenSearching,
+              locked: t.notices.spokenLocked,
+              unsure: t.notices.spokenUnsure,
+            }[detection.phase]
+          : ''}
       </p>
       <p className="sr-only" aria-live="polite" data-testid="spoken-verdict">
         {spoken}

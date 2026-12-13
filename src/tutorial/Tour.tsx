@@ -11,6 +11,7 @@ import { Dialog } from 'radix-ui'
 import { AnimateIcon } from '@animate-ui/react/icons'
 import { RotateCcw } from '@/components/animate-ui/icons/hugeicons/rotate-ccw'
 import { Button } from '@/components/ui/button'
+import { useT } from '../i18n'
 import type { Fingered } from '../song/fingering'
 import { describeBeat } from './describe'
 import { NeckSample } from './NeckSample'
@@ -22,7 +23,7 @@ import {
   unionRect,
 } from './placement'
 import { beatSample, TOUR_SAMPLES, type Sample } from './samples'
-import { stepBody, TOUR_STEPS, type TourStep } from './steps'
+import { stepText, TOUR_STEPS, type TourStep } from './steps'
 
 const EASE = [0.23, 1, 0.32, 1] as const
 const CARD_W = 360
@@ -110,6 +111,7 @@ export function Tour(props: TourProps) {
 }
 
 function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
+  const t = useT()
   const reduce = useReducedMotion()
   const [index, setIndex] = useState(0)
   const [replay, setReplay] = useState(0)
@@ -135,8 +137,12 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
     return () => ro.disconnect()
   }, [cardEl])
 
-  const firstText = useMemo(() => describeBeat(firstBeat.now), [firstBeat])
-  const body = stepBody(step, { target, firstBeat: firstText })
+  const firstText = useMemo(
+    () => describeBeat(firstBeat.now, t),
+    [firstBeat, t],
+  )
+  const text = stepText(step, t, { target, firstBeat: firstText })
+  const body = text.body
   const sample: Sample | null = useMemo(() => {
     if (step.sample === 'first')
       return beatSample(firstBeat.now, firstBeat.next)
@@ -152,7 +158,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
   // a new step is read out (not the first: the dialog itself is); the focus stays on
   // the button that moved it, or goes to the main one when that button is gone
   const spoken = moved
-    ? `Krok ${index + 1} z ${TOUR_STEPS.length}. ${step.title}. ${body}`
+    ? t.tour.spoken(index + 1, TOUR_STEPS.length, text.title, body)
     : ''
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
@@ -244,7 +250,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
               </span>
               <div className="flex flex-col gap-3 p-4">
                 <div className="flex h-5 items-center justify-between">
-                  <span className="label-mono">Samouczek</span>
+                  <span className="label-mono">{t.tour.label}</span>
                   <span
                     className="font-mono text-xs text-subtle tabular-nums"
                     data-testid="tour-count"
@@ -266,7 +272,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                           sample={sample}
                           height={narrow ? 84 : 104}
                           replay={replay}
-                          label={`Przykład: ${step.title}`}
+                          label={t.tour.example(text.title)}
                           className="overflow-hidden rounded-[10px] border border-line bg-black"
                         />
                         {sample.duration > 0 && !reduce && (
@@ -274,7 +280,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                             <Button
                               variant="ghost"
                               size="icon"
-                              aria-label="Pokaż jeszcze raz"
+                              aria-label={t.tour.replay}
                               data-testid="tour-replay"
                               className="absolute top-0 right-0 rounded-[10px] bg-black/60"
                               onClick={() => setReplay((r) => r + 1)}
@@ -287,11 +293,11 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                     )}
                     <div className="flex flex-col gap-1.5">
                       <Dialog.Title className="m-0 text-row font-semibold tracking-[-0.01em] text-balance">
-                        {step.title}
+                        {text.title}
                       </Dialog.Title>
                       <Dialog.Description className="m-0 text-meta text-pretty text-muted-foreground">
                         {body}
-                        {reduce && step.still ? ` ${step.still}` : ''}
+                        {reduce && text.still ? ` ${text.still}` : ''}
                       </Dialog.Description>
                     </div>
                     {step.action === 'wait-on' && (
@@ -307,7 +313,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                           primaryRef.current?.focus()
                         }}
                       >
-                        {waitMode ? 'Włączone' : 'Włącz „Czekaj na mnie”'}
+                        {waitMode ? t.tour.waitIsOn : t.tour.waitOn}
                       </Button>
                     )}
                   </motion.div>
@@ -320,7 +326,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                       data-testid="tour-back"
                       onClick={() => go(index - 1)}
                     >
-                      Wstecz
+                      {t.common.back}
                     </Button>
                   ) : (
                     <Button
@@ -329,7 +335,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                       data-testid="tour-skip"
                       onClick={() => onEnd('skip')}
                     >
-                      Pomiń
+                      {t.common.skip}
                     </Button>
                   )}
                   <div className="ml-auto flex items-center gap-2">
@@ -339,7 +345,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                         data-testid="tour-back"
                         onClick={() => go(index - 1)}
                       >
-                        Wstecz
+                        {t.common.back}
                       </Button>
                     )}
                     {last ? (
@@ -349,14 +355,14 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                           data-testid="tour-done"
                           onClick={() => onEnd('done')}
                         >
-                          Nie teraz
+                          {t.tour.notNow}
                         </Button>
                         <Button
                           ref={primaryRef}
                           data-testid="tour-try"
                           onClick={() => onEnd('try')}
                         >
-                          Spróbuj
+                          {t.tour.try}
                         </Button>
                       </>
                     ) : (
@@ -365,7 +371,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                         data-testid="tour-next"
                         onClick={() => go(index + 1)}
                       >
-                        Dalej
+                        {t.common.next}
                       </Button>
                     )}
                   </div>

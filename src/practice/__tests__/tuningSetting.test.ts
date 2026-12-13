@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { shiftedTuning, STANDARD } from '../../audio/tuning'
+import { en } from '../../i18n/en'
+import { pl } from '../../i18n/pl'
 import {
   parseTuning,
   serializeTuning,
@@ -23,14 +25,33 @@ describe('stored tuning', () => {
     )
   })
   it('describes it in a few words', () => {
-    expect(tuningSummary(STANDARD)).toBe('Standardowy')
-    expect(tuningSummary(shiftedTuning(4, 14))).toBe('+4 półtony, +14 centów')
-    expect(tuningSummary(shiftedTuning(0, -3))).toBe('-3 centy')
-    expect(tuningSummary(shiftedTuning(-1))).toBe('-1 półton')
-    expect(tuningSummary(shiftedTuning(5))).toBe('+5 półtonów')
+    expect(tuningSummary(STANDARD, pl)).toBe('Standardowy')
+    expect(tuningSummary(shiftedTuning(4, 14), pl)).toBe(
+      '+4 półtony, +14 centów',
+    )
+    expect(tuningSummary(shiftedTuning(0, -3), pl)).toBe('-3 centy')
+    expect(tuningSummary(shiftedTuning(-1), pl)).toBe('-1 półton')
+    expect(tuningSummary(shiftedTuning(5), pl)).toBe('+5 półtonów')
     const dropD = { open: [64, 59, 55, 50, 45, 38], cents: 0 }
-    expect(tuningSummary(dropD)).toBe('D A D G B E')
+    expect(tuningSummary(dropD, pl)).toBe('D A D G B E')
     expect(stringNames(STANDARD)).toBe('E A D G B E')
+  })
+  it('describes it in English too', () => {
+    expect(tuningSummary(STANDARD, en)).toBe('Standard')
+    expect(tuningSummary(shiftedTuning(4, 14), en)).toBe(
+      '+4 semitones, +14 cents',
+    )
+    expect(tuningSummary(shiftedTuning(0, -1), en)).toBe('-1 cent')
+    expect(tuningSummary(shiftedTuning(-1), en)).toBe('-1 semitone')
+    const dropD = { open: [64, 59, 55, 50, 45, 38], cents: 0 }
+    expect(tuningSummary(dropD, en)).toBe('D A D G B E')
+  })
+  it('says how far off the guitar sounds', () => {
+    expect(pl.tuning.shift(4)).toBe('o 4 półtony wyżej')
+    expect(pl.tuning.shift(-1)).toBe('o 1 półton niżej')
+    expect(pl.tuning.shift(5)).toBe('o 5 półtonów wyżej')
+    expect(en.tuning.shift(4)).toBe('4 semitones higher')
+    expect(en.tuning.shift(-1)).toBe('1 semitone lower')
   })
 })
 

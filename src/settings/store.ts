@@ -2,6 +2,7 @@
 // shared by every screen through a tiny external store
 import { useSyncExternalStore } from 'react'
 import { STANDARD, type Tuning } from '../audio/tuning'
+import { isLang, type Lang } from '../i18n/lang'
 import { loadString, saveString } from '../media/storage'
 import {
   parseTuning,
@@ -53,6 +54,10 @@ export type Settings = {
   mirror: boolean
   overlay: OverlaySettings
   handedness: Handedness
+  // the interface language picked in the settings; absent: the browser's language
+  // decides (pl* Polish, anything else English). Added without a version bump: older
+  // objects simply have no choice yet, and older code ignores the field.
+  lang?: Lang
 }
 
 export const SETTINGS_KEY = 'fretvision.settings'
@@ -105,6 +110,7 @@ export function parseSettings(
       strings: bool(o.strings, def.strings),
     },
     handedness: d.handedness === 'left' ? 'left' : 'right',
+    ...(isLang(d.lang) ? { lang: d.lang } : {}),
   }
 }
 

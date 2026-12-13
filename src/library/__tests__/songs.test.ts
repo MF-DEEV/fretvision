@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { en } from '../../i18n/en'
+import { pl } from '../../i18n/pl'
 import {
   parsePinned,
   parseSongList,
   practicePath,
   sharedTitleName,
   songApiPath,
-  songCount,
   splitPinned,
   toEntry,
   togglePinned,
@@ -123,8 +124,9 @@ describe('pinned', () => {
   })
 })
 
-describe('songCount', () => {
+describe('song count', () => {
   it('uses the right Polish plural', () => {
+    const songCount = pl.library.songs
     expect(songCount(0)).toBe('0 piosenek')
     expect(songCount(1)).toBe('1 piosenka')
     expect(songCount(2)).toBe('2 piosenki')
@@ -133,5 +135,11 @@ describe('songCount', () => {
     expect(songCount(12)).toBe('12 piosenek')
     expect(songCount(22)).toBe('22 piosenki')
     expect(songCount(112)).toBe('112 piosenek')
+  })
+  it('uses the right English plural', () => {
+    expect(en.library.songs(0)).toBe('0 songs')
+    expect(en.library.songs(1)).toBe('1 song')
+    expect(en.library.songs(2)).toBe('2 songs')
+    expect(en.library.songs(21)).toBe('21 songs')
   })
 })

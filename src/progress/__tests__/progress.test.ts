@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { dayLabel, plural, shortDuration, splitDuration } from '../format'
+import { en } from '../../i18n/en'
+import { pl } from '../../i18n/pl'
+import { dayLabel, shortDuration, splitDuration } from '../format'
 import {
   addSession,
   emptyProgress,
@@ -178,31 +180,42 @@ describe('progress: storage and versions', () => {
 })
 
 describe('format', () => {
-  it('declines Polish counts', () => {
-    expect(plural(1, 'sesja', 'sesje', 'sesji')).toBe('sesja')
-    expect(plural(3, 'sesja', 'sesje', 'sesji')).toBe('sesje')
-    expect(plural(5, 'sesja', 'sesje', 'sesji')).toBe('sesji')
-    expect(plural(12, 'sesja', 'sesje', 'sesji')).toBe('sesji')
-    expect(plural(22, 'sesja', 'sesje', 'sesji')).toBe('sesje')
-    expect(plural(0, 'sesja', 'sesje', 'sesji')).toBe('sesji')
+  it('counts sessions in both languages', () => {
+    expect(pl.units.sessions(1)).toBe('1 sesja')
+    expect(pl.units.sessions(3)).toBe('3 sesje')
+    expect(pl.units.sessions(5)).toBe('5 sesji')
+    expect(pl.units.sessions(12)).toBe('12 sesji')
+    expect(pl.units.sessions(22)).toBe('22 sesje')
+    expect(pl.units.sessions(0)).toBe('0 sesji')
+    expect(en.units.sessions(1)).toBe('1 session')
+    expect(en.units.sessions(0)).toBe('0 sessions')
+    expect(en.units.sessions(22)).toBe('22 sessions')
   })
 
   it('writes durations', () => {
     expect(splitDuration(125_400)).toEqual({ min: 2, sec: 5 })
-    expect(shortDuration(45_000)).toBe('45 s')
-    expect(shortDuration(180_000)).toBe('3 min')
-    expect(shortDuration(80 * 60_000)).toBe('1 godz. 20 min')
-    expect(shortDuration(120 * 60_000)).toBe('2 godz.')
+    expect(shortDuration(45_000, pl)).toBe('45 s')
+    expect(shortDuration(180_000, pl)).toBe('3 min')
+    expect(shortDuration(80 * 60_000, pl)).toBe('1 godz. 20 min')
+    expect(shortDuration(120 * 60_000, pl)).toBe('2 godz.')
+    expect(shortDuration(45_000, en)).toBe('45 s')
+    expect(shortDuration(80 * 60_000, en)).toBe('1 h 20 min')
+    expect(shortDuration(120 * 60_000, en)).toBe('2 h')
   })
 
   it('names days', () => {
     const now = new Date(2026, 11, 12, 18, 0).getTime()
-    expect(dayLabel(new Date(2026, 11, 12, 9, 0).getTime(), now)).toBe('dziś')
-    expect(dayLabel(new Date(2026, 11, 11, 23, 0).getTime(), now)).toBe(
-      'wczoraj',
-    )
-    expect(dayLabel(new Date(2026, 11, 9).getTime(), now)).toBe('3 dni temu')
-    expect(dayLabel(new Date(2026, 10, 2).getTime(), now)).toBe('2 lis')
-    expect(dayLabel(new Date(2025, 10, 2).getTime(), now)).toBe('2 lis 2025')
+    const at = (y: number, m: number, d: number, h = 0) =>
+      new Date(y, m, d, h).getTime()
+    expect(dayLabel(at(2026, 11, 12, 9), pl, now)).toBe('dziś')
+    expect(dayLabel(at(2026, 11, 11, 23), pl, now)).toBe('wczoraj')
+    expect(dayLabel(at(2026, 11, 9), pl, now)).toBe('3 dni temu')
+    expect(dayLabel(at(2026, 10, 2), pl, now)).toBe('2 lis')
+    expect(dayLabel(at(2025, 10, 2), pl, now)).toBe('2 lis 2025')
+    expect(dayLabel(at(2026, 11, 12, 9), en, now)).toBe('today')
+    expect(dayLabel(at(2026, 11, 11, 23), en, now)).toBe('yesterday')
+    expect(dayLabel(at(2026, 11, 9), en, now)).toBe('3 days ago')
+    expect(dayLabel(at(2026, 10, 2), en, now)).toBe('2 Nov')
+    expect(dayLabel(at(2025, 10, 2), en, now)).toBe('2 Nov 2025')
   })
 })

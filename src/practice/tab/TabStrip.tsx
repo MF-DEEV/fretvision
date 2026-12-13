@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react'
 import type { model } from '@coderline/alphatab'
 import { ShimmeringText } from '@animate-ui/react/primitives/texts/shimmering'
 import { cn } from '@/lib/utils'
+import { useT } from '../../i18n'
 import type { LoopRange, PracticeClock } from '../../song/clock'
 import type { Song } from '../../song/score'
 import { useMediaQuery } from '../useMediaQuery'
@@ -57,6 +58,7 @@ export const TabStrip = memo(function TabStrip({
   onSeekBar: (bar: number) => void
   onLoop: (range: LoopRange) => void
 }) {
+  const t = useT()
   const mode = useTabMode()
   const scrollRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<HTMLDivElement>(null)
@@ -268,12 +270,10 @@ export const TabStrip = memo(function TabStrip({
       {!layout && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm">
           {failed ? (
-            <span className="text-subtle">
-              Nie udało się narysować tabulatury.
-            </span>
+            <span className="text-subtle">{t.tab.failed}</span>
           ) : (
             <ShimmeringText
-              text="Rysuję tabulaturę…"
+              text={t.tab.drawing}
               color="var(--subtle)"
               shimmeringColor="var(--text)"
             />

@@ -5,6 +5,7 @@ import { Slot } from 'radix-ui'
 
 import * as SidebarPrimitive from '@animate-ui/react/primitives/sidebar'
 import { Button } from '@/components/ui/button'
+import { useT } from '@/i18n'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -66,6 +67,7 @@ function Sidebar({
   collapsible?: 'offcanvas' | 'icon' | 'none'
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const t = useT()
 
   if (collapsible === 'none') {
     return (
@@ -99,10 +101,8 @@ function Sidebar({
           side={side}
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>Nawigacja</SheetTitle>
-            <SheetDescription>
-              Przejdź do innej części aplikacji
-            </SheetDescription>
+            <SheetTitle>{t.nav.label}</SheetTitle>
+            <SheetDescription>{t.nav.hint}</SheetDescription>
           </SheetHeader>
           <SidebarPrimitive.Highlight className="flex h-full w-full flex-col">
             {children}
@@ -164,6 +164,7 @@ function SidebarTrigger({
   ...props
 }: React.ComponentProps<typeof Button>) {
   const { toggleSidebar, open, openMobile, isMobile } = useSidebar()
+  const t = useT()
 
   return (
     <Button
@@ -179,22 +180,23 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeft animate={!(isMobile ? openMobile : open)} initial={false} />
-      <span className="sr-only">Zwiń albo rozwiń pasek boczny</span>
+      <span className="sr-only">{t.nav.toggleSidebar}</span>
     </Button>
   )
 }
 
 function SidebarRail({ className, ...props }: React.ComponentProps<'button'>) {
   const { toggleSidebar } = useSidebar()
+  const t = useT()
 
   return (
     <button
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Zwiń albo rozwiń pasek boczny"
+      aria-label={t.nav.toggleSidebar}
       tabIndex={-1}
       onClick={toggleSidebar}
-      title="Zwiń albo rozwiń pasek boczny"
+      title={t.nav.toggleSidebar}
       className={cn(
         'absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2',
         'in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize',

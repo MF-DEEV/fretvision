@@ -51,6 +51,7 @@ import { STANDARD, type Tuning } from '../audio/tuning'
 import type { NoteCheck } from '../hand/fingerCheck'
 import type { FingerCheckState } from '../hand/useFingerCheck'
 import { useFingerCheck } from '../hand/useFingerCheck'
+import { getT, type Messages, useT } from '../i18n'
 import { sharedTitleName } from '../library/songs'
 import type { CameraInfo } from '../media/devices'
 import { loadString, saveString } from '../media/storage'
@@ -113,31 +114,31 @@ const BEAT_ID = 100000 // sound check ids: visit * BEAT_ID + beat index
 const PANEL_IN = { duration: 0.26, ease: [0.23, 1, 0.32, 1] as const }
 const PANEL_OUT = { duration: 0.18, ease: [0.4, 0, 1, 1] as const }
 
-function modelText(d: DetectionState): string {
+function modelText(d: DetectionState, t: Messages): string {
   switch (d.status) {
     case 'off':
-      return 'wył.'
+      return t.status.off
     case 'loading':
-      return 'ładuję…'
+      return t.status.loading
     case 'missing':
-      return 'brak pliku'
+      return t.status.missing
     case 'error':
-      return 'błąd'
+      return t.status.error
     case 'running':
       return d.ms === null ? d.backend : `${d.backend} ${d.ms} ms`
   }
 }
 
-function handText(h: FingerCheckState): string {
+function handText(h: FingerCheckState, t: Messages): string {
   switch (h.status) {
     case 'off':
-      return 'wył.'
+      return t.status.off
     case 'loading':
-      return 'ładuję…'
+      return t.status.loading
     case 'missing':
-      return 'brak pliku'
+      return t.status.missing
     case 'error':
-      return 'błąd'
+      return t.status.error
     case 'running':
       return h.ms === null
         ? h.delegate.toLowerCase()
@@ -145,14 +146,14 @@ function handText(h: FingerCheckState): string {
   }
 }
 
-function soundText(s: NoteCheckStatus): string {
+function soundText(s: NoteCheckStatus, t: Messages): string {
   switch (s.status) {
     case 'off':
       return '-'
     case 'starting':
-      return 'ładuję…'
+      return t.status.loading
     case 'error':
-      return 'błąd'
+      return t.status.error
     case 'live':
       return `${Math.round(s.sampleRate / 1000)} kHz`
   }
@@ -188,12 +189,6 @@ function PhaseGlyph({
   )
 }
 
-const PHASE_TEXT = {
-  searching: 'szukam',
-  locked: 'złapany',
-  unsure: 'niepewny',
-} as const
-
 // ids never contain "%" (they are file names), so decoding twice is harmless
 const decodeId = (raw: string | undefined) =>
   raw?.includes('%') ? decodeURIComponent(raw) : raw
@@ -204,6 +199,7 @@ const sameLoop = (l: LoopRange | null, s: SongSection) =>
 export default function PracticePage() {
   const songId = decodeId(useParams().songId)
   const navigate = useNavigate()
+  const t = useT()
   const { state: songsState } = useSongs()
   const entry = songsOf(songsState).find((s) => s.id === songId)
 
@@ -281,7 +277,7 @@ export default function PracticePage() {
   const [booted, setBooted] = useState(false)
   const onBooted = useCallback(() => setBooted(true), [])
 
-  const sections = useMemo(() => (song ? songSections(song) : []), [song])
+  const sections = useMemo(() => (song ? songSections(song, t) : []), [song, t])
   const { view, loop, setLoop, seekBar, confirmBeat, toggle } = practice
   const activeSection = sectionOf(sections, view.bar)
 
@@ -337,11 +333,8 @@ export default function PracticePage() {
       ) {
         spokenAt.current = { at: now, kind }
         const beat = (r.id % BEAT_ID) + 1
-        setSpoken(
-          kind === 'hit'
-            ? `Trafione, nuta ${beat}`
-            : `Nie trafione, nuta ${beat}`,
-        )
+        const words = getT().practice
+        setSpoken(kind === 'hit' ? words.hit(beat) : words.miss(beat))
       }
     },
     [onSound, watchResult],
@@ -740,12 +733,10 @@ export default function PracticePage() {
 
   return (
     <div className="flex h-svh flex-col bg-background">
-      <title>{`${name || 'Ćwiczenie'} · fretvision`}</title>
+      <title>{`${name || t.practice.title}${t.common.appSuffix}`}</title>
       <PracticeHeader
         songId={songId ?? ''}
-        name={
-          name || (songLoad.status === 'error' ? 'Nie ma takiej piosenki' : ' ')
-        }
+        name={name || (songLoad.status === 'error' ? t.practice.notFound : ' ')}
         artist={artist}
         details={details}
         onBack={goBack}
@@ -821,7 +812,7 @@ export default function PracticePage() {
               <FirstBeatCoach
                 key="first-beat"
                 phase={coach}
-                text={describeBeat(firstBeat.now)}
+                text={describeBeat(firstBeat.now, t)}
                 micLive={micLive}
                 onMic={micOn}
                 onClose={closeCoach}
@@ -836,6 +827,7 @@ export default function PracticePage() {
                 hand: fingers.state,
                 song: songLoad,
                 neck: neck && state.status !== 'error',
+                t,
               })}
               onDone={onBooted}
             />
@@ -846,7 +838,7 @@ export default function PracticePage() {
           {wide && panelOpen && panel && (
             <motion.aside
               key="panel"
-              aria-label="Panel ćwiczenia"
+              aria-label={t.practice.panel}
               data-testid="side-panel"
               initial={{ opacity: 0, x: 24 }}
               animate={{ opacity: 1, x: 0, transition: PANEL_IN }}
@@ -860,7 +852,7 @@ export default function PracticePage() {
       </div>
 
       <section
-        aria-label="Pasek tabulatury"
+        aria-label={t.practice.tabStrip}
         id={tabStripId}
         data-slot="tab-strip"
         className="shrink-0 border-t bg-surface"
@@ -868,7 +860,12 @@ export default function PracticePage() {
         <div className="relative flex min-h-9 flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-3 py-1.5 md:px-4">
           <span className="sr-only" data-testid="position">
             {song
-              ? `takt ${view.bar}/${song.bars} · ${view.beat + 1}/${song.beats.length}`
+              ? t.practice.position(
+                  view.bar,
+                  song.bars,
+                  view.beat + 1,
+                  song.beats.length,
+                )
               : '-'}
           </span>
           <dl
@@ -876,11 +873,11 @@ export default function PracticePage() {
             aria-hidden="true"
           >
             <Stat
-              label="Takt"
+              label={t.status.bar}
               value={song ? `${pad(view.bar, song.bars)}/${song.bars}` : '-'}
             />
             <Stat
-              label="Nuta"
+              label={t.status.note}
               value={
                 song
                   ? `${pad(view.beat + 1, song.beats.length)}/${song.beats.length}`
@@ -905,7 +902,7 @@ export default function PracticePage() {
           <dl className="m-0 ml-auto flex flex-wrap items-center gap-x-5 gap-y-1">
             <Stat
               className="hidden md:flex"
-              label="Obraz"
+              label={t.status.video}
               value={
                 settings?.width && settings.height
                   ? `${settings.width}×${settings.height}`
@@ -913,24 +910,24 @@ export default function PracticePage() {
               }
             />
             <Stat
-              label="FPS"
+              label={t.status.fps}
               testId="fps"
               value={fps === null ? '-' : String(fps)}
             />
             <Stat
               className="hidden md:flex"
-              label="Dźwięk"
+              label={t.status.sound}
               testId="sound"
-              value={soundText(sound.state)}
+              value={soundText(sound.state, t)}
             />
             <Stat
               className="hidden sm:flex"
-              label="Model"
+              label={t.status.model}
               testId="model"
-              value={modelText(detection)}
+              value={modelText(detection, t)}
             />
             <Stat
-              label="Gryf"
+              label={t.status.neck}
               testId="phase"
               glyph={
                 <PhaseGlyph
@@ -941,15 +938,19 @@ export default function PracticePage() {
               }
               value={
                 detection.status === 'running'
-                  ? PHASE_TEXT[detection.phase]
+                  ? {
+                      searching: t.status.searching,
+                      locked: t.status.locked,
+                      unsure: t.status.unsure,
+                    }[detection.phase]
                   : '-'
               }
             />
             <Stat
               className="hidden lg:flex"
-              label="Ręka"
+              label={t.status.hand}
               testId="hand"
-              value={handText(fingers.state)}
+              value={handText(fingers.state, t)}
             />
           </dl>
         </div>
@@ -968,10 +969,7 @@ export default function PracticePage() {
               {songLoad.status === 'error' && (
                 <>
                   <EmptyNeck variant="error" className="w-28" />
-                  <p className="m-0 text-pretty">
-                    Nie mogę wczytać tej piosenki. Wróć do biblioteki i wybierz
-                    inną.
-                  </p>
+                  <p className="m-0 text-pretty">{t.practice.songError}</p>
                 </>
               )}
             </div>
@@ -1003,9 +1001,9 @@ export default function PracticePage() {
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetContent side="right" className="gap-0">
             <SheetHeader className="border-b">
-              <SheetTitle>Sekcje i chwyty</SheetTitle>
+              <SheetTitle>{t.practice.sheetTitle}</SheetTitle>
               <SheetDescription className="sr-only">
-                Części piosenki i nuty do zagrania teraz i za chwilę
+                {t.practice.sheetDescription}
               </SheetDescription>
             </SheetHeader>
             {panel}
@@ -1091,9 +1089,10 @@ const PracticeHeader = memo(function PracticeHeader({
   onSettings: () => void
   children: React.ReactNode
 }) {
+  const t = useT()
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-2 py-2 md:flex-nowrap md:px-4">
-      <ActionButton label="Wróć do biblioteki" onClick={onBack}>
+      <ActionButton label={t.practice.back} onClick={onBack}>
         <ArrowLeft01 size={22} />
       </ActionButton>
       <PageTransitionShared
@@ -1121,12 +1120,12 @@ const PracticeHeader = memo(function PracticeHeader({
         >
           <AnimateIcon animateOnHover asChild>
             <SelectTrigger
-              aria-label="Kamera"
+              aria-label={t.common.camera}
               className="min-w-0 flex-1 gap-2 max-sm:*:data-[slot=select-value]:hidden md:w-48 md:flex-none xl:w-56"
             >
               <Camera size={18} className="shrink-0 text-muted-foreground" />
               <SelectValue
-                placeholder="Brak kamery"
+                placeholder={t.practice.noCamera}
                 className="max-sm:hidden"
               />
             </SelectTrigger>
@@ -1141,14 +1140,14 @@ const PracticeHeader = memo(function PracticeHeader({
         </Select>
 
         <ControlGroup
-          label="Obraz i dźwięk"
+          label={t.practice.viewGroup}
           className="shrink-0"
           tour="view-toggles"
         >
           <StateToggle
             grouped
-            label="Lustro"
-            hint="Odbij obraz jak w lustrze"
+            label={t.common.mirror}
+            hint={t.practice.mirrorHint}
             pressed={mirror}
             onPressedChange={setMirror}
             icon={<ChevronLeftRight size={18} />}
@@ -1156,8 +1155,8 @@ const PracticeHeader = memo(function PracticeHeader({
           <Divider />
           <StateToggle
             grouped
-            label="Gryf"
-            hint="Pokazuj palce na gryfie i sprawdzaj chwyt"
+            label={t.practice.neck}
+            hint={t.practice.neckHint}
             pressed={neck}
             onPressedChange={setNeck}
             icon={<Target01 size={18} />}
@@ -1165,8 +1164,8 @@ const PracticeHeader = memo(function PracticeHeader({
           <Divider />
           <StateToggle
             grouped
-            label="Mikrofon"
-            hint="Słuchaj gitary przez mikrofon"
+            label={t.practice.mic}
+            hint={t.practice.micHint}
             pressed={micLive}
             disabled={micStarting}
             onPressedChange={onMic}
@@ -1174,7 +1173,7 @@ const PracticeHeader = memo(function PracticeHeader({
           />
           <span
             role="meter"
-            aria-label="Poziom mikrofonu"
+            aria-label={t.common.micLevel}
             aria-valuemin={0}
             aria-valuemax={1}
             className="mr-3 ml-0.5 block h-1 w-6 shrink-0 overflow-hidden rounded-full bg-line-strong sm:w-8 lg:w-10"
@@ -1187,7 +1186,7 @@ const PracticeHeader = memo(function PracticeHeader({
         </ControlGroup>
         {children}
         <ActionButton
-          label={panelOpen ? 'Schowaj panel' : 'Pokaż sekcje i chwyty'}
+          label={panelOpen ? t.practice.hidePanel : t.practice.showPanel}
           onClick={onPanel}
           disabled={!hasSong}
           aria-expanded={panelOpen}
@@ -1200,7 +1199,7 @@ const PracticeHeader = memo(function PracticeHeader({
           )}
         </ActionButton>
         <ActionButton
-          label="Ustawienia"
+          label={t.common.settings}
           onClick={onSettings}
           data-testid="settings-open"
         >

@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { AnimateIcon } from '@animate-ui/react/icons'
 import { Cancel01 } from '@/components/animate-ui/icons/hugeicons/cancel-01'
 import { Button } from '@/components/ui/button'
+import { useT } from '../i18n'
 
 export type CoachPhase = 'waiting' | 'done'
 
@@ -25,6 +26,7 @@ export function FirstBeatCoach({
   onClose: () => void
 }) {
   const reduce = useReducedMotion()
+  const t = useT()
   useEffect(() => {
     if (phase !== 'done') return
     const t = setTimeout(onClose, DONE_MS)
@@ -32,7 +34,7 @@ export function FirstBeatCoach({
   }, [phase, onClose])
   return (
     <motion.section
-      aria-label="Pierwsze uderzenie"
+      aria-label={t.coach.title}
       data-testid="first-beat"
       data-phase={phase}
       initial={{ opacity: 0, y: reduce ? 0 : -8 }}
@@ -44,16 +46,14 @@ export function FirstBeatCoach({
       exit={{ opacity: 0, transition: { duration: reduce ? 0.12 : 0.18 } }}
       className="pointer-events-auto absolute top-18 right-4 left-4 z-10 flex flex-col gap-2 rounded-xl border border-line-strong bg-black/85 p-4 pr-12 text-sm text-foreground sm:left-auto sm:w-[22rem]"
     >
-      <h2 className="m-0 label-mono">Pierwsze uderzenie</h2>
+      <h2 className="m-0 label-mono">{t.coach.title}</h2>
       <p className="m-0 text-pretty" role="status">
-        {phase === 'waiting'
-          ? `Zagraj ${text || 'to, co pokazują znaczki'}. Kursor stoi i czeka na Ciebie.`
-          : 'Jest. Tak samo poczeka na każdą następną nutę, a spacja zatrzyma piosenkę.'}
+        {phase === 'waiting' ? t.coach.waiting(text) : t.coach.done}
       </p>
       {phase === 'waiting' && !micLive && (
         <>
           <p className="m-0 text-meta text-pretty text-muted-foreground">
-            Mikrofon jest wyłączony, więc ocenia tylko kamera.
+            {t.coach.micOff}
           </p>
           <Button
             variant="outline"
@@ -61,7 +61,7 @@ export function FirstBeatCoach({
             data-testid="first-beat-mic"
             onClick={onMic}
           >
-            Włącz mikrofon
+            {t.common.micOn}
           </Button>
         </>
       )}
@@ -69,7 +69,7 @@ export function FirstBeatCoach({
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Zamknij"
+          aria-label={t.common.close}
           data-testid="first-beat-close"
           className="absolute top-1 right-1"
           onClick={onClose}

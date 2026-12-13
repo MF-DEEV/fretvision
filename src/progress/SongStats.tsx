@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils'
-import { counted, percent } from './format'
+import { useT } from '../i18n'
+import { percent } from './format'
 import { useProgress } from './progress'
 
 // Three segments for the best accuracy, monochrome: 18% one, 62% two, 96% all three
@@ -35,8 +36,9 @@ export function SongStats({
   className?: string
 }) {
   const p = useProgress().songs[songId]
+  const t = useT()
   if (!p) return null
-  const sessions = counted(p.sessions, 'sesja', 'sesje', 'sesji')
+  const sessions = t.units.sessions(p.sessions)
   return (
     <span
       className={cn(
@@ -47,15 +49,15 @@ export function SongStats({
     >
       <span className="sr-only">
         {p.best === null
-          ? `, ${sessions}, trafność jeszcze niezmierzona`
-          : `, ${sessions}, najlepsza trafność ${percent(p.best)}`}
+          ? t.stats.unmeasured(sessions)
+          : t.stats.best(sessions, percent(p.best))}
       </span>
       <span
         aria-hidden="true"
         className="flex items-center gap-1.5 text-row leading-tight text-foreground"
       >
         {p.best === null ? (
-          <span className="text-meta text-subtle">bez oceny</span>
+          <span className="text-meta text-subtle">{t.common.noScore}</span>
         ) : (
           <>
             <AccuracyMeter value={p.best} />

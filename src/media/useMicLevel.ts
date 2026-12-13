@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { openMicStream } from '../audio/capture'
+import { getT } from '../i18n'
 import { mediaErrorMessage, rms, rmsToLevel } from './devices'
 
 export type MicState =
@@ -27,7 +28,7 @@ export function useMicLevel(meterRef: RefObject<HTMLElement | null>) {
     if (!navigator.mediaDevices?.getUserMedia) {
       setState({
         status: 'error',
-        message: 'Ta przeglądarka nie daje dostępu do mikrofonu.',
+        message: getT().media.noMicApi,
       })
       return
     }
@@ -64,7 +65,7 @@ export function useMicLevel(meterRef: RefObject<HTMLElement | null>) {
       const onEnded = () => {
         cleanupRef.current?.()
         cleanupRef.current = null
-        setState({ status: 'error', message: 'Mikrofon się rozłączył.' })
+        setState({ status: 'error', message: getT().media.micLost })
       }
       stream.getAudioTracks()[0]?.addEventListener('ended', onEnded)
 
@@ -78,7 +79,10 @@ export function useMicLevel(meterRef: RefObject<HTMLElement | null>) {
     } catch (err) {
       void ctx.close()
       if (!unmountedRef.current)
-        setState({ status: 'error', message: mediaErrorMessage(err) })
+        setState({
+          status: 'error',
+          message: mediaErrorMessage(err, getT()),
+        })
     } finally {
       busyRef.current = false
     }

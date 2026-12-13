@@ -5,6 +5,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { useT } from '../i18n'
 import { MarksLegend } from './MarksLegend'
 
 // a dot and a ring: "play now" and "next", the two marks people ask about
@@ -26,6 +27,7 @@ function MarksGlyph() {
 // "Jak czytać znaczki" in the corner of the camera image, always there; the legend
 // opens beside it without stopping the song
 export function LegendButton({ onTour }: { onTour: () => void }) {
+  const t = useT()
   const titleId = useId()
   const [open, setOpen] = useState(false)
   // the legend closes first, then the tour takes the focus
@@ -44,11 +46,11 @@ export function LegendButton({ onTour }: { onTour: () => void }) {
           variant="ghost"
           data-tour="legend-button"
           data-testid="legend-open"
-          aria-label="Jak czytać znaczki"
+          aria-label={t.legend.title}
           className="pointer-events-auto gap-2 rounded-xl border border-line-strong bg-black/70 px-3 text-foreground hover:bg-black/85 aria-expanded:bg-black/85"
         >
           <MarksGlyph />
-          <span className="max-sm:hidden">Znaczki</span>
+          <span className="max-sm:hidden">{t.legend.button}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -66,7 +68,7 @@ export function LegendButton({ onTour }: { onTour: () => void }) {
         className="max-h-[calc(100svh-8rem)] w-[min(23rem,calc(100vw-2rem))] overflow-y-auto"
       >
         <h2 id={titleId} className="m-0 mb-3 label-mono">
-          Jak czytać znaczki
+          {t.legend.title}
         </h2>
         <MarksLegend compact />
         <div className="-mx-4 mt-3 -mb-4 border-t border-line px-2 py-1">
@@ -79,7 +81,7 @@ export function LegendButton({ onTour }: { onTour: () => void }) {
               setOpen(false)
             }}
           >
-            Przejdź samouczek od początku
+            {t.legend.tour}
           </Button>
         </div>
       </PopoverContent>

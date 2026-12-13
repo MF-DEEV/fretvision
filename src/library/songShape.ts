@@ -90,21 +90,11 @@ export function parseShape(v: unknown): SongShape | null {
   return s as SongShape
 }
 
-// "1 takt", "3 takty", "8 taktów"
-export function barCount(n: number): string {
-  const tens = n % 100
-  const ones = n % 10
-  if (n === 1) return '1 takt'
-  if (ones >= 2 && ones <= 4 && (tens < 12 || tens > 14)) return `${n} takty`
-  return `${n} taktów`
-}
-
 export const shownFrets = (shape: SongShape) =>
   Math.min(19, Math.max(12, shape.maxFret + 1))
 
-// "progi 0–12": the lowest and highest fret the song uses
-export function fretRange(shape: SongShape): string {
+// the lowest and highest fret the song uses ("progi 0–12" / "frets 0–12" on screen)
+export function fretRange(shape: SongShape): [lo: number, hi: number] {
   const frets = shape.positions.map((p) => p[1])
-  const lo = Math.min(...frets)
-  return lo === shape.maxFret ? `próg ${lo}` : `progi ${lo}–${shape.maxFret}`
+  return [Math.min(...frets), shape.maxFret]
 }

@@ -44,16 +44,16 @@ import { lastSong } from '../app/lastSong'
 import { usePalette } from '../app/palette-context'
 import { modKey } from '../app/platform'
 import { useSongs } from '../app/songs-context'
+import { useT } from '../i18n'
 import { SongStats } from '../progress/SongStats'
 import { SettingsButton } from '../settings/SettingsButton'
 import {
   practicePath,
   sharedTitleName,
   type SongEntry,
-  songCount,
   splitPinned,
 } from './songs'
-import { barCount, fretRange } from './songShape'
+import { fretRange } from './songShape'
 import { SongFingerprint } from './SongFingerprint'
 
 const STAGGER_MS = 40
@@ -68,17 +68,20 @@ let entranceDone = false
 export default function LibraryPage() {
   const { state, reload } = useSongs()
   const { setOpen } = usePalette()
+  const t = useT()
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <title>Biblioteka · fretvision</title>
+      <title>{`${t.library.title}${t.common.appSuffix}`}</title>
       <header className="flex h-16 shrink-0 items-center gap-2 border-b px-3 md:gap-3 md:px-5">
         <SidebarTrigger className="hidden md:inline-flex" />
         <BrandMark small className="size-6 md:hidden" />
-        <h1 className="text-lg font-semibold tracking-tight">Biblioteka</h1>
+        <h1 className="text-lg font-semibold tracking-tight">
+          {t.library.title}
+        </h1>
         {state.status === 'ready' && (
           <span className="hidden font-mono text-sm text-subtle tabular-nums sm:inline">
-            {songCount(state.songs.length)}
+            {t.library.songs(state.songs.length)}
           </span>
         )}
         <AnimateIcon animateOnHover asChild>
@@ -86,11 +89,11 @@ export default function LibraryPage() {
             type="button"
             onClick={() => setOpen(true)}
             className="ml-auto flex h-11 w-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface text-sm text-muted-foreground transition-colors duration-(--dur-micro) hover:bg-raised hover:text-foreground sm:w-72 sm:justify-start sm:px-3"
-            aria-label="Szukaj piosenki"
+            aria-label={t.library.search}
             aria-keyshortcuts="Meta+K Control+K"
           >
             <Search01 size={18} />
-            <span className="hidden sm:inline">Szukaj piosenki…</span>
+            <span className="hidden sm:inline">{t.library.searchShort}</span>
             <Kbd className="ml-auto hidden font-mono sm:inline-flex">
               {modKey} K
             </Kbd>
@@ -104,18 +107,18 @@ export default function LibraryPage() {
           {state.status === 'loading' && <LoadingRows />}
           {state.status === 'error' && (
             <LibraryEmpty
-              title="Nie mogę pobrać listy piosenek"
-              description="Serwer deweloperski nie odpowiada. Sprawdź, czy działa bun run dev, i spróbuj jeszcze raz."
-              action="Spróbuj ponownie"
+              title={t.library.errorTitle}
+              description={t.library.errorBody}
+              action={t.common.retry}
               onAction={reload}
               variant="error"
             />
           )}
           {state.status === 'ready' && state.songs.length === 0 && (
             <LibraryEmpty
-              title="Biblioteka jest pusta"
-              description="Wrzuć plik .alphatex do folderu songs/public albo songs/private i sprawdź jeszcze raz. Import z Guitar Pro i ze zrzutów ekranu dopiero powstaje."
-              action="Sprawdź jeszcze raz"
+              title={t.library.emptyTitle}
+              description={t.library.emptyBody}
+              action={t.library.emptyAction}
               onAction={reload}
               variant="empty"
             />
@@ -125,9 +128,11 @@ export default function LibraryPage() {
               <ContinueCard songs={state.songs} />
               <SongList songs={state.songs} />
               <p className="mt-12 px-3 text-meta leading-relaxed text-pretty text-subtle">
-                Piosenki to pliki .alphatex z folderów{' '}
-                <code className={CODE}>songs/public</code> i{' '}
-                <code className={CODE}>songs/private</code>.
+                {t.library.foldersBefore}
+                <code className={CODE}>songs/public</code>
+                {t.library.foldersAnd}
+                <code className={CODE}>songs/private</code>
+                {t.library.foldersAfter}
               </p>
             </>
           )}
@@ -139,6 +144,7 @@ export default function LibraryPage() {
 
 function SongList({ songs }: { songs: SongEntry[] }) {
   const { pinned, togglePin } = useSongs()
+  const t = useT()
   const groups = splitPinned(songs, pinned)
   // the hover surface sits out a row's move between groups: a highlight inside a
   // moving PinnedList item trips motion 15.0.2's layer budget (projectionDelta undefined)
@@ -159,7 +165,7 @@ function SongList({ songs }: { songs: SongEntry[] }) {
         <MoveWatch onChange={setMoving} />
         <PinnedListPinned>
           <PinnedListLabel className={GROUP_LABEL}>
-            Przypięte
+            {t.library.pinned}
             <Count n={groups.pinned.length} />
           </PinnedListLabel>
           <AnimatePresence initial={false} mode="popLayout">
@@ -173,7 +179,7 @@ function SongList({ songs }: { songs: SongEntry[] }) {
                 className="mx-1 flex min-h-12 items-center gap-2.5 rounded-xl border border-dashed border-line px-3 text-meta text-subtle"
               >
                 <Pin size={16} className="shrink-0" />
-                Przypnij piosenkę, a zostanie na górze listy.
+                {t.library.pinHint}
               </motion.p>
             )}
           </AnimatePresence>
@@ -188,7 +194,7 @@ function SongList({ songs }: { songs: SongEntry[] }) {
             hide={groups.rest.length === 0}
             className={GROUP_LABEL}
           >
-            Wszystkie
+            {t.library.all}
             <Count n={groups.rest.length} />
           </PinnedListLabel>
           <PinnedListItems className="flex flex-col gap-0.5">
@@ -230,10 +236,11 @@ function SongRow({
 }) {
   // decided once per mount, so a row moving between groups appears in place
   const [stagger] = useState(() => !entranceDone)
+  const t = useT()
 
   const shape = song.shape
   const details = [
-    shape && barCount(shape.bars),
+    shape && t.units.bars(shape.bars),
     shape?.meter && `${shape.meter[0]}/${shape.meter[1]}`,
   ].filter(Boolean)
 
@@ -258,7 +265,7 @@ function SongRow({
                       aria-hidden="true"
                       className="pl-[8%] font-mono text-micro leading-none tracking-wide text-subtle"
                     >
-                      {fretRange(shape)}
+                      {t.units.frets(...fretRange(shape))}
                     </span>
                   </>
                 )}
@@ -284,7 +291,7 @@ function SongRow({
                       </span>
                     ))}
                     {shape && (
-                      <span className="sr-only">{`, ${fretRange(shape)}`}</span>
+                      <span className="sr-only">{`, ${t.units.frets(...fretRange(shape))}`}</span>
                     )}
                   </span>
                 </PageTransitionShared>
@@ -335,7 +342,7 @@ function SongRow({
               size="icon"
               aria-pressed={pinned}
               aria-label={
-                pinned ? `Odepnij: ${song.name}` : `Przypnij: ${song.name}`
+                pinned ? t.library.unpin(song.name) : t.library.pin(song.name)
               }
               className="mt-1.5 text-subtle hover:text-foreground aria-pressed:text-foreground sm:mt-0"
             >
@@ -372,18 +379,19 @@ function SongRow({
 function ContinueCard({ songs }: { songs: SongEntry[] }) {
   // read once per mount: the practice screen updates it while the library is away
   const [song] = useState(() => lastSong(songs))
+  const t = useT()
   if (!song) return null
   const shape = song.shape
   const details = [
     song.tempo !== null && `${song.tempo} BPM`,
-    shape && barCount(shape.bars),
+    shape && t.units.bars(shape.bars),
     shape?.meter && `${shape.meter[0]}/${shape.meter[1]}`,
   ].filter(Boolean)
   return (
     <Effect fade slide={{ direction: 'up', offset: 12 }} transition={ENTER}>
       <section aria-labelledby="continue-title" className="mb-10">
         <h2 id="continue-title" className={GROUP_LABEL}>
-          Ostatnio ćwiczona
+          {t.library.last}
         </h2>
         <AnimateIcon animateOnHover asChild>
           <Press asChild>
@@ -410,7 +418,7 @@ function ContinueCard({ songs }: { songs: SongEntry[] }) {
                 </span>
                 <span className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors duration-(--dur-micro) group-hover/row:bg-primary/85">
                   <Play size={18} />
-                  Ćwicz dalej
+                  {t.library.continue}
                 </span>
               </span>
               {shape && (
@@ -429,9 +437,10 @@ function ContinueCard({ songs }: { songs: SongEntry[] }) {
 }
 
 function LoadingRows() {
+  const t = useT()
   return (
     <div className="flex flex-col gap-1 pt-7" aria-busy="true">
-      <span className="sr-only">Wczytuję piosenki…</span>
+      <span className="sr-only">{t.library.loading}</span>
       {[0, 1, 2].map((i) => (
         <div
           key={i}

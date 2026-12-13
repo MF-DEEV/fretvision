@@ -23,6 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useT } from '../i18n'
 import type { LoopRange } from '../song/clock'
 import {
   ActionButton,
@@ -44,6 +45,7 @@ function PlayButton({
   onClick: () => void
   disabled: boolean
 }) {
+  const t = useT()
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -51,7 +53,7 @@ function PlayButton({
           <Button
             size="icon-lg"
             className="rounded-full"
-            aria-label={playing ? 'Pauza' : 'Start'}
+            aria-label={playing ? t.transport.pause : t.transport.play}
             aria-pressed={playing}
             aria-keyshortcuts="Space"
             data-testid="play"
@@ -74,8 +76,8 @@ function PlayButton({
         </AnimateIcon>
       </TooltipTrigger>
       <TooltipContent side="top">
-        {playing ? 'Pauza' : 'Start'}
-        <Kbd>Spacja</Kbd>
+        {playing ? t.transport.pause : t.transport.play}
+        <Kbd>{t.keyNames.space}</Kbd>
       </TooltipContent>
     </Tooltip>
   )
@@ -88,6 +90,7 @@ function TempoControl({
   tempo: number
   onTempo: (t: number) => void
 }) {
+  const t = useT()
   return (
     <div className="flex items-center gap-3" data-tour="tempo">
       <Tooltip>
@@ -96,15 +99,15 @@ function TempoControl({
             <span className="flex h-11 cursor-default items-center gap-1.5 text-muted-foreground">
               <Gauge size={18} />
               <span className="hidden label-mono text-micro sm:inline">
-                Tempo
+                {t.transport.tempo}
               </span>
             </span>
           </AnimateIcon>
         </TooltipTrigger>
-        <Hint label="Tempo o 5%" shortcut={['−', '+']} />
+        <Hint label={t.transport.tempoHint} shortcut={['−', '+']} />
       </Tooltip>
       <Slider
-        aria-label="Tempo"
+        aria-label={t.transport.tempo}
         aria-keyshortcuts="Minus Plus"
         className="w-28 md:w-36"
         min={TEMPO_MIN}
@@ -134,11 +137,8 @@ function LoopControl({
   onToggle: () => void
   disabled: boolean
 }) {
-  const range = loop
-    ? loop.first === loop.last
-      ? `takt ${loop.first}`
-      : `takty ${loop.first}–${loop.last}`
-    : null
+  const t = useT()
+  const range = loop ? t.units.barRange(loop.first, loop.last) : null
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -148,7 +148,7 @@ function LoopControl({
             pressed={!!loop}
             onPressedChange={onToggle}
             disabled={disabled}
-            aria-label={range ? `Pętla, ${range}` : 'Pętla A–B'}
+            aria-label={range ? t.transport.loopAria(range) : t.transport.loop}
             aria-keyshortcuts="BracketLeft BracketRight"
             data-testid="loop"
             data-tour="loop"
@@ -169,7 +169,7 @@ function LoopControl({
                       : 'hidden xl:inline'
                   }
                 >
-                  {range ?? 'Pętla A–B'}
+                  {range ?? t.transport.loop}
                 </motion.span>
               </AnimatePresence>
             </span>
@@ -178,9 +178,7 @@ function LoopControl({
         </AnimateIcon>
       </TooltipTrigger>
       <Hint
-        label={
-          loop ? 'Wyłącz pętlę' : 'Zapętl tę sekcję albo przeciągnij po taktach'
-        }
+        label={loop ? t.transport.loopOff : t.transport.loopHint}
         shortcut={['[', ']']}
       />
     </Tooltip>
@@ -197,6 +195,7 @@ function WaitSwitch({
   disabled: boolean
 }) {
   const id = useId()
+  const t = useT()
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -213,11 +212,11 @@ function WaitSwitch({
             aria-keyshortcuts="W"
             data-testid="wait-mode"
           />
-          <span className="hidden sm:inline">Czekaj na mnie</span>
-          <span className="sm:hidden">Czekaj</span>
+          <span className="hidden sm:inline">{t.transport.wait}</span>
+          <span className="sm:hidden">{t.transport.waitShort}</span>
         </label>
       </TooltipTrigger>
-      <Hint label="Kursor czeka, aż zagrasz" shortcut="W" />
+      <Hint label={t.transport.waitHint} shortcut="W" />
     </Tooltip>
   )
 }
@@ -244,11 +243,12 @@ export type TransportProps = {
 
 // Playback controls, every one with a tooltip naming its key
 export const Transport = memo(function Transport(p: TransportProps) {
+  const t = useT()
   return (
     <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t bg-surface px-2 py-2 md:gap-x-4 md:px-4">
       <div className="flex items-center gap-1" data-tour="transport-play">
         <ActionButton
-          label="Poprzednia nuta"
+          label={t.transport.prev}
           shortcut="←"
           onClick={() => p.onStep(-1)}
           disabled={p.disabled}
@@ -261,7 +261,7 @@ export const Transport = memo(function Transport(p: TransportProps) {
           disabled={p.disabled}
         />
         <ActionButton
-          label="Następna nuta"
+          label={t.transport.next}
           shortcut="→"
           onClick={() => p.onStep(1)}
           disabled={p.disabled}
@@ -281,7 +281,7 @@ export const Transport = memo(function Transport(p: TransportProps) {
 
       <Divider className="hidden h-7 md:block" />
 
-      <ControlGroup label="Pomoc w graniu">
+      <ControlGroup label={t.transport.aids}>
         <WaitSwitch
           on={p.waitMode}
           onChange={p.onWaitMode}
@@ -290,8 +290,8 @@ export const Transport = memo(function Transport(p: TransportProps) {
         <Divider />
         <StateToggle
           grouped
-          label="Metronom"
-          hint="Metronom"
+          label={t.transport.metronome}
+          hint={t.transport.metronome}
           shortcut="M"
           testId="metronome"
           labelClassName="hidden xl:inline"
@@ -302,8 +302,8 @@ export const Transport = memo(function Transport(p: TransportProps) {
         <Divider />
         <StateToggle
           grouped
-          label="Odliczanie"
-          hint="Odliczanie 1-2-3-4 przed startem"
+          label={t.transport.countIn}
+          hint={t.transport.countInHint}
           testId="count-in-toggle"
           labelClassName="hidden xl:inline"
           pressed={p.countIn}
@@ -314,7 +314,7 @@ export const Transport = memo(function Transport(p: TransportProps) {
 
       <div className="ml-auto flex items-center gap-1">
         <ActionButton
-          label="Pomoc"
+          label={t.transport.help}
           shortcut="?"
           onClick={p.onHelp}
           data-testid="help"
@@ -323,7 +323,9 @@ export const Transport = memo(function Transport(p: TransportProps) {
           <CircleQuestionMark size={20} />
         </ActionButton>
         <ActionButton
-          label={p.fullscreen ? 'Zamknij pełny ekran' : 'Pełny ekran'}
+          label={
+            p.fullscreen ? t.transport.exitFullscreen : t.transport.fullscreen
+          }
           shortcut="F"
           onClick={p.onFullscreen}
         >

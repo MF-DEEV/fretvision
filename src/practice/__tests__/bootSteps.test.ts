@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { en } from '../../i18n/en'
+import { pl } from '../../i18n/pl'
 import { bootSteps } from '../bootSteps'
 
 const base = {
@@ -7,6 +9,7 @@ const base = {
   hand: { status: 'loading' } as const,
   song: { status: 'loading' } as const,
   neck: true,
+  t: pl,
 }
 const byId = (steps: ReturnType<typeof bootSteps>) =>
   Object.fromEntries(steps.map((s) => [s.id, s]))
@@ -66,6 +69,21 @@ describe('bootSteps', () => {
     expect(s.hand.size).toBe('0,6 / 7,8 MB')
   })
 
+  it('speaks English with a decimal point', () => {
+    const s = byId(
+      bootSteps({
+        ...base,
+        t: en,
+        detection: { status: 'off' },
+        hand: { status: 'loading', loaded: 0.6e6, total: 7.8e6 },
+      }),
+    )
+    expect(s.camera).toMatchObject({ label: 'Camera', text: 'starting' })
+    expect(s.song).toMatchObject({ label: 'Tab', text: 'loading' })
+    expect(s.neck).toMatchObject({ label: 'Neck model', text: 'waiting' })
+    expect(s.hand).toMatchObject({ text: '7%', size: '0.6 / 7.8 MB' })
+  })
+
   it('settles on done, off and failures', () => {
     const steps = bootSteps({
       camera: { status: 'error', message: 'x' },
@@ -77,6 +95,7 @@ describe('bootSteps', () => {
         score: {} as never,
       },
       neck: false,
+      t: pl,
     })
     expect(steps.map((s) => s.state)).toEqual(['fail', 'done', 'off', 'fail'])
   })
