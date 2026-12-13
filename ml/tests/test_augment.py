@@ -70,3 +70,14 @@ def test_empty_instances_only_get_photometric_changes():
     lab = labels(np.zeros((0, 26, 3)))
     out = a(lab)
     assert out["img"].shape == (640, 640, 3)
+
+
+def test_blur_only_aug_leaves_colours_and_hand_alone():
+    a = augment.BlurAug()
+    assert a.P_HAND == a.P_WB == a.P_NOISE == 0.0 and a.P_BLUR > 0
+    a.P_BLUR = 1.0
+    lab = labels(neck_kps())
+    before = lab["img"].astype(float)
+    out = a(lab)["img"].astype(float)
+    assert abs(out.mean() - before.mean()) < 1.0  # a blur keeps the brightness
+    assert out.std() < before.std()  # and smooths the noise texture

@@ -22,6 +22,8 @@ AUG = {
     # base geometry plus what really differs between recordings (augment.FretAug):
     # the fretting hand over the frets, motion blur, white balance, exposure, noise
     "real": {"degrees": 10.0, "translate": 0.1, "scale": 0.4},
+    # base geometry plus motion blur only (augment.BlurAug)
+    "motion": {"degrees": 10.0, "translate": 0.1, "scale": 0.4},
 }
 
 
@@ -41,10 +43,10 @@ def train(
     fraction: float = 1.0,
 ) -> Path:
     """Returns the run directory (weights in weights/best.pt and last.pt)."""
-    if aug == "real":
+    if aug in ("real", "motion"):
         import augment
 
-        augment.install()
+        augment.install(blur_only=aug == "motion")
     yolo = YOLO(model)  # the pose head is rebuilt for 26 keypoints, the rest transfers
     yolo.train(
         data=str(data),
@@ -85,7 +87,7 @@ def main() -> None:
         choices=list(AUG),
         default="base",
         help="strong: wide angles, scales and perspective (did not help on a held-out clip); "
-        "real: base + hand occlusion, motion blur, white balance, noise",
+        "real: base + hand occlusion, motion blur, white balance, noise; motion: base + blur",
     )
     ap.add_argument("--cos-lr", action="store_true")
     ap.add_argument("--close-mosaic", type=int, default=10, help="last epochs without mosaic")

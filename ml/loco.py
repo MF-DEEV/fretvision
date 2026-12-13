@@ -32,12 +32,13 @@ KEYS = [
 ]
 
 
-def fold_data(clip: str, stride: int) -> Path:
+def fold_data(clip: str, stride: int, fast_px_s: float = 0.0) -> Path:
     import export_yolo
 
-    out = DATA / f"yolo_v2_loco_{clip.removeprefix('IMG_')}_s{stride}"
+    fast = f"_f{fast_px_s:g}" if fast_px_s else ""
+    out = DATA / f"yolo_v2_loco_{clip.removeprefix('IMG_')}_s{stride}{fast}"
     if not (out / "data.yaml").exists():
-        export_yolo.build(out, holdout={clip}, train_stride=stride)
+        export_yolo.build(out, holdout={clip}, train_stride=stride, fast_px_s=fast_px_s)
     return out
 
 
@@ -91,6 +92,9 @@ def main() -> None:
     ap.add_argument("--name", help="config name (runs/loco-<name>)")
     ap.add_argument("--folds", nargs="*", default=CLIPS, choices=CLIPS)
     ap.add_argument("--stride", type=int, default=6, help="train frame stride per fold")
+    ap.add_argument(
+        "--fast-px-s", type=float, default=0.0, help="also keep every train frame this fast"
+    )
     ap.add_argument("--model", default="yolo26s-pose.pt")
     ap.add_argument("--imgsz", type=int, default=640)
     ap.add_argument("--epochs", type=int, default=15)
@@ -116,7 +120,7 @@ def main() -> None:
         fold = run / clip
         weights = fold / "weights" / "last.pt"
         if not weights.exists():
-            data = fold_data(clip, args.stride)
+            data = fold_data(clip, args.stride, args.fast_px_s)
             train.train(
                 data / "data.yaml",
                 model=args.model,
@@ -133,7 +137,7 @@ def main() -> None:
             )
         if (fold / "eval.json").exists():
             continue
-        test = fold_data(clip, args.stride) / "images" / "test"
+        test = fold_data(clip, args.stride, args.fast_px_s) / "images" / "test"
         # the child keeps its own handle to the log
         with open(fold / "eval.log", "w") as log:
             evals.append(

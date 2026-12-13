@@ -53,6 +53,21 @@ def yolo_line(points: list, w: int, h: int) -> str | None:
     return f"0 {box} {kps}"
 
 
+def neck_speeds(labels: dict[int, dict]) -> dict[int, float]:
+    """t -> median keypoint speed (px/s) from the labels 0.1 s before and after."""
+    out = {}
+    for t in labels:
+        a, b = labels.get(t - 1), labels.get(t + 1)
+        if not a or not b or len(a["points"]) != KEYPOINTS or len(b["points"]) != KEYPOINTS:
+            continue
+        d = sorted(
+            ((pa[0] - pb[0]) ** 2 + (pa[1] - pb[1]) ** 2) ** 0.5
+            for pa, pb in zip(a["points"], b["points"])
+        )
+        out[t] = d[len(d) // 2] / 0.2
+    return out
+
+
 def split_of(t: int, count: int) -> str | None:
     boundary = int(count * (1 - VAL_FRACTION))
     if t >= boundary:
@@ -67,9 +82,11 @@ def build(
     holdout: set[str] | None = None,
     train_stride: int = 1,
     only: set[str] | None = None,
+    fast_px_s: float = 0.0,
 ) -> Counter:
     """holdout clips go whole into a test split, to measure generalisation.
-    train_stride > 1 keeps every n-th training frame (neighbours are near-duplicates)."""
+    train_stride > 1 keeps every n-th training frame (neighbours are near-duplicates);
+    fast_px_s > 0 keeps every training frame where the neck moves at least that fast."""
     holdout = holdout or set()
     if out.exists():
         shutil.rmtree(out)
@@ -82,15 +99,23 @@ def build(
         clip, count, w, h = m["clip"], m["count"], m["width"], m["height"]
         if only and clip not in only:
             continue
+        clip_labels = {}
         for lp in sorted((DATA / "labels" / clip).glob("*.json")):
             label = json.loads(lp.read_text())
+            clip_labels[label["t"]] = (lp, label)
+        speeds = neck_speeds({t: lab for t, (_, lab) in clip_labels.items()}) if fast_px_s else {}
+        for t in sorted(clip_labels):
+            lp, label = clip_labels[t]
             k = kind(label)
             split = "test" if clip in holdout else split_of(label["t"], count)
             if k is None or split is None:
                 stats["skipped"] += 1
                 continue
-            if split == "train" and label["t"] % train_stride:
+            fast = speeds.get(label["t"], 0.0) >= fast_px_s > 0
+            if split == "train" and label["t"] % train_stride and not fast:
                 continue
+            if split == "train" and fast and label["t"] % train_stride:
+                stats["train_fast_extra"] += 1
             name = lp.stem
             img = DATA / "frames" / clip / f"{name}.jpg"
             if not img.exists():
@@ -124,8 +149,11 @@ def main() -> None:
     ap.add_argument("--holdout", nargs="*", default=[], help="clips kept whole for testing")
     ap.add_argument("--train-stride", type=int, default=1, help="keep every n-th train frame")
     ap.add_argument("--only", nargs="*", default=[], help="use just these clips")
+    ap.add_argument(
+        "--fast-px-s", type=float, default=0.0, help="keep all train frames this fast (px/s)"
+    )
     args = ap.parse_args()
-    stats = build(args.out, set(args.holdout), args.train_stride, set(args.only))
+    stats = build(args.out, set(args.holdout), args.train_stride, set(args.only), args.fast_px_s)
     print(", ".join(f"{k}: {v}" for k, v in sorted(stats.items())) or "no labels")
     print(f"dataset: {args.out / 'data.yaml'}")
 

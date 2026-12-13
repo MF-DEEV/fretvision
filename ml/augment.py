@@ -131,8 +131,14 @@ class FretAug:
         return labels
 
 
-def install() -> None:
+class BlurAug(FretAug):
+    """Motion blur only: the neck moving during the exposure."""
+
+    P_HAND, P_BLUR, P_WB, P_NOISE = 0.0, 0.4, 0.0, 0.0
+
+
+def install(blur_only: bool = False) -> None:
     """Replaces the (inactive) Albumentations step of the YOLO training pipeline."""
     import ultralytics.data.augment as aug
 
-    aug.Albumentations = FretAug
+    aug.Albumentations = BlurAug if blur_only else FretAug

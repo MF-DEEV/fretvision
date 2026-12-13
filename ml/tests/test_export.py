@@ -78,3 +78,36 @@ def test_build_holdout_and_stride(tmp_path, monkeypatch):
     # A train frames before the gap (t < 24), every second one
     assert stats["train_pos"] == 12
     assert (tmp_path / "yolo" / "images" / "test" / "B_t00007.jpg").is_symlink()
+
+
+def test_neck_speeds_from_neighbouring_labels():
+    still = {"points": pts()}
+    moved = {"points": pts(x=120.0)}  # every point 20 px to the right
+    speeds = ex.neck_speeds({0: still, 1: still, 2: still, 3: moved, 4: moved, 5: moved})
+    # 20 px over the 0.2 s around t = 2 and 3, still around 1 and 4, no neighbours at 0 and 5
+    assert speeds == {1: 0.0, 2: 100.0, 3: 100.0, 4: 0.0}
+
+
+def test_build_keeps_every_fast_frame(tmp_path, monkeypatch):
+    import json
+
+    data = tmp_path / "data"
+    clip, count = "A", 40
+    (data / "frames" / clip).mkdir(parents=True)
+    (data / "labels" / clip).mkdir(parents=True)
+    (data / "frames" / clip / "manifest.json").write_text(
+        json.dumps({"clip": clip, "count": count, "width": 1000, "height": 500})
+    )
+    for t in range(count):
+        name = f"{clip}_t{t:05d}"
+        (data / "frames" / clip / f"{name}.jpg").write_bytes(b"x")
+        # the neck moves 30 px per label between t = 10 and t = 14
+        x = 100.0 + 30 * min(max(t - 10, 0), 4)
+        label = {"t": t, "status": "labeled", "source": "manual", "points": pts(x=x)}
+        (data / "labels" / clip / f"{name}.json").write_text(json.dumps(label))
+    monkeypatch.setattr(ex, "DATA", data)
+    stats = ex.build(tmp_path / "yolo", train_stride=4, fast_px_s=100)
+    # t < 24 in train: every 4th (6 frames) plus the odd fast ones (t = 10..14 move)
+    fast = [t for t in range(10, 15) if t % 4]
+    assert stats["train_fast_extra"] == len(fast)
+    assert stats["train_pos"] == 6 + len(fast)
