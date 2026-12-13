@@ -49,8 +49,8 @@ export const CONFIRM_FRAMES = 4
 export const CONFIRM_MS = 600
 export const VEL_SMOOTH = 0.7 // weight of a new velocity reading
 export const PREDICT_MS = 100 // longest extrapolation of the last motion
-// A whole-fret slide is a scaling of the template by 2^(1/12) (5.9%) about the bridge,
-// while the guitar moving changes the neck's size in the view far less between frames
+// A whole-fret slide makes the neck look 2^(1/12) (5.9%) longer or shorter, while the
+// guitar moving changes its length in the picture by about 1% per frame
 export const SCALE_TOL = 0.03
 // The neck's width barely changes between frames (labels: 3.4% in 0.1 s at p99); a fit
 // that squeezes it took a string for a board edge, nut or not
@@ -176,10 +176,11 @@ export class FretTracker {
     this.pending = null
   }
 
-  // a new pose; the velocity comes from consecutive poses unless the frets were renumbered
-  private take(r: Refined, t: number, renumbered = false) {
+  // a new pose; jump: it did not follow from the last one (search, renumbering), so the
+  // velocity starts over
+  private take(r: Refined, t: number, jump = false) {
     const p = this.pts
-    if (p && !renumbered && t > this.t) {
+    if (p && !jump && t > this.t) {
       const dt = t - this.t
       const v = r.points.map((q, i): Vec2 => [
         (q[0] - p[i][0]) / dt,
@@ -293,7 +294,7 @@ export class FretTracker {
   }
 
   // refined from start: it must stay near start and keep the predicted width, and
-  // without the nut also the predicted length (a whole-fret slide changes only that)
+  // without the nut also the predicted length (a whole-fret slide changes it by 5.9%)
   private accept(start: Homography, pred: Homography, r: Refined): boolean {
     if (!acceptUpdate(start, r)) return false
     if (Math.abs(widthChange(pred, r.h)) > WIDTH_TOL) return false
