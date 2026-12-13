@@ -54,7 +54,7 @@ export const PREDICT_MS = 100 // longest extrapolation of the last motion
 export const SCALE_TOL = 0.03
 // The neck's width barely changes between frames (labels: 3.4% in 0.1 s at p99); a fit
 // that squeezes it took a string for a board edge, nut or not
-export const WIDTH_TOL = 0.1
+export const WIDTH_TOL = 0.05
 const ALIGN_MIN_PX = 4 // canonical px: smaller coarse shifts are left to refine (it catches 12)
 
 // the same view is asked for twice when the coarse shift is tiny
@@ -267,8 +267,7 @@ export class FretTracker {
       const k = bestShift(warp, r.h)
       if (k) {
         const fixed = refine(warp, mul(r.h, fretShift(k)), 3)
-        const wide = Math.abs(widthChange(pred, fixed.h)) > WIDTH_TOL
-        if (fixed.ok && fixed.nut === 'ok' && !wide) {
+        if (fixed.ok && fixed.nut === 'ok') {
           r = fixed
           renumbered = true
         }

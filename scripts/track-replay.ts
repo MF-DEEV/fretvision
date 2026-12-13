@@ -1,7 +1,7 @@
 // Offline replay of the live tracker over recorded clips, scored against the labels
 //   bun scripts/track-replay.ts --det <dir> [--clips IMG_4310,IMG_4313] [--seg IMG_4310:35-50]
 //     [--follow-ms 25] [--search-ms 140] [--json out.json] [--tracker src/vision/tracker.ts]
-//     [--rounds n]
+//     [--rounds n] [--scale 0.6667]
 // Frames come from ml/data/proxy/<clip>.mp4 (1080p30) through ffmpeg, the network's guesses
 // from ml/detect_clip.py (<det>/<clip>.json). Time is simulated: a step costs follow-ms or
 // search-ms, and the next frame is the first one shown after it ends, as in the app.
@@ -125,6 +125,8 @@ async function* frames(
       join(DATA, 'proxy', `${clip}.mp4`),
       '-frames:v',
       String(to - from),
+      '-vf',
+      `scale=${w}:${h}`,
       '-f',
       'rawvideo',
       '-pix_fmt',
@@ -172,22 +174,27 @@ async function replay(
   cost: { follow: number; search: number },
   labels: Map<number, Label>,
   rounds: number | undefined,
+  scale: number,
 ) {
   let simT = 0
+  // the frames, the guesses and the results live at `scale`, the labels at 1080p
   const tracker = new Tracker(
-    async () => det.points[cur] ?? null,
+    async () =>
+      det.points[cur]?.map(([x, y]): Vec2 => [x * scale, y * scale]) ?? null,
     rounds,
     () => simT,
   )
+  const w = Math.round(det.width * scale)
+  const h = Math.round(det.height * scale)
   let cur = from
   let next = from
   const steps: Step[] = []
-  for await (const f of frames(clip, from, to, det.width, det.height)) {
+  for await (const f of frames(clip, from, to, w, h)) {
     if (f.index < next) continue
     cur = f.index
     simT = (f.index * 1000) / FPS
     const searched = !tracker.locked
-    const view = cpuWarp({ data: f.data, width: det.width, height: det.height })
+    const view = cpuWarp({ data: f.data, width: w, height: h })
     let warps = 0
     const warp: typeof view = (h) => {
       warps++
@@ -196,6 +203,7 @@ async function replay(
     const t0 = performance.now()
     const r = await tracker.step(warp)
     const ms = performance.now() - t0
+    const pts = r.points?.map(([x, y]): Vec2 => [x / scale, y / scale])
     const done = simT + (searched ? cost.search : cost.follow)
     const lab =
       f.index % LABEL_STEP === 0 && !UNRELIABLE.has(clip)
@@ -211,8 +219,8 @@ async function replay(
       searched,
       warps,
       ms,
-      right: judge ? rightFrets(r.points!, lab!) : null,
-      err: judge ? medianError(r.points!, lab!) : null,
+      right: judge ? rightFrets(pts!, lab!) : null,
+      err: judge ? medianError(pts!, lab!) : null,
     })
     next = Math.max(f.index + 1, Math.ceil((done * FPS) / 1000))
   }
@@ -377,6 +385,7 @@ async function main() {
     follow: Number(arg('follow-ms', '25')),
     search: Number(arg('search-ms', '140')),
   }
+  const scale = Number(arg('scale', '1')) // 0.6667: the 1280x720 fake camera
   const rounds = arg('rounds', '') ? Number(arg('rounds', '')) : undefined // tracker default
   const trackerPath = resolve(
     arg('tracker', join(ROOT, 'src/vision/tracker.ts')),
@@ -400,6 +409,7 @@ async function main() {
       cost,
       labels,
       rounds,
+      scale,
     )
     const sum = score(steps, labels, s.from, to)
     rows.push(sum)

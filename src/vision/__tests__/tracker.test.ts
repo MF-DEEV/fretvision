@@ -12,6 +12,7 @@ import {
   type Warp,
 } from '../refine'
 import {
+  CHECK_EVERY,
   CONFIRM_FRAMES,
   CONFIRM_MS,
   FretTracker,
@@ -234,6 +235,25 @@ describe('FretTracker without the nut', () => {
   )
 })
 
+describe('FretTracker renumbering', () => {
+  it(
+    'moves a lock that slid by a fret back when the nut check sees the nut elsewhere',
+    async () => {
+      const warp = scene(false, H_TRUE) // the nut is in view
+      const t = new FretTracker(async () => null)
+      // a lock one fret off, as a slide without the nut would leave it
+      const slid = refine(warp, mul(H_TRUE, fretShift(1))).h
+      Object.assign(t as unknown as { h: Homography }, { h: slid })
+      let r = await t.step(warp)
+      expect(err(r.points, slid)).toBeLessThan(1)
+      for (let k = 1; k < CHECK_EVERY; k++) r = await t.step(warp)
+      expect(r.phase).toBe('locked')
+      expect(err(r.points, H_TRUE)).toBeLessThan(0.5)
+    },
+    SLOW,
+  )
+})
+
 describe('scaleChange', () => {
   it('reads a whole-fret slide as the neck growing or shrinking by a semitone ratio', () => {
     const slide = scaleChange(H_TRUE, mul(H_TRUE, fretShift(1)))
@@ -255,14 +275,10 @@ describe('widthChange', () => {
     const squeezed = mul(H_TRUE, [1, 0, 0, 0, 0.5, -0.25 * 26, 0, 0, 1])
     expect(widthChange(H_TRUE, squeezed)).toBeLessThan(-0.4)
   })
-  it('stays far below its limit for a slide or a move in the picture', () => {
+  it('stays far below its limit for a move in the picture', () => {
     expect(
       Math.abs(widthChange(H_TRUE, mul(shift(25, -12), H_TRUE))),
     ).toBeLessThan(WIDTH_TOL / 3)
-    // a slide changes the width by the taper of the board only
-    expect(
-      Math.abs(widthChange(H_TRUE, mul(H_TRUE, fretShift(1)))),
-    ).toBeLessThan(WIDTH_TOL)
   })
 })
 
