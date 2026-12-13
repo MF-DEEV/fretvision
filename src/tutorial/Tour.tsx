@@ -12,7 +12,6 @@ import { AnimateIcon } from '@animate-ui/react/icons'
 import { RotateCcw } from '@/components/animate-ui/icons/hugeicons/rotate-ccw'
 import { Button } from '@/components/ui/button'
 import type { Fingered } from '../song/fingering'
-import { useSettings } from '../settings/store'
 import { describeBeat } from './describe'
 import { NeckSample } from './NeckSample'
 import {
@@ -112,7 +111,6 @@ export function Tour(props: TourProps) {
 
 function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
   const reduce = useReducedMotion()
-  const { overlay } = useSettings()
   const [index, setIndex] = useState(0)
   const [replay, setReplay] = useState(0)
   const [moved, setMoved] = useState(false) // past the first step at least once
@@ -268,7 +266,6 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                           sample={sample}
                           height={narrow ? 84 : 104}
                           replay={replay}
-                          fingerNumbers={overlay.fingerNumbers}
                           label={`Przykład: ${step.title}`}
                           className="overflow-hidden rounded-[10px] border border-line bg-black"
                         />
@@ -304,7 +301,11 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                         data-testid="tour-wait-on"
                         aria-pressed={waitMode}
                         disabled={waitMode}
-                        onClick={() => onWaitMode(true)}
+                        onClick={() => {
+                          onWaitMode(true)
+                          // the button turns disabled: the focus moves on
+                          primaryRef.current?.focus()
+                        }}
                       >
                         {waitMode ? 'Włączone' : 'Włącz „Czekaj na mnie”'}
                       </Button>

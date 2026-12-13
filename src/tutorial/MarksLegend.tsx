@@ -1,6 +1,5 @@
 import { useReducedMotion } from 'motion/react'
 import { cn } from '@/lib/utils'
-import { useSettings } from '../settings/store'
 import { NeckSample } from './NeckSample'
 import { LEGEND_SAMPLES } from './samples'
 
@@ -55,7 +54,6 @@ export function MarksLegend({
   compact?: boolean // the popover on the camera image: smaller examples
 }) {
   const reduce = useReducedMotion()
-  const { overlay } = useSettings()
   return (
     <ul
       data-testid="marks-legend"
@@ -73,7 +71,6 @@ export function MarksLegend({
           <NeckSample
             sample={LEGEND_SAMPLES[r.id]}
             height={compact ? 48 : 56}
-            fingerNumbers={overlay.fingerNumbers}
             label={r.title}
             className="overflow-hidden rounded-[10px] border border-line bg-black"
           />

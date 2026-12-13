@@ -8,6 +8,7 @@ import {
   project,
   type Homography,
 } from '../geometry/fretboard'
+import { useSettings } from '../settings/store'
 import { drawNotes } from '../vision/drawOverlay'
 import { stringPointMm } from '../vision/neckGeometry'
 import { projectAll } from '../vision/refine'
@@ -96,13 +97,14 @@ function useWidth(fixed?: number) {
 }
 
 // One drawn example; it plays its motion once on mount and on every new `replay`,
-// with reduced motion it shows its still picture
+// with reduced motion it shows its still picture. It follows the overlay settings: the
+// finger numbers, and the side the nut is on (left in a mirrored image of a
+// right-handed guitar, right without the mirror or for a left-handed one)
 export function NeckSample({
   sample,
   height,
   width: fixedWidth,
   replay = 0,
-  fingerNumbers = true,
   label,
   className,
 }: {
@@ -110,13 +112,15 @@ export function NeckSample({
   height: number
   width?: number // CSS px, default the width of the box
   replay?: number
-  fingerNumbers?: boolean
   label: string
   className?: string
 }) {
   const [box, width] = useWidth(fixedWidth)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const reduce = useReducedMotion()
+  const { overlay, mirror, handedness } = useSettings()
+  const { fingerNumbers } = overlay
+  const flip = mirror === (handedness === 'left')
   useEffect(() => {
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
@@ -130,7 +134,7 @@ export function NeckSample({
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       drawSampleNeck(ctx, h, f.neck ?? QUIET)
-      drawNotes(ctx, h, f.notes, false, f.checks, f.now, {
+      drawNotes(ctx, h, f.notes, flip, f.checks, f.now, {
         fingerNumbers,
         alpha: f.alpha,
         appearedAt: f.appearedAt,
@@ -147,7 +151,7 @@ export function NeckSample({
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [sample, width, height, replay, reduce, fingerNumbers])
+  }, [sample, width, height, replay, reduce, fingerNumbers, flip])
   return (
     <div ref={box} className={className}>
       <canvas
@@ -155,7 +159,11 @@ export function NeckSample({
         role="img"
         aria-label={label}
         className="block"
-        style={{ width: width || '100%', height }}
+        style={{
+          width: width || '100%',
+          height,
+          transform: flip ? 'scaleX(-1)' : undefined,
+        }}
       />
     </div>
   )
