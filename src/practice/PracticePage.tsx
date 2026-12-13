@@ -299,8 +299,13 @@ export default function PracticePage() {
   const { onSound } = session
   const tuningWatch = useTuningWatch(tuning)
   const watchResult = tuningWatch.onResult
+  // the beat visit that already got a hit: a later pluck (another string ringing in,
+  // a slide off) does not turn its checks into crosses
+  const hitIdRef = useRef(-1)
   const onSoundResult = useCallback(
     (r: NoteCheckResult) => {
+      if (r.id === hitIdRef.current && r.verdict !== 'hit') return
+      if (r.verdict === 'hit') hitIdRef.current = r.id
       watchResult(r)
       soundRef.current = {
         beat: r.id % BEAT_ID,
