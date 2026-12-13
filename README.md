@@ -11,6 +11,26 @@
 </p>
 
 <p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-111111?style=flat-square" alt="Licence: MIT"></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/runs%20in-the%20browser-111111?style=flat-square&logo=googlechrome&logoColor=white" alt="Runs in the browser"></a>
+  <a href="#status"><img src="https://img.shields.io/badge/status-work%20in%20progress-111111?style=flat-square" alt="Status: work in progress"></a>
+</p>
+
+<p align="center">
+  <a href="https://react.dev"><img src="https://img.shields.io/badge/React-111111?style=flat-square&logo=react&logoColor=white" alt="React"></a>
+  <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-111111?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"></a>
+  <a href="https://vite.dev"><img src="https://img.shields.io/badge/Vite-111111?style=flat-square&logo=vite&logoColor=white" alt="Vite"></a>
+  <a href="https://tailwindcss.com"><img src="https://img.shields.io/badge/Tailwind%20CSS-111111?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS"></a>
+  <a href="https://bun.sh"><img src="https://img.shields.io/badge/Bun-111111?style=flat-square&logo=bun&logoColor=white" alt="Bun"></a>
+  <a href="https://onnxruntime.ai"><img src="https://img.shields.io/badge/ONNX%20Runtime-111111?style=flat-square&logo=onnx&logoColor=white" alt="ONNX Runtime"></a>
+  <a href="https://www.w3.org/TR/webgpu/"><img src="https://img.shields.io/badge/WebGPU-111111?style=flat-square&logo=webgpu&logoColor=white" alt="WebGPU"></a>
+  <a href="https://ai.google.dev/edge/mediapipe"><img src="https://img.shields.io/badge/MediaPipe-111111?style=flat-square&logo=mediapipe&logoColor=white" alt="MediaPipe"></a>
+  <a href="https://alphatab.net"><img src="https://img.shields.io/badge/alphaTab-111111?style=flat-square" alt="alphaTab"></a>
+  <a href="https://docs.ultralytics.com"><img src="https://img.shields.io/badge/Ultralytics%20YOLO-111111?style=flat-square&logo=ultralytics&logoColor=white" alt="Ultralytics YOLO"></a>
+  <a href="https://pytorch.org"><img src="https://img.shields.io/badge/PyTorch-111111?style=flat-square&logo=pytorch&logoColor=white" alt="PyTorch"></a>
+</p>
+
+<p align="center">
   <a href="#what-it-does">What it does</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#run">Run</a> ·
