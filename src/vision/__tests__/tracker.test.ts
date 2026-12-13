@@ -151,19 +151,6 @@ describe('FretTracker in motion', () => {
     },
     SLOW,
   )
-
-  it(
-    'follows with the bass edge hidden against a dark background',
-    async () => {
-      const t = new FretTracker(exact, undefined, clock())
-      expect((await t.step(scene(false, H_TRUE))).phase).toBe('locked')
-      const moved = mul(shift(1.5, 2), H_TRUE)
-      const r = await t.step(scene(false, moved, true))
-      expect(r.phase).toBe('locked')
-      expect(err(r.points, moved)).toBeLessThan(1)
-    },
-    SLOW,
-  )
 })
 
 describe('FretTracker without the nut', () => {

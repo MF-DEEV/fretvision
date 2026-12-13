@@ -19,7 +19,6 @@ import {
   type Canon,
   type NutState,
   type Refined,
-  type RefineOptions,
   type Warp,
 } from './refine'
 import { readNeck } from './stringFit'
@@ -56,7 +55,6 @@ export const SCALE_TOL = 0.03
 // that squeezes it took a string for a board edge, nut or not
 export const WIDTH_TOL = 0.1
 const ALIGN_MIN_PX = 4 // canonical px: smaller coarse shifts are left to refine (it catches 12)
-const FOLLOW: RefineOptions = { oneEdge: true }
 
 // the same view is asked for twice when the coarse shift is tiny
 function lastView(warp: Warp): Warp {
@@ -252,9 +250,9 @@ export class FretTracker {
     if (m && (far(m.du) || far(m.dv) || far(m.tilt * CW)))
       start = mul(pred, m.a)
     let base = start
-    let r = refine(warp, start, this.rounds, FOLLOW)
+    let r = refine(warp, start, this.rounds)
     if (!this.accept(start, pred, r) && start !== prev) {
-      const r2 = refine(warp, prev, this.rounds, FOLLOW)
+      const r2 = refine(warp, prev, this.rounds)
       if (this.accept(prev, pred, r2)) {
         r = r2
         base = prev

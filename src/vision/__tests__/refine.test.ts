@@ -108,15 +108,3 @@ describe('refine with a finger over the nut', () => {
     expect(bestShift(warp, H_TRUE)).toBe(0)
   })
 })
-
-describe('refine with the bass edge hidden', () => {
-  const warp = scene(false, H_TRUE, true)
-  it('needs both edges unless told to keep a hidden one where the pose puts it', () => {
-    const start = perturb(H_TRUE, 1, -1, 0.2, 1)
-    expect(refine(warp, start, 2).ok).toBe(false)
-    const r = refine(warp, start, 2, { oneEdge: true })
-    expect(r.ok).toBe(true)
-    // the hidden edge is not measured: it stays as far off as the start had it
-    expect(err(r.h)).toBeLessThan(1.5)
-  })
-})

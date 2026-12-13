@@ -25,14 +25,12 @@ export const fx = (n: number) => fretDistance(n, CLASSICAL.scaleMm)
 const hw = (x: number) => neckWidthAt(Math.max(x, 0), CLASSICAL) / 2
 
 type RGB = [number, number, number]
-// hideBass: the background on the bass side matches the board (a dark shirt)
-function colour(x: number, y: number, skin: boolean, hideBass = false): RGB {
+function colour(x: number, y: number, skin: boolean): RGB {
   const bg: RGB = [24, 26, 28]
   if (skin && ((x + 1) / 13.3) ** 2 + (y / 23.3) ** 2 < 1)
     return [225, 165, 150]
   const w = hw(x)
   if (x < -6) return Math.abs(y) < w + 15 ? [140, 70, 40] : bg
-  if (hideBass && y <= -w) return [95, 72, 60]
   if (Math.abs(y) >= w) return bg
   if (x < 0) return [235, 215, 170] // cream nut
   for (let i = 0; i < 6; i++) {
@@ -45,7 +43,7 @@ function colour(x: number, y: number, skin: boolean, hideBass = false): RGB {
   return [95, 72, 60] // rosewood
 }
 
-export function scene(skin = false, h: Homography = H_TRUE, hideBass = false) {
+export function scene(skin = false, h: Homography = H_TRUE) {
   const back = inv(h)!
   const data = new Uint8ClampedArray(W * H * 4)
   for (let py = 0; py < H; py++)
@@ -58,7 +56,7 @@ export function scene(skin = false, h: Homography = H_TRUE, hideBass = false) {
         [0.25, 0.25],
       ]) {
         const [x, y] = project(back, [px + ox, py + oy])
-        const c = colour(x, y, skin, hideBass)
+        const c = colour(x, y, skin)
         acc[0] += c[0]
         acc[1] += c[1]
         acc[2] += c[2]

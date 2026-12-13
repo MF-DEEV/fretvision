@@ -487,39 +487,7 @@ function robustFit(
   return h ? { h, keep } : null
 }
 
-// The board edge where the pose h expects it (stands in for an edge the hand hides)
-function expectedEdge(side: 0 | 1): Line {
-  const sign = side === 0 ? -1 : 1
-  const ua = uOf(0)
-  const ub = uOf(fretX(FRETS))
-  const va = vOf(sign * halfWidth(0))
-  const vb = vOf(sign * halfWidth(fretX(FRETS)))
-  const q = (vb - va) / (ub - ua)
-  return { p: va - q * ua, q, support: 0 }
-}
-
-// oneEdge: when only one board edge is found and it sits where h expects it, keep the
-// other edge where h puts it too (tracking: the hand or a dark shirt often hides one)
-// tol: stop the rounds once an update moves no point further than this, px
-export type RefineOptions = { oneEdge?: boolean; tol?: number }
-export const ONE_EDGE_MM = 1.5 // the found edge must be this close to where h puts it
-
-// largest distance between two edge lines over the neck, mm
-function edgeGap(a: Line, b: Line): number {
-  const at = (l: Line, u: number) => l.p + l.q * u
-  const u0 = uOf(0)
-  const u1 = uOf(fretX(FRETS))
-  return (
-    Math.max(Math.abs(at(a, u0) - at(b, u0)), Math.abs(at(a, u1) - at(b, u1))) /
-    RES
-  )
-}
-
-export function refineOnce(
-  warp: Warp,
-  h: Homography,
-  opts: RefineOptions = {},
-) {
+export function refineOnce(warp: Warp, h: Homography) {
   const canon = warp(h)
   const resp = wireResponse(canon.gray, CW, CH)
   const r0 = Math.trunc(vOf(-26))
@@ -536,12 +504,6 @@ export function refineOnce(
     if (w) wires.set(n, w)
   }
   const edges = [findEdge(canon, 0), findEdge(canon, 1)]
-  if (opts.oneEdge && !edges[0] !== !edges[1]) {
-    const side = edges[0] ? 1 : 0
-    const found = edges[1 - side]!
-    if (edgeGap(found, expectedEdge((1 - side) as 0 | 1)) < ONE_EDGE_MM)
-      edges[side] = expectedEdge(side)
-  }
   const nut = nutStateOf(nutScore(canon))
   if (wires.size < 4 || !edges[0] || !edges[1]) return null
   const ids: number[] = []
@@ -569,17 +531,12 @@ export function refineOnce(
   return { h: fit.h, rms: Math.sqrt(err / m), wires: found.size, nut }
 }
 
-export function refine(
-  warp: Warp,
-  h: Homography,
-  rounds = 3,
-  opts: RefineOptions = {},
-): Refined {
+export function refine(warp: Warp, h: Homography, rounds = 3): Refined {
   let cur = h
   let rms = Infinity
   let wires = 0
   for (let i = 0; i < rounds; i++) {
-    const out = refineOnce(warp, cur, opts)
+    const out = refineOnce(warp, cur)
     if (!out) break
     const a = projectAll(out.h)
     const b = projectAll(cur)
@@ -589,7 +546,7 @@ export function refine(
     cur = out.h
     rms = out.rms
     wires = out.wires
-    if (shift < (opts.tol ?? 0.1)) break
+    if (shift < 0.1) break
   }
   const canon = warp(cur)
   const nut = nutStateOf(nutScore(canon))
