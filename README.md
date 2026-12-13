@@ -37,7 +37,7 @@ MediaPipe's hand landmarker finds the fretting hand, and each dot turns into a c
 - a first-run wizard at `/start` that sets up the camera, the neck and the microphone with tuning, where every step can be skipped;
 - a settings sheet for the camera and mirror, overlay layers, right- or left-handed guitar, tuning, live model timings and shortcuts.
 
-The interface text is in Polish.
+The interface is in English and Polish. It follows the browser's language (Polish for `pl*`, English otherwise) until a language is picked in the settings. A script can force English before the app loads with `localStorage.setItem('fretvision.settings', JSON.stringify({ v: 1, lang: 'en' }))`.
 
 ## How it works
 
