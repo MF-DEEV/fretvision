@@ -1,6 +1,4 @@
-// A guitar tuned away from the tuning the app listens with (calibration skipped, a
-// capo, tuned up or down) turns every pluck into the same wrong interval. This watches
-// the judged plucks and learns that interval, with the cents, from what was played.
+// Learns a guitar's offset from the tab (skipped calibration, capo) from judged plucks
 import type { HeardPitch, Verdict } from './detector'
 import type { Tuning } from './tuning'
 
@@ -15,9 +13,8 @@ export type OffsetGuess = {
   cents: number // to add to the current cents
   plucks: number // how many plucks it explains
   notes: number // ... with how many different expected notes
-  // sure: several different notes agree, safe to apply; otherwise ask first
-  sure: boolean
-  // the latest such pluck: what the tab asked for and what sounded instead
+  sure: boolean // several different notes agree: safe to apply without asking
+  // latest such pluck: what the tab asked for and what sounded
   example: { expected: number; heard: number } | null
 }
 
@@ -55,7 +52,7 @@ export class TuningWatch {
 
   constructor(o: WatchOptions = {}) {
     this.o = {
-      window: 8,
+      window: 12,
       maxShift: 7,
       minLevel: 0.15,
       minPlucks: 3,
@@ -86,8 +83,7 @@ export class TuningWatch {
     const shifts = new Map<number, number[]>()
     const need = Math.max(1, Math.ceil(p.expected.length / 2))
     const { maxShift } = this.o
-    // an interval explains a miss when the loudest new pitch and at least half of the
-    // expected notes, moved by it, were heard
+    // explains a miss: the loudest pitch and half the expected notes moved by it
     if (!hit && loudest)
       for (let d = -maxShift; d <= maxShift; d++) {
         if (d === 0 || !p.expected.includes(loudest.midi - d)) continue
@@ -137,10 +133,11 @@ export class TuningWatch {
         tie = false
       } else if (v.n === best[1].n) tie = true
     }
-    // one wrong interval explaining most recent plucks, with few hits among them
-    if (best && !tie && hits <= 0.25 * told) {
+    // one interval explaining half the recent plucks and well more than the hits
+    if (best && !tie) {
       const [d, v] = best
-      if (v.n >= this.o.minPlucks && v.n >= 0.6 * told) {
+      const n = Math.max(this.o.minPlucks, 1.5 * hits, 0.5 * told)
+      if (v.n >= n) {
         const sure = v.n >= this.o.surePlucks && v.keys.size >= this.o.sureNotes
         const last = this.seen.findLast((s) => s.shifts.has(d))
         return {
@@ -170,8 +167,7 @@ export class TuningWatch {
   }
 }
 
-// The tuning moved by a whole number of semitones and some cents; cents past half a
-// semitone roll over into the next semitone
+// The tuning moved by semitones and cents; cents past 50 roll into the next semitone
 export function transposeTuning(
   t: Tuning,
   semitones: number,

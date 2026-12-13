@@ -44,6 +44,18 @@ describe('TuningWatch', () => {
     expect(guess).toMatchObject({ semitones: 4, sure: true })
   })
 
+  it('is not held back by a stray hit or two (a ringing string, the body)', () => {
+    const w = new TuningWatch()
+    const stray = (e: number): JudgedPluck => ({
+      verdict: 'hit',
+      expected: [e],
+      heard: heard([e]),
+    })
+    const plays = [up4([40]), stray(40), up4([50]), up4([55]), stray(59)]
+    for (const p of plays) expect(w.add(p)?.sure ?? false).toBe(false)
+    expect(w.add(up4([59]))).toMatchObject({ semitones: 4, sure: true })
+  })
+
   it('only suggests (asks first) when one beat is replayed', () => {
     const w = new TuningWatch()
     let guess = null
