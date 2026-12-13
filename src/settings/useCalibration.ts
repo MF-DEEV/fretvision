@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { HeardEvent } from '../audio/useNoteCheck'
 import { useNoteCheck } from '../audio/useNoteCheck'
 import { STANDARD, type Tuning } from '../audio/tuning'
@@ -54,6 +54,17 @@ export function useCalibration(stream: MediaStream | null) {
   }, [save, end])
 
   const standard = useCallback(() => save(STANDARD), [save])
+
+  // leaving mid-calibration (Dalej, Pomiń, closing the wizard) keeps what was already
+  // measured from three strings up; Anuluj clears it first
+  useEffect(
+    () => () => {
+      const est = calibRef.current?.estimate()
+      const strings = est?.perString.filter((m) => m !== null).length ?? 0
+      if (est && strings >= 3) tuningStore.set(est.tuning)
+    },
+    [],
+  )
 
   return {
     tuning,
