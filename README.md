@@ -1,27 +1,179 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/fv-lockup-reversed.svg">
+    <img src="docs/brand/fv-lockup.svg" alt="fretvision" width="280">
+  </picture>
+</p>
+
 # fretvision
 
-Point a camera at a classical guitar and the app finds the fretboard, tracks it as the guitar moves, and draws finger positions for the song you are learning on top of the live, mirrored image.
+fretvision is a browser app for practising classical guitar in front of a camera. You put a phone on a tripod (usually an iPhone through Continuity Camera) and point it at the neck. The app finds the fretboard, follows it as the guitar moves and draws the finger positions for the current song on the mirrored live image. Under the video sits a tab strip driven by a practice clock. The microphone checks that the right notes sounded, and a hand model checks that the right finger is on the right string and fret. All of it runs locally in the browser.
 
-Work in progress. Plan and progress: [PLAN.md](PLAN.md).
+<!-- demo GIF goes here -->
+
+## What it does
+
+### Fretboard overlay
+
+The app finds the nut and frets 1 to 12, tracks the neck and puts a numbered dot for each note just behind its fret wire, on the right string. Open strings get an empty ring at the nut, and the next note gets a ring that closes when it is time to play. Tabs rarely say which finger to use, so the app assigns one finger per fret and keeps hand shifts to a minimum. Finger numbers, note names, fret numbers and string lines can each be switched on or off.
+
+### Song view
+
+An alphaTab tab strip runs with its own cursor. Click a bar to jump to it, or drag across bars to loop them. The practice clock has a wait mode (the cursor holds until the microphone, the finger check or Enter confirms the beat), an A-B loop, a count-in, a metronome and tempo from 40% to 120%. A side panel lists the song sections and the current and next chord with finger numbers. Keyboard shortcuts cover play and pause, stepping, the loop, tempo, wait mode, the metronome and full screen.
+
+### Note check
+
+The microphone listens for the notes of the current beat and returns hit, partial, miss or silence. The dots on the neck show which notes were heard and which are missing. A tuning step measures the open strings, so the check follows a guitar that is not at standard pitch.
+
+### Finger check
+
+MediaPipe's hand landmarker finds the fretting hand, and each dot turns into a check mark or an empty ring with a cross. The interface is monochrome on purpose and shows right and wrong by shape.
+
+### Other screens
+
+- a library of songs with search (Cmd+K or Ctrl+K), pinning and practice stats;
+- a session summary with time, accuracy, longest streak and the hardest bars (click one to loop it), plus "again" and "10% slower";
+- a progress page;
+- a first-run wizard at `/start` that sets up the camera, the neck and the microphone with tuning, where every step can be skipped;
+- a settings sheet for the camera and mirror, overlay layers, right- or left-handed guitar, tuning, live model timings and shortcuts.
+
+The interface text is in Polish.
+
+## How it works
+
+### Vision (`src/vision`, `src/geometry`)
+
+1. The app asks the camera for 1920x1080 at 60 fps and picks an iPhone camera by default. Video frames go to a Web Worker as `ImageBitmap`s, so the UI thread stays free.
+2. A YOLO26s-pose network (trained with Ultralytics, exported to ONNX) predicts 26 keypoints: the nut and frets 1 to 12, each at both edges of the fretboard. It runs in onnxruntime-web on WebGPU and falls back to WebAssembly when WebGPU is missing.
+3. Refinement snaps that rough guess to the image. The frame is warped on the GPU (WebGL2) into template space, millimetres along and across the neck. There, fret wires and fretboard edges are found with RANSAC line fits, and a new homography is fitted to them. Fret spacing is self-similar, so a grid shifted by a whole fret fits the wires just as well, and the nut settles the numbering. It is found by colour: in CIE Lab, cream bone separates from pink skin. This code is a TypeScript port of `ml/refine.py`, which also labels the training data.
+4. The tracker uses the network only to find the neck. After that, each frame is refined starting from the previous one, without the network. The nut is re-checked from time to time, and after 6 failed frames the tracker goes back to searching.
+5. The template is a classical neck: 650 mm scale, 52 mm wide at the nut, 62 mm at the 12th fret, frets at 650 x (1 - 2^(-n/12)) mm. The template-to-image homography places every string and fret position. String lines were measured on labelled frames (`ml/strings.py`), and the offset for the current camera view is read live from the rectified neck. A One Euro filter smooths the points, and the overlay is drawn on a canvas over the mirrored video at 60 fps.
+
+### Note check (`src/audio`)
+
+The microphone is opened with echo cancellation, noise suppression and auto gain switched off, and its signal goes through an AudioWorklet into a Web Worker. Plucks are found as spectral flux onsets. After each onset, the new part of the spectrum (minus what was already ringing) is decomposed into harmonic templates for every guitar pitch with non-negative least squares (NNLS). Each expected note has to show its own harmonics as real peaks, and an octave inside a chord counts on the evidence of the note below it. The tab says which notes to expect, so the detector only checks whether those notes just started instead of transcribing the audio.
+
+### Finger check (`src/hand`)
+
+The MediaPipe Hand Landmarker (21 points per hand, GPU delegate) runs in a second worker next to the vision worker. The fretting hand is the one whose fingertips lie over the fretboard; MediaPipe's left/right label only breaks ties. Each fingertip goes through the inverse homography into template millimetres. The fret is the space between two wires, and the string is the nearest string line. A note's verdict (correct, wrong place, missing) changes only when 4 of 5 frames agree, so the dots do not flicker.
+
+## Requirements
+
+- A desktop browser with WebGL2 in workers (OffscreenCanvas), AudioWorklet and WebGPU (without WebGPU the network falls back to WebAssembly). The app has been built and measured in desktop Chrome on an Apple Silicon Mac (M4 Pro). Other browsers and platforms have not been tested.
+- A camera that sees the whole neck from the nut to the 12th fret. The app was built with an iPhone on a tripod through Continuity Camera.
+- A microphone for the note check. The app works without one, but then there is no note check and the session summary has no accuracy.
+- A classical guitar: the geometry assumes a 650 mm scale.
+- [Bun](https://bun.sh) for the app. For training: [uv](https://docs.astral.sh/uv/) (Python 3.12), ffmpeg, and an Apple Silicon Mac, since `train.py` and `evaluate.py` run on the `mps` device.
 
 ## Run
 
 ```sh
 bun install
+bun run models:hand
 bun run dev
 ```
 
-`bun run check` runs typecheck, lint, format check, tests and build.
+`bun run models:hand` downloads the MediaPipe hand model. The fretboard model has to be trained first (see [Models](#models)). The dev server runs on http://localhost:5173.
 
-Models live in `public/models/` (not in git): the fretboard model comes from the training below, the MediaPipe hand model is fetched with `bun run models:hand`. `/hand.html` on the dev server shows the fretting-hand fingertips, the string and fret each one maps to, and timing numbers.
+Songs are alphaTex files in `songs/public` (in git; it holds Romanza, a public-domain piece) and `songs/private` (gitignored, for transcriptions you cannot share). The song list is served by a dev-only Vite plugin (`tools/labeler-api.ts`), so for now the app runs from `bun run dev` only; a production build has no songs. Importing from Guitar Pro files or screenshots is not built yet.
 
-## Training data
+The dev server also has three tool pages:
 
-```sh
-cd ml && uv sync
-uv run python extract.py      # clips in ml/data/raw -> 1080p30 proxies + 10 fps frames
-bun run label                 # labeling tool (from the repo root): one seed frame per clip
-uv run python autolabel.py    # track the neck and snap every frame to the fret wires
-uv run python export_yolo.py  # YOLO pose dataset in ml/data/yolo
-uv run pytest                 # refinement, tracking and export tests
-```
+- `/hand.html` shows the fretting-hand fingertips, the string and fret each one maps to, and timings.
+- `/audio.html` covers free listening, the note check, tuning calibration and wait mode on Romanza.
+- `/label.html` (`bun run label`) is the labelling tool for training data.
+
+Other scripts:
+
+| Command                                            | What it does                                                     |
+| -------------------------------------------------- | ---------------------------------------------------------------- |
+| `bun run check`                                    | typecheck, lint (oxlint), format check, tests (Vitest) and build |
+| `bun run tab <file>`                               | prints an alphaTex or Guitar Pro file as ASCII tab               |
+| `bun run bench:audio`                              | synthetic note-check benchmark                                   |
+| `bun scripts/audio-guitarset.ts --dir <GuitarSet>` | note check on GuitarSet microphone recordings                    |
+
+## Models
+
+The models live in `public/models/`, which is gitignored.
+
+| File                               | What it is                                                                                    | How to get it                              |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `fretboard.onnx`, `fretboard.json` | YOLO26s-pose fretboard keypoints; the JSON holds input size, keypoint count and output layout | train and export it (below)                |
+| `hand_landmarker.task`             | MediaPipe Hand Landmarker (float16)                                                           | `bun run models:hand` (checks the SHA-256) |
+
+No trained fretboard model is published, and the recordings and labels (`ml/data`) are not in the repo either, so training needs your own clips. The app reads the input size from `fretboard.json`, so exports at different sizes work without code changes.
+
+## Training pipeline
+
+Recordings: an iPhone on a tripod, 1080p at 60 fps, the whole neck from the nut to the 12th fret in frame, normal playing with some guitar movement. Put the clips in `ml/data/raw/`.
+
+Run these from `ml/` unless noted:
+
+1. `uv sync` installs Python 3.12, Ultralytics, OpenCV and ONNX.
+2. `uv run python extract.py` turns each clip into a 1080p30 proxy and frames every 0.1 s (needs ffmpeg).
+3. `bun run label` (from the repo root) opens the labelling tool. Click four points on one seed frame per clip: where the nut and a fret meet both fretboard edges.
+4. `uv run python autolabel.py` tracks the neck through every clip and snaps each frame to the fret wires. Frames it is unsure about show up under "Do sprawdzenia" in the labelling tool, where Enter accepts a frame and dragging a point fixes it.
+5. `uv run python export_yolo.py` builds the YOLO pose dataset in `ml/data/yolo`. The last 15% of every clip goes to validation.
+6. `uv run python train.py --imgsz 640` trains from the COCO-pretrained `yolo26s-pose.pt` into `ml/runs/yolo26s-pose-640/`.
+7. `uv run python export_onnx.py runs/yolo26s-pose-640/weights/best.pt --imgsz 640` writes `public/models/fretboard.onnx` and `fretboard.json`. With `--check <frame>` it also compares the ONNX output with PyTorch.
+8. `uv run pytest` runs the refinement, tracking and export tests.
+
+Pass the same `--imgsz` to `train.py` and `export_onnx.py` (the scripts default to 960; the models measured below use 640 and 800). To measure a model on a clip it never saw, build a split without that clip (`uv run python export_yolo.py --out data/yolo_holdout --holdout <clip>`), train with `--data data/yolo_holdout/data.yaml` and run `uv run python evaluate.py <weights> --imgsz 640`. It reports keypoint error in pixels and how often a point lands on its own fret. The leave-one-clip-out tooling behind the numbers below (`ml/loco.py`, `evaluate.py --refine`, `ml/replay_lock.py`) is on the `feat/model-v2` branch, which has not been merged yet.
+
+## Accuracy
+
+All of this was measured on the author's own recordings (6 clips from an iPhone on a tripod); the speed numbers come from an M4 Pro Mac. [PLAN.md](PLAN.md) has the full record.
+
+### Finding the neck
+
+In the leave-one-clip-out runs, a model is trained without one clip and tested on it. The score is the share of frames where the network plus refinement locks onto the correct frets.
+
+| Held-out clip            | 640 px input | 800 px input |
+| ------------------------ | ------------ | ------------ |
+| IMG_4310 (from the side) | 98.8%        | 96.4%        |
+| IMG_4311 (backlit)       | 5.1%         | 38.9%        |
+| IMG_4313 (from below)    | 68.3%        | 70.6%        |
+| Mean                     | 57.4%        | 68.6%        |
+
+The larger input copes better with camera views it has not seen. Which size ships is still open, and a view far from the training clips (the backlit one) is the weak spot. On `feat/model-v2`, when the nut is hidden, the tracker locks only after 4 consecutive frames over 600 ms agree on the frets. Replaying 3 clips, wrong locks fall from 5.1% (1 frame) to 0.5% (3 frames) and 0% (4 frames), and just as many starts still lock.
+
+### Refinement and strings
+
+Started 15 px off, the browser refinement returns to the labels with a median error of 0.4 px. The old assumed string positions were off by 2.1 mm RMS. Measured string lines bring that to 1.4 mm on a new clip, and to 1.0 mm with the live per-view offset.
+
+### Finger check
+
+On 27 hand-checked frames from 6 clips, the fret was right for 72 of 77 fingers, and the string for 19 of 21 where it could be read reliably. A lifted finger still maps onto the neck, overlapping fingers can give MediaPipe two tips on one finger, and fingertip error can be as large as the string spacing.
+
+### Note check
+
+- Synthetic plucks (Karplus-Strong, 600 trials, `bun run bench:audio`): note precision 97.5%, recall 93.3%. Correct plays were accepted 89.9% of the time, and wrong ones (a semitone off, an octave off, a missing note, silence) were rejected 94.5% of the time. The verdict arrives about 101 ms after the pluck.
+- GuitarSet (60 microphone recordings, 3115 plucks): 96.9% hits on single plucked notes, 63% on plucked chords on steel strings. A wrong octave was rejected 85% of the time, a wrong semitone 97%.
+- In the browser through a fake microphone: 9 of 9 verdicts were right, and wait mode passed all 36 beats of Romanza. Latency from the pluck to the verdict was 101-108 ms for hits and about 146 ms otherwise.
+
+### Speed
+
+With the 640 px model in Chrome, the network takes about 28 ms per frame on WebGPU. Live tracking takes 22-29 ms per frame, and the neck locks in about 0.5 s. The hand landmarker takes 11-16 ms per frame in its own worker and gives 30 results per second, while the neck keeps updating about 30 times per second. The UI stays at 60 fps throughout (longest frame gap 16.8 ms).
+
+## Privacy
+
+Camera frames, audio and hand landmarks never leave the browser. There is no backend and no analytics. The ONNX and MediaPipe runtimes, the fonts and alphaTab's music font are bundled from npm packages. The only server is the local Vite dev server, which reads song files from `songs/`. The one download is `bun run models:hand`, which fetches the hand model from Google's model storage once. Settings, tuning, pins and progress stay in `localStorage` under `fretvision.*` keys.
+
+## Status
+
+Work in progress. The camera overlay, tracking, tab strip and practice clock, note check, finger check, wizard, settings, session summary and progress tracking work. Still open:
+
+- legato (hammer-ons, slides) has no pluck, so the note check does not detect it;
+- songs can only be added as alphaTex files;
+- the final fretboard model (640 or 800 px input) is not chosen yet;
+- the demo GIF and making the repository public.
+
+[PLAN.md](PLAN.md) (in Polish) is the detailed record of what is done and how it was measured. [docs/DESIGN.md](docs/DESIGN.md) covers the interface, and [docs/brand](docs/brand/README.md) covers the logo.
+
+## Licence
+
+The code written for fretvision is under the [MIT licence](LICENSE).
+
+The files in `src/components/animate-ui/` come from [Animate UI](https://animate-ui.com) and keep their own licence, MIT with the Commons Clause ([text](src/components/animate-ui/LICENSE.md)). It allows them to be used and shared as part of an application like this one, but not sold or redistributed on their own as components. The MIT licence above does not cover them.
+
+The training scripts in `ml/` use Ultralytics, which is under AGPL-3.0. Ultralytics treats models trained with it as covered too, so if you publish or serve a model you trained, check their terms first. This repository ships no trained model. The app also depends on onnxruntime-web (MIT), MediaPipe Tasks Vision (Apache-2.0) and alphaTab (MPL-2.0).
