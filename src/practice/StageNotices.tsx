@@ -11,6 +11,9 @@ import { Kbd } from '@/components/ui/kbd'
 import type { CameraState } from '../media/useCamera'
 import type { MicState } from '../media/useMicLevel'
 import type { DetectionState } from '../vision/useFretDetection'
+import { noteName } from '../audio/pitch'
+import { shiftPhrase } from './tuningSetting'
+import type { TuningNote } from './useTuningWatch'
 
 const PILL =
   'pointer-events-auto flex items-center gap-3 rounded-xl border border-line-strong bg-black/80 px-4 py-2.5 text-sm text-foreground'
@@ -81,6 +84,11 @@ export function StageNotices({
   waiting = false,
   spoken = '',
   booting = false,
+  tuning = null,
+  onTuningAccept,
+  onTuningUndo,
+  onTuningDismiss,
+  onTuningCalibrate,
 }: {
   camera: CameraState
   detection: DetectionState
@@ -89,6 +97,11 @@ export function StageNotices({
   waiting?: boolean // wait mode holds the clock until the beat is played
   spoken?: string // the latest verdict for screen readers ("Trafione, nuta 5")
   booting?: boolean // the boot card shows the start-up, so no loading pills
+  tuning?: TuningNote | null // the tuning learned from what was played
+  onTuningAccept?: () => void
+  onTuningUndo?: () => void
+  onTuningDismiss?: () => void
+  onTuningCalibrate?: () => void
 }) {
   const running = detection.status === 'running'
   const searching = running && detection.phase === 'searching'
@@ -150,8 +163,62 @@ export function StageNotices({
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between p-4">
       <div className="flex min-h-11 justify-center">
-        <AnimatePresence>
-          {unsure && (
+        <AnimatePresence mode="popLayout">
+          {tuning?.kind === 'applied' && (
+            <Notice key="tuning-applied" id="tuning-applied" place="top">
+              <span data-testid="tuning-learned">
+                Gitara brzmi {shiftPhrase(tuning.semitones)}, strój dopasowany
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onTuningUndo}
+                data-testid="tuning-undo"
+              >
+                Cofnij
+              </Button>
+            </Notice>
+          )}
+          {tuning?.kind === 'ask' && (
+            <Notice key="tuning-ask" id="tuning-ask" place="top">
+              <span data-testid="tuning-ask">
+                Nuty brzmią {shiftPhrase(tuning.semitones)}. Dopasować strój?
+              </span>
+              <span className="flex gap-1">
+                <Button
+                  size="sm"
+                  onClick={onTuningAccept}
+                  data-testid="tuning-accept"
+                >
+                  Dopasuj
+                </Button>
+                <Button variant="ghost" size="sm" onClick={onTuningDismiss}>
+                  Nie
+                </Button>
+              </span>
+            </Notice>
+          )}
+          {tuning?.kind === 'tune' && (
+            <Notice key="tuning-tune" id="tuning-tune" place="top">
+              <span data-testid="tuning-tune">
+                Słyszę {noteName(tuning.heard)} zamiast{' '}
+                {noteName(tuning.expected)}. Inny strój gitary?
+              </span>
+              <span className="flex gap-1">
+                <Button
+                  size="sm"
+                  onClick={onTuningCalibrate}
+                  data-testid="tuning-calibrate"
+                >
+                  Dostrój
+                </Button>
+                <Button variant="ghost" size="sm" onClick={onTuningDismiss}>
+                  Nie
+                </Button>
+              </span>
+            </Notice>
+          )}
+          {!tuning && unsure && (
             <Notice key="unsure" id="unsure" place="top">
               Za szybko, trzymam ostatnią pozycję
             </Notice>

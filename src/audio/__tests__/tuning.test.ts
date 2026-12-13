@@ -55,6 +55,21 @@ describe('tuning', () => {
     expect(tuningFromOpenStrum([40, 45])).toBeNull()
   })
 
+  it('is not thrown by a stray low pitch heard once', () => {
+    // Dawid's guitar (4 up) without the 5th and 1st strings, plus one D#2 from the
+    // body's boom: anchored on the lowest pitch this used to come out 1 semitone down
+    const strings = [44, 54, 59, 63, 44, 54, 59, 63, 54, 59, 63]
+    const est = tuningFromOpenStrum([39.2, ...strings.map((m) => m + 0.2)])!
+    expect(est.semitones).toBe(4)
+    expect(est.tuning.open).toEqual([68, 63, 59, 54, 49, 44])
+    const three = tuningFromOpenStrum([
+      44.2,
+      39.1,
+      ...[54, 59, 63, 54, 59, 63].map((m) => m + 0.2),
+    ])!
+    expect(three.semitones).toBe(4)
+  })
+
   it('spots a guitar heard a fixed interval away from the tab', () => {
     const pairs = [
       { expected: [40, 47, 52], heard: [44, 51, 56] },

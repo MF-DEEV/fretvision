@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Homography } from '../../geometry/fretboard'
 import type { NoteCheck } from '../../hand/fingerCheck'
-import { drawNeck, drawNotes, type NotesToShow } from '../drawOverlay'
+import { CROSS_MS, drawNeck, drawNotes, type NotesToShow } from '../drawOverlay'
 import { layoutNotes } from '../dotLayout'
 import { notePoint, stringFrame } from '../neckGeometry'
 import { entrance, ENTER_MS, noteName } from '../overlayParts'
@@ -128,6 +128,23 @@ describe('drawNotes', () => {
     const rec = recorder()
     drawNotes(rec.ctx, H_TRUE, notes, true, checks, 0)
     expect(rec.arcs.length).toBeGreaterThan(0)
+  })
+  it('shows a cross only for a moment, then the note says "play this" again', () => {
+    const wrong = (since: number): NoteCheck[] => [
+      {
+        note: notes.now[0],
+        verdict: 'wrong-place',
+        at: null,
+        occupiedBy: null,
+        since,
+      },
+    ]
+    const fresh = recorder()
+    drawNotes(fresh.ctx, H_TRUE, notes, false, wrong(0), CROSS_MS / 2)
+    expect(fresh.texts.map((t) => t.text)).toEqual(['3'])
+    const later = recorder()
+    drawNotes(later.ctx, H_TRUE, notes, false, wrong(0), CROSS_MS + 1)
+    expect(later.texts.map((t) => t.text)).toEqual(['1', '3'])
   })
 })
 

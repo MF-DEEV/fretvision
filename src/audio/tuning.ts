@@ -84,28 +84,31 @@ export function tuningFromOpenStrings(
   }
 }
 
-// From open strings strummed or plucked in any order: the lowest measured pitches are
-// matched to the standard interval pattern (E A D G B E)
+// Open strings in any order: the shift of E A D G B E explaining most measured pitches
 export function tuningFromOpenStrum(
   measured: readonly number[],
   reference: readonly number[] = STANDARD_TUNING,
 ): TuningEstimate | null {
   if (measured.length < 3) return null
   const cents = centsOffset(measured)
-  const notes = [
-    ...new Set(measured.map((m) => Math.round(m - cents / 100))),
-  ].sort((a, b) => a - b)
+  const notes = measured.map((m) => Math.round(m - cents / 100))
   const refLow = [...reference].sort((a, b) => a - b)
-  // try every shift that puts the lowest heard note on some string, keep the best match
-  let best: { shift: number; score: number } | null = null
-  for (const anchor of refLow) {
-    const shift = notes[0] - anchor
+  let best: { shift: number; score: number; low: boolean } | null = null
+  for (let shift = -12; shift <= 12; shift++) {
     const want = new Set(refLow.map((r) => r + shift))
-    const score =
-      notes.filter((n) => want.has(n)).length - (anchor === refLow[0] ? 0 : 0.5)
-    if (!best || score > best.score) best = { shift, score }
+    const score = notes.filter((n) => want.has(n)).length
+    const low = notes.includes(refLow[0] + shift)
+    if (
+      !best ||
+      score > best.score ||
+      (score === best.score && low && !best.low) ||
+      (score === best.score &&
+        low === best.low &&
+        Math.abs(shift) < Math.abs(best.shift))
+    )
+      best = { shift, score, low }
   }
-  if (!best) return null
+  if (!best || best.score < 3) return null
   const shift = best.shift
   const perString = reference.map((ref) => {
     const hit = measured.find(

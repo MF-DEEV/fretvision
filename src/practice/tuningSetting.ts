@@ -70,6 +70,13 @@ export function tuningSummary(t: Tuning): string {
   return parts.join(', ') || 'Standardowy'
 }
 
+// "o 4 półtony wyżej", "o 1 półton niżej"
+export function shiftPhrase(semitones: number): string {
+  const n = Math.abs(semitones)
+  const unit = plural(n, 'półton', 'półtony', 'półtonów')
+  return `o ${n} ${unit} ${semitones > 0 ? 'wyżej' : 'niżej'}`
+}
+
 function plural(n: number, one: string, few: string, many: string): string {
   const a = Math.abs(n)
   if (a === 1) return one

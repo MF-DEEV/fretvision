@@ -115,6 +115,8 @@ export type MatchOptions = {
   minSupport?: number // below this a pitch is a ghost of the fit
   minSupportExpected?: number // ... the same for expected pitches
   supportExponent?: number // weight harmonic h by h^-e (default 0: all equal)
+  // one expected note may pass on h^-e weighted support if h1 and h2 or h3 are peaks
+  expectedSupportExponent?: number
 }
 
 export type PitchActivity = {
@@ -287,6 +289,8 @@ export function matchSpectrum(
     peakCache.set(key, ok)
     return ok
   }
+  const solo = expected.length === 1
+  const expExponent = o.expectedSupportExponent ?? 1
   const activeLevel = o.activeLevel ?? 0.05
   const minSupport = o.minSupport ?? 0.5
   const minSupportExpected = o.minSupportExpected ?? 0.4
@@ -313,25 +317,38 @@ export function matchSpectrum(
     // share of its own harmonics that are real peaks
     let weight = 0
     let confirmed = 0
+    let weightE = 0 // the same weighted h^-e, for the one expected note
+    let confirmedE = 0
+    let low = 0 // which of h1..h3 are peaks (bits)
     let unique = 0
     const devs: number[] = []
+    const weighted = solo && expectedSet.has(pitches[p])
     for (const h of harmonics(p)) {
       const fh = h * f0s[p]
       if (others.some((q) => shares(fh, q))) continue
       unique++
-      const w = h ** -(o.supportExponent ?? 0)
-      weight += w
       const pk = peakAt(fh, h)
+      const w = h ** -(o.supportExponent ?? 0)
+      const wE = weighted ? h ** -expExponent : 0
+      weight += w
+      weightE += wE
       if (pk) {
         confirmed += w
-        if (h <= 3) devs.push(cents(pk.f, fh))
+        confirmedE += wE
+        if (h <= 3) {
+          low |= 1 << (h - 1)
+          devs.push(cents(pk.f, fh))
+        }
       }
     }
     devs.sort((a, c) => a - c)
+    let support = unique && weight > 0 ? confirmed / weight : null
+    if (support !== null && weightE > 0 && low & 1 && low & 6)
+      support = Math.max(support, confirmedE / weightE)
     return {
       midi: pitches[p],
       level,
-      support: unique && weight > 0 ? confirmed / weight : null,
+      support,
       unique,
       coveredBy,
       cents: devs.length ? devs[devs.length >> 1] : null,
@@ -478,12 +495,25 @@ export function judge(
   const extra = m.activity
     .filter((a) => !exp.has(a.midi) && strong(a, extraLevel) && supported(a))
     .map((a) => a.midi)
+  // an unasked, louder, supported pitch a semitone or octave away wins (slide, bend)
+  const outvoiced = (a: PitchActivity | undefined) =>
+    !!a &&
+    [a.midi - 1, a.midi + 1, a.midi - 12, a.midi + 12].some((m) => {
+      const n = byMidi.get(m)
+      return (
+        !!n &&
+        !exp.has(m) &&
+        n.level > a.level &&
+        n.support !== null &&
+        n.support >= minSupport
+      )
+    })
   const notes: NoteJudgement[] = expected.map((midi) => {
     const a = byMidi.get(midi)
     return {
       midi,
       level: a?.level ?? 0,
-      heard: strong(a, minLevel) && supported(a),
+      heard: strong(a, minLevel) && supported(a) && !outvoiced(a),
     }
   })
   // a note whose harmonics all belong to a lower expected note that was heard can't
