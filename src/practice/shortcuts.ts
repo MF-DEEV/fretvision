@@ -8,5 +8,5 @@ export const SHORTCUTS: { keys: string[]; label: string }[] = [
   { keys: ['Enter'], label: 'Przejdź dalej, gdy kursor czeka' },
   { keys: ['M'], label: 'Metronom' },
   { keys: ['F'], label: 'Obraz z kamery na pełnym ekranie' },
-  { keys: ['?'], label: 'Lista skrótów' },
+  { keys: ['?'], label: 'Pomoc: znaczki i skróty' },
 ]
