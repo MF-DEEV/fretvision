@@ -27,6 +27,7 @@ export type WatchOptions = {
   sureNotes?: number // ... coming from this many different expected notes
   centsPlucks?: number // hits needed before the cents are corrected
   centsMin?: number // smallest cents drift worth correcting
+  hintPlucks?: number // plucks of one replayed note before hinting at the tuning
 }
 
 type Vote = { n: number; keys: Set<string>; cents: number[] }
@@ -60,6 +61,7 @@ export class TuningWatch {
       sureNotes: 3,
       centsPlucks: 12,
       centsMin: 15,
+      hintPlucks: 4,
       ...o,
     }
   }
@@ -81,16 +83,15 @@ export class TuningWatch {
       null,
     )
     const shifts = new Map<number, number[]>()
-    const need = Math.max(1, Math.ceil(p.expected.length / 2))
     const { maxShift } = this.o
-    // explains a miss: the loudest pitch and half the expected notes moved by it
+    // explains a miss: the loudest pitch and every expected note moved by it were heard
     if (!hit && loudest)
       for (let d = -maxShift; d <= maxShift; d++) {
         if (d === 0 || !p.expected.includes(loudest.midi - d)) continue
         const matched = p.expected
           .map((e) => byMidi.get(e + d))
           .filter((h): h is HeardPitch => !!h)
-        if (matched.length < need) continue
+        if (matched.length < p.expected.length) continue
         shifts.set(
           d,
           matched.flatMap((h) => (h.cents === null ? [] : [h.cents])),
@@ -137,8 +138,10 @@ export class TuningWatch {
     if (best && !tie) {
       const [d, v] = best
       const n = Math.max(this.o.minPlucks, 1.5 * hits, 0.5 * told)
-      if (v.n >= n) {
-        const sure = v.n >= this.o.surePlucks && v.keys.size >= this.o.sureNotes
+      const sure = v.n >= this.o.surePlucks && v.keys.size >= this.o.sureNotes
+      // asking or hinting only while nothing is hit, one note only after a few tries
+      const quiet = hits === 0 && (v.keys.size > 1 || v.n >= this.o.hintPlucks)
+      if (v.n >= n && (sure || quiet)) {
         const last = this.seen.findLast((s) => s.shifts.has(d))
         return {
           semitones: d,

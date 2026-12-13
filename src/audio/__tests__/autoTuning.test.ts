@@ -82,6 +82,31 @@ describe('TuningWatch', () => {
     for (const p of plays) expect(w.add(p)).toBeNull()
   })
 
+  it('does not read a chord heard in part as a moved chord', () => {
+    const w = new TuningWatch()
+    // C major expected, only F3 and A3 heard: a fourth up fits two notes, not all three
+    for (let i = 0; i < 6; i++)
+      expect(
+        w.add({
+          verdict: 'miss',
+          expected: [48, 52, 55],
+          heard: heard([53], [57]),
+        }),
+      ).toBeNull()
+  })
+
+  it('does not hint while the player hits other notes', () => {
+    const w = new TuningWatch()
+    const plays: JudgedPluck[] = [
+      up4([40]),
+      { verdict: 'hit', expected: [45], heard: heard([45, 0]) },
+      up4([40]),
+      up4([40]),
+      up4([40]),
+    ]
+    for (const p of plays) expect(w.add(p)).toBeNull()
+  })
+
   it('keeps quiet for random wrong notes', () => {
     const w = new TuningWatch()
     const wrong = [1, -2, 3, -1, 5, 2, -3, 1].map((d, i) => ({
