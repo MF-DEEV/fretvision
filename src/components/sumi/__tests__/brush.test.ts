@@ -222,8 +222,8 @@ describe('shapes', () => {
     ]) {
       const d = washPath(box, 'w', { overflowX: 4 }).d
       expect(d).not.toBe(stonePath(box, 'w').d)
-      // a block of passes, each a few bristles: many strokes, not one blob
-      expect(d.match(/M/g)!.length).toBeGreaterThan(6)
+      // a block of passes laid one under the other: several strokes, not one blob
+      expect(d.match(/M/g)!.length).toBeGreaterThanOrEqual(3)
     }
   })
 
@@ -282,6 +282,64 @@ describe('shapes', () => {
     const long = rulePath({ width: 600, height: 10 }, 's', { period: 600 })
     const firstY = (d: string) => Number(d.split(/[ ,QMZ]+/).filter(Boolean)[1])
     expect(Math.abs(firstY(short.d) - firstY(long.d))).toBeLessThan(0.5)
+  })
+})
+
+describe('precision', () => {
+  const decimals = (d: string) =>
+    Math.max(
+      ...(d.match(/\d+\.(\d+)/g) ?? []).map((n) => n.split('.')[1].length),
+    )
+
+  it('defaults to 0.1 px in large boxes and 0.01 px in small ones', () => {
+    expect(decimals(rulePath({ width: 700, height: 10 }, 'p').d)).toBe(1)
+    expect(decimals(stonePath({ width: 16, height: 16 }, 'p').d)).toBe(2)
+  })
+
+  it('every builder takes more decimal places on request, same shape', () => {
+    const box = { width: 700, height: 40 }
+    const fine = rulePath(box, 'p', { digits: 3 })
+    expect(decimals(fine.d)).toBe(3)
+    expect(pathBounds(fine.d).x1).toBeCloseTo(
+      pathBounds(rulePath(box, 'p').d).x1,
+      0,
+    )
+    const spec = {
+      from: [2, 20] as [number, number],
+      to: [698, 20] as [number, number],
+      size: 1,
+      digits: 2,
+    }
+    expect(decimals(strokePath(spec, box, 's').d)).toBe(2)
+    expect(
+      decimals(
+        framePaths({ width: 300, height: 200 }, 'f', { digits: 2 })[0].d,
+      ),
+    ).toBe(2)
+    expect(
+      decimals(swatchPath({ width: 300, height: 50 }, 's', { digits: 2 }).d),
+    ).toBe(2)
+    expect(
+      decimals(washPath({ width: 300, height: 90 }, 'w', { digits: 2 }).d),
+    ).toBe(2)
+    expect(
+      decimals(ensoPath({ width: 120, height: 120 }, 'e', { digits: 3 }).d),
+    ).toBe(3)
+    expect(
+      decimals(stonePath({ width: 120, height: 120 }, 's', { digits: 2 }).d),
+    ).toBe(2)
+    expect(
+      decimals(
+        checkPath({ width: 120, height: 120 }, 'c', undefined, { digits: 2 }).d,
+      ),
+    ).toBe(2)
+    expect(
+      decimals(
+        crossPaths({ width: 120, height: 120 }, 'x', undefined, {
+          digits: 2,
+        })[0].d,
+      ),
+    ).toBe(2)
   })
 })
 

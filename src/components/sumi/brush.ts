@@ -405,21 +405,26 @@ function toInk(shape: Painted, digits: number): Ink {
   }
 }
 
-const digitsFor = (box: Box) => (Math.max(box.width, box.height) > 96 ? 1 : 2)
+// Decimal places of the path numbers: 2 for small boxes, 1 for large ones by default.
+// A very wide thin stroke (a fingerprint's strings) can ask for more.
+export type Precision = { digits?: number }
+
+const digitsFor = (box: Box, digits?: number) =>
+  digits ?? (Math.max(box.width, box.height) > 96 ? 1 : 2)
 
 // ---- builders
 
-export type StrokeSpec = BrushOptions & { from: Vec; to: Vec }
+export type StrokeSpec = BrushOptions & Precision & { from: Vec; to: Vec }
 
 // One straight-ish stroke from `from` to `to` inside `box`
 export function strokePath(spec: StrokeSpec, box: Box, seed: string): Ink {
   const rng = seeded(seed)
   const shape = paint(lineGuide(spec.from, spec.to), spec, rng)
   fitInto([shape], box)
-  return toInk(shape, digitsFor(box))
+  return toInk(shape, digitsFor(box, spec.digits))
 }
 
-export type RuleOptions = {
+export type RuleOptions = Precision & {
   weight?: number
   orientation?: 'horizontal' | 'vertical'
   // the breathing period, px; defaults to the rule's length
@@ -430,7 +435,13 @@ export type RuleOptions = {
 // A divider: one stroke along the box's long axis, painted left to right or top
 // to bottom, with a round head and a pointed tail
 export function rulePath(box: Box, seed: string, options: RuleOptions = {}) {
-  const { weight = 2, orientation = 'horizontal', period, dry = 0 } = options
+  const {
+    weight = 2,
+    orientation = 'horizontal',
+    period,
+    dry = 0,
+    digits,
+  } = options
   const horizontal = orientation === 'horizontal'
   const length = horizontal ? box.width : box.height
   const cross = horizontal ? box.height : box.width
@@ -451,13 +462,14 @@ export function rulePath(box: Box, seed: string, options: RuleOptions = {}) {
       press: 0.18,
       lift: 0.15,
       dry,
+      digits,
     },
     box,
     seed,
   )
 }
 
-export type FrameOptions = {
+export type FrameOptions = Precision & {
   weight?: number
   // distance from the box edge to the frame's lines; the corners overshoot into it
   margin?: number
@@ -517,10 +529,10 @@ export function framePaths(
     )
   })
   fitInto(painted, box)
-  return painted.map((shape) => toInk(shape, digitsFor(box)))
+  return painted.map((shape) => toInk(shape, digitsFor(box, options.digits)))
 }
 
-export type SwatchOptions = {
+export type SwatchOptions = Precision & {
   // how far the ink reaches past the element on each side, px
   overflowX?: number
   overflowY?: number
@@ -548,11 +560,18 @@ export function swatchPath(
   const innerW = width - ox * 2
   const innerH = height - oy * 2
   if (innerH > innerW * 1.6)
-    return transposed(box, (turned) =>
-      swatchShape(turned, seed, { ...options, overflowX: oy, overflowY: ox }),
+    return transposed(
+      box,
+      (turned) =>
+        swatchShape(turned, seed, {
+          ...options,
+          overflowX: oy,
+          overflowY: ox,
+        }),
+      options.digits,
     )
-  if (innerW < innerH * 1.35) return stonePath(box, seed)
-  return toInk(swatchShape(box, seed, options), digitsFor(box))
+  if (innerW < innerH * 1.35) return stonePath(box, seed, options)
+  return toInk(swatchShape(box, seed, options), digitsFor(box, options.digits))
 }
 
 function swatchShape(box: Box, seed: string, options: SwatchOptions): Painted {
@@ -621,10 +640,13 @@ export function washPath(
   const innerW = box.width - ox * 2
   const innerH = box.height - oy * 2
   if (innerH > innerW * 1.6)
-    return transposed(box, (turned) =>
-      washShape(turned, seed, { ...options, overflowX: oy, overflowY: ox }),
+    return transposed(
+      box,
+      (turned) =>
+        washShape(turned, seed, { ...options, overflowX: oy, overflowY: ox }),
+      options.digits,
     )
-  return toInk(washShape(box, seed, options), digitsFor(box))
+  return toInk(washShape(box, seed, options), digitsFor(box, options.digits))
 }
 
 function washShape(box: Box, seed: string, options: SwatchOptions): Painted {
@@ -633,16 +655,18 @@ function washShape(box: Box, seed: string, options: SwatchOptions): Painted {
   const oy = Math.max(0, options.overflowY ?? 0)
   const innerW = Math.max(1, width - ox * 2)
   const innerH = Math.max(1, height - oy * 2)
-  // a comfortable stroke is about half as thick as it is long, 26-46 px
-  const passes = clamp(Math.round(innerH / clamp(innerW * 0.5, 26, 46)), 1, 4)
+  // a pass is at most about a third as thick as it is long (18-44 px), so a square
+  // box gets a few strokes laid one under the other, not one round blob
+  const passes = clamp(Math.round(innerH / clamp(innerW * 0.36, 18, 44)), 1, 5)
   const band = innerH / passes
   const shapes: Painted[] = []
   for (let i = 0; i < passes; i++) {
     const rng = seeded(`${seed}:${i}`)
     const D = Math.min(innerH * 0.98, band * (passes > 1 ? 1.45 : 0.98))
     const mid = oy + band * (i + 0.5) + between(rng, -0.08, 0.08) * band
-    const x0 = 0.5 + between(rng, 0, Math.min(ox, innerW * 0.04))
-    const x1 = width - 0.5 - between(rng, 0, Math.min(ox, innerW * 0.06))
+    // each pass lands and lifts a little apart from the others
+    const x0 = 0.5 + between(rng, 0, ox + innerW * 0.05)
+    const x1 = width - 0.5 - between(rng, 0, ox + innerW * 0.05)
     const L = x1 - x0
     const tilt = between(rng, -0.5, 1) * Math.min(L * 0.02, band * 0.12)
     if (L < 48 || D < 30) {
@@ -680,6 +704,8 @@ function washShape(box: Box, seed: string, options: SwatchOptions): Painted {
         labelEnd: null,
         n: clamp(Math.round(D / 4.5 + L / 120), 7, 12),
         hair: [0.22, 0.32],
+        head: 'ragged',
+        dryMax: Math.max(24, D * 1.6),
       }),
     )
   }
@@ -694,7 +720,11 @@ function washShape(box: Box, seed: string, options: SwatchOptions): Painted {
 
 // Paint a shape for a box turned on its side, then turn it back: a stroke along a
 // tall box runs from the top down
-function transposed(box: Box, build: (turned: Box) => Painted): Ink {
+function transposed(
+  box: Box,
+  build: (turned: Box) => Painted,
+  digits?: number,
+): Ink {
   const shape = build({ width: box.height, height: box.width })
   const swap = (p: Vec): Vec => [p[1], p[0]]
   return toInk(
@@ -703,7 +733,7 @@ function transposed(box: Box, build: (turned: Box) => Painted): Ink {
       spine: shape.spine.map(swap),
       reach: shape.reach,
     },
-    digitsFor(box),
+    digitsFor(box, digits),
   )
 }
 
@@ -720,6 +750,11 @@ type BristleSpec = {
   n: number
   // bristle diameter range, as a fraction of the stroke
   hair: [number, number]
+  // 'press': the brush lands in one round press (a swatch's head); 'ragged': the
+  // bristles touch down one by one, so the start is as dry as the end (a wash)
+  head?: 'press' | 'ragged'
+  // the longest dry end in px
+  dryMax?: number
 }
 
 // The dry brush: overlapping bristle strokes laid side by side. Through the head and
@@ -731,7 +766,12 @@ function bristles(rng: Rng, o: BristleSpec): Painted {
   const { x0, x1, mid, tilt, D, bowAmp, labelEnd, n } = o
   const R = D / 2
   const L = x1 - x0
-  const dry = clamp(o.dryLength ?? L * between(rng, 0.17, 0.26), 6, L * 0.32)
+  const dry = clamp(
+    o.dryLength ?? L * between(rng, 0.17, 0.26),
+    6,
+    Math.min(L * 0.32, o.dryMax ?? Infinity),
+  )
+  const ragged = o.head === 'ragged'
 
   const breath = swell(rng, [0.6, 1.4, 2.6], [0.55, 0.3, 0.15])
   const bow = swell(rng, [0.4, 0.9], [0.7, 0.3])
@@ -769,7 +809,9 @@ function bristles(rng: Rng, o: BristleSpec): Painted {
     const { u, d } = lanes[i]
     const lane = u * (R - d / 2)
     // the bristles start inside the head's round press, which draws the head
-    const start = x0 + R * (between(rng, 0.8, 1) + 0.6 * Math.abs(u))
+    const start = ragged
+      ? x0 + d / 2 + between(rng, 0, Math.min(L * 0.1, D * 0.6))
+      : x0 + R * (between(rng, 0.8, 1) + 0.6 * Math.abs(u))
     // the middle ones lie behind the label and keep their ink until it ends
     const centre = labelEnd !== null && Math.abs(u) < 0.35
     const long = k >= n - 2 && rng() < 0.8
@@ -817,11 +859,13 @@ function bristles(rng: Rng, o: BristleSpec): Painted {
       streamline: 0.3,
       simulatePressure: false,
       last: true,
+      // each bristle touches down with a round tip, a press or not
       start: { cap: true, taper: 0 },
       end: { taper, easing: (t) => t },
     }) as Vec[]
     if (outline.length > 3) outlines.push(outline)
   })
+  if (ragged) return { outlines, spine, reach: D * 1.3 + 4 }
   // the head: where the brush lands it is one full round press, not separate hairs,
   // exactly as wide as the bristles lie together behind it
   const headWidth =
@@ -852,7 +896,7 @@ function bristles(rng: Rng, o: BristleSpec): Painted {
   return { outlines, spine, reach: D * 1.3 + 4 }
 }
 
-export type EnsoOptions = {
+export type EnsoOptions = Precision & {
   weight?: number
   // 0..1 of a full turn the brush travels; an ensō stays open
   sweep?: number
@@ -909,12 +953,16 @@ export function ensoPath(
     rng,
   )
   fitInto([shape], box)
-  return toInk(shape, digitsFor(box))
+  return toInk(shape, digitsFor(box, options.digits))
 }
 
 // An ink stone: the brush pressed down and dragged a hair, a round blob, a little
 // egg-shaped, with slightly uneven sides (the logo's finger dots)
-export function stonePath(box: Box, seed: string): Ink {
+export function stonePath(
+  box: Box,
+  seed: string,
+  options: Precision = {},
+): Ink {
   const rng = seeded(seed)
   const size = Math.min(box.width, box.height)
   const D = size * 0.8
@@ -952,12 +1000,17 @@ export function stonePath(box: Box, seed: string): Ink {
     rng,
   )
   fitInto([shape], box)
-  return toInk(shape, digitsFor(box))
+  return toInk(shape, digitsFor(box, options.digits))
 }
 
 // A check painted in one movement: a short press down to the right, then a long
 // flick up that lifts to a point
-export function checkPath(box: Box, seed: string, weight?: number): Ink {
+export function checkPath(
+  box: Box,
+  seed: string,
+  weight?: number,
+  options: Precision = {},
+): Ink {
   const rng = seeded(seed)
   const { width: w, height: h } = box
   const size = weight ?? Math.max(1.5, Math.min(w, h) * 0.12)
@@ -982,11 +1035,16 @@ export function checkPath(box: Box, seed: string, weight?: number): Ink {
     rng,
   )
   fitInto([shape], box)
-  return toInk(shape, digitsFor(box))
+  return toInk(shape, digitsFor(box, options.digits))
 }
 
 // A cross of two strokes, the first falling left to right, the second right to left
-export function crossPaths(box: Box, seed: string, weight?: number): Ink[] {
+export function crossPaths(
+  box: Box,
+  seed: string,
+  weight?: number,
+  options: Precision = {},
+): Ink[] {
   const rng = seeded(seed)
   const { width: w, height: h } = box
   const size = weight ?? Math.max(1.5, Math.min(w, h) * 0.12)
@@ -1017,13 +1075,13 @@ export function crossPaths(box: Box, seed: string, weight?: number): Ink[] {
     ),
   )
   fitInto(painted, box)
-  return painted.map((shape) => toInk(shape, digitsFor(box)))
+  return painted.map((shape) => toInk(shape, digitsFor(box, options.digits)))
 }
 
 // the dry frame's lines sit this far inside the box the frame is painted for
 export const DRY_MARGIN = 6
 
-export type DashedFrameOptions = {
+export type DashedFrameOptions = Precision & {
   weight?: number
   // the frame's lines sit this far inside the box
   margin?: number
@@ -1043,6 +1101,7 @@ export function dashedFramePaths(
     margin = DRY_MARGIN,
     dash = 16,
     gap = 9,
+    digits,
   }: DashedFrameOptions = {},
 ): Ink[] {
   const rng = seeded(seed)
@@ -1098,6 +1157,7 @@ export function dashedFramePaths(
               head: weight,
               tail: (end - start) * vary(0.35, 0.6),
               press: 0.5,
+              digits,
               lift: 0.45,
               breathe: 0.25,
               wobble: 0.02,

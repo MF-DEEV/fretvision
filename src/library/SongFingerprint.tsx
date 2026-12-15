@@ -55,6 +55,8 @@ function line(
       tail: Math.min(16, Math.hypot(to[0] - from[0], to[1] - from[1]) * 0.22),
       press: 0.2,
       lift: 0.2,
+      // hairline strings across a wide box: 0.01 px, not the default 0.1
+      digits: 2,
     },
     box,
     `fingerprint:${seed}`,

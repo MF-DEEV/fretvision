@@ -87,6 +87,7 @@ import {
 } from '@/components/ui/tooltip'
 import { BrandMark, Wordmark } from '@/app/BrandMark'
 import { BrushFrame } from '../BrushFrame'
+import { DryFrame } from '../DryFrame'
 import { BrushCheck, BrushCross } from '../BrushMarks'
 import { BrushRule } from '../BrushRule'
 import { Enso } from '../Enso'
@@ -216,6 +217,30 @@ function Swatches() {
           )}
         </Cell>
       ))}
+      <Cell label="wash variant: a row 708×72, a bar 96×110, a square, a tall strip (any shape, never a stone)">
+        {(
+          [
+            [708, 72],
+            [96, 110],
+            [64, 64],
+            [40, 160],
+          ] as [number, number][]
+        ).map(([w, h]) => (
+          <span
+            key={`${w}x${h}`}
+            className="relative isolate inline-block max-w-full"
+            style={{ width: w, height: h }}
+          >
+            <InkSwatch
+              seed={`wash:${w}x${h}`}
+              variant="wash"
+              overflowX={4}
+              overflowY={0}
+              className="text-white/[0.13]"
+            />
+          </span>
+        ))}
+      </Cell>
     </div>
   )
 }
@@ -244,6 +269,13 @@ function Frames() {
           </div>
         </div>
       ))}
+      <div className="flex flex-col gap-3">
+        <Label>dry frame (drop zone, nothing here yet)</Label>
+        <div className="relative isolate flex h-24 items-center justify-center text-sm text-muted-foreground">
+          <DryFrame seed="showcase-dry" />
+          drop a song here
+        </div>
+      </div>
     </div>
   )
 }
@@ -294,6 +326,32 @@ function Ensos({ replay }: { replay: number }) {
   const [progress, setProgress] = useState(0.62)
   return (
     <div className="flex flex-col gap-8">
+      <Cell label="small: 10 · 12 · 14 px (status dots), then halo on a light ground">
+        {[10, 12, 14].map((size) =>
+          SEEDS.map((seed) => (
+            <Enso
+              key={`s${size}${seed}`}
+              size={size}
+              seed={`${seed}:${size}`}
+            />
+          )),
+        )}
+        <span className="flex h-12 items-center gap-3 bg-[#a3a3a3] px-3 text-foreground">
+          <Enso size={14} seed="halo-dot" weight={1.9} halo={1.5} />
+          <Enso size={32} seed="halo" halo={1.5} />
+          <BrushCheck size={24} seed="halo" halo={1.5} />
+          <BrushCross size={24} seed="halo" halo={1.5} />
+          <span className="relative h-10 w-3">
+            <BrushRule
+              seed="halo-cursor"
+              orientation="vertical"
+              weight={3}
+              halo={1}
+              className="text-current"
+            />
+          </span>
+        </span>
+      </Cell>
       <Cell label="sizes and seeds">
         {[16, 24, 40, 64, 120].map((size) =>
           SEEDS.slice(0, size > 64 ? 3 : 2).map((seed) => (
