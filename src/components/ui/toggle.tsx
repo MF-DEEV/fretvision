@@ -2,17 +2,19 @@ import * as React from 'react'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 import { Toggle as TogglePrimitive } from '@animate-ui/react/primitives/radix-ui'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { InkSwatch } from '@/components/sumi/InkSwatch'
+import { textOf } from '@/components/sumi/utils'
 
 // The pressed look follows aria-pressed: a Tooltip trigger wrapped around a toggle
 // replaces its data-state with the tooltip's own (closed / delayed-open)
 const toggleVariants = cva(
-  "group/toggle inline-flex items-center justify-center gap-1 rounded-lg text-sm font-medium whitespace-nowrap cursor-pointer text-muted-foreground transition-[color,background-color,border-color] duration-(--dur-micro) outline-none hover:bg-raised hover:text-foreground disabled:pointer-events-none disabled:opacity-40 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-pressed:bg-raised aria-pressed:text-foreground dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/toggle relative isolate inline-flex items-center justify-center gap-1 rounded-lg border border-transparent text-sm font-medium whitespace-nowrap cursor-pointer text-muted-foreground transition-[color] duration-(--dur-micro) outline-none hover:text-foreground disabled:pointer-events-none disabled:opacity-40 aria-invalid:border-destructive aria-pressed:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: 'bg-transparent',
-        outline:
-          'border border-line bg-transparent hover:bg-raised aria-pressed:border-line-strong',
+        default: '',
+        outline: '',
       },
       size: {
         default: 'h-11 min-w-11 gap-2 px-3',
@@ -27,10 +29,56 @@ const toggleVariants = cva(
   },
 )
 
+// Sumi: the selected item sits on grey ink that wipes in along the brush's direction;
+// the others get the ink wash on hover. The outline variant adds a quiet brush frame
+// that steps aside while the ink is down. Wash and ink share a seed, so the wash
+// hides exactly under the ink.
+function ToggleInk({
+  seed,
+  variant,
+}: {
+  seed: string
+  variant: VariantProps<typeof toggleVariants>['variant']
+}) {
+  return (
+    <>
+      {variant === 'outline' && (
+        <BrushFrame
+          seed={`${seed}:frame`}
+          weight={1.4}
+          inset={1}
+          className="text-line-strong transition-opacity duration-(--dur-state) group-aria-checked/toggle:opacity-0 group-aria-pressed/toggle:opacity-0 group-data-[state=on]/toggle:opacity-0"
+        />
+      )}
+      <InkSwatch
+        seed={seed}
+        overflowX={4}
+        overflowY={2}
+        className="sumi-wash"
+      />
+      <InkSwatch
+        seed={seed}
+        overflowX={4}
+        overflowY={2}
+        className="sumi-select text-line-strong"
+      />
+    </>
+  )
+}
+
+function inkSeed(kind: string, children: React.ReactNode, props: object) {
+  const attrs = props as Record<string, unknown>
+  return `${kind}:${
+    textOf(children) ||
+    String(attrs['data-testid'] ?? attrs['aria-label'] ?? attrs.value ?? '')
+  }`
+}
+
 function Toggle({
   className,
   variant = 'default',
   size = 'default',
+  children,
   ...props
 }: React.ComponentProps<typeof TogglePrimitive.Root> &
   VariantProps<typeof toggleVariants>) {
@@ -39,8 +87,11 @@ function Toggle({
       data-slot="toggle"
       className={cn(toggleVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      <ToggleInk seed={inkSeed('toggle', children, props)} variant={variant} />
+      {children}
+    </TogglePrimitive.Root>
   )
 }
 
-export { Toggle, toggleVariants }
+export { Toggle, ToggleInk, inkSeed, toggleVariants }

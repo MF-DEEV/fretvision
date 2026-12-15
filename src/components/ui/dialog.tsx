@@ -2,6 +2,8 @@ import * as React from 'react'
 import { cn } from 'cn'
 import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/radix-ui'
 
+import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { BrushRule } from '@/components/sumi/BrushRule'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/i18n'
 import { XIcon } from 'lucide-react'
@@ -43,6 +45,8 @@ function DialogOverlay({
   )
 }
 
+// Sumi: the panel is surface with grain, edged by a quiet grey brush frame that paints
+// itself in as the dialog opens; the title is set in Mincho
 function DialogContent({
   className,
   children,
@@ -58,11 +62,12 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-line-strong outline-none sm:max-w-sm',
+          'grain fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-sm bg-popover p-4 text-sm text-popover-foreground outline-none sm:max-w-sm',
           className,
         )}
         {...props}
       >
+        <BrushFrame seed="dialog" weight={1.7} drawIn />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
@@ -104,11 +109,16 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        '-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end',
+        'relative -mx-4 -mb-4 flex flex-col-reverse gap-2 p-4 sm:flex-row sm:justify-end',
         className,
       )}
       {...props}
     >
+      <BrushRule
+        seed="dialog-footer"
+        weight={1.5}
+        className="inset-x-4 top-0"
+      />
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
@@ -127,7 +137,7 @@ function DialogTitle({
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        'font-heading text-base leading-none font-medium',
+        'font-display text-lg leading-tight font-semibold tracking-[0.015em]',
         className,
       )}
       {...props}

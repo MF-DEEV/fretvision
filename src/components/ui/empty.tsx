@@ -1,5 +1,6 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
+import { Enso } from '@/components/sumi/Enso'
 
 function Empty({ className, ...props }: React.ComponentProps<'div'>) {
   return (
@@ -30,7 +31,7 @@ const emptyMediaVariants = cva(
     variants: {
       variant: {
         default: 'bg-transparent',
-        icon: "flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground [&_svg:not([class*='size-'])]:size-4",
+        icon: "relative flex size-14 shrink-0 items-center justify-center bg-transparent! text-foreground [&>svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: {
@@ -39,9 +40,11 @@ const emptyMediaVariants = cva(
   },
 )
 
+// Sumi: the icon variant sits inside an ensō, painted in once
 function EmptyMedia({
   className,
   variant = 'default',
+  children,
   ...props
 }: React.ComponentProps<'div'> & VariantProps<typeof emptyMediaVariants>) {
   return (
@@ -50,7 +53,18 @@ function EmptyMedia({
       data-variant={variant}
       className={cn(emptyMediaVariants({ variant, className }))}
       {...props}
-    />
+    >
+      {variant === 'icon' && (
+        <Enso
+          size={56}
+          seed="empty"
+          drawIn
+          duration={720}
+          className="pointer-events-none absolute inset-0 text-line-strong"
+        />
+      )}
+      {children}
+    </div>
   )
 }
 
@@ -59,7 +73,7 @@ function EmptyTitle({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="empty-title"
       className={cn(
-        'font-heading text-sm font-medium tracking-tight',
+        'font-display text-base font-semibold tracking-[0.015em]',
         className,
       )}
       {...props}

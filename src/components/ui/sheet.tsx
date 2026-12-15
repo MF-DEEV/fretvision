@@ -4,6 +4,7 @@ import * as React from 'react'
 import { cn } from 'cn'
 import { Dialog as SheetPrimitive } from '@animate-ui/react/primitives/radix-ui'
 
+import { BrushRule } from '@/components/sumi/BrushRule'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/i18n'
 import { XIcon } from 'lucide-react'
@@ -43,6 +44,21 @@ function SheetOverlay({
   )
 }
 
+// Sumi: surface with grain; the edge facing the page is one grey brush stroke. Titles
+// in Mincho.
+const EDGE = {
+  right: { orientation: 'vertical', className: 'left-0' },
+  left: {
+    orientation: 'vertical',
+    className: 'left-auto right-0 translate-x-1/2',
+  },
+  top: {
+    orientation: 'horizontal',
+    className: 'top-auto bottom-0 translate-y-1/2',
+  },
+  bottom: { orientation: 'horizontal', className: 'top-0' },
+} as const
+
 function SheetContent({
   className,
   children,
@@ -61,11 +77,17 @@ function SheetContent({
         data-slot="sheet-content"
         data-side={side}
         className={cn(
-          'fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm',
+          'grain fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm',
           className,
         )}
         {...props}
       >
+        <BrushRule
+          seed={`sheet:${side}`}
+          weight={2}
+          orientation={EDGE[side].orientation}
+          className={EDGE[side].className}
+        />
         {children}
         {showCloseButton && (
           <SheetPrimitive.Close data-slot="sheet-close" asChild>
@@ -112,7 +134,7 @@ function SheetTitle({
     <SheetPrimitive.Title
       data-slot="sheet-title"
       className={cn(
-        'font-heading text-base font-medium text-foreground',
+        'font-display text-lg leading-tight font-semibold tracking-[0.015em] text-foreground',
         className,
       )}
       {...props}
