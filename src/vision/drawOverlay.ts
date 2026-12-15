@@ -1,4 +1,6 @@
-// Draws the neck and the notes to play on the camera overlay (monochrome by design)
+// Draws the neck and the notes to play on the camera overlay (monochrome by design),
+// painted in ink: brush lines for the neck, ink stones, ensō rings and brush marks
+// for the notes (cached shapes from overlayParts)
 import {
   CLASSICAL,
   FRETS,
@@ -10,7 +12,14 @@ import type { NoteCheck } from '../hand/fingerCheck'
 import type { Fingered } from '../song/fingering'
 import { cameraPxPerCss, drawSpot, layoutNotes, symbolSpot } from './dotLayout'
 import { stringFrame, stringPointMm, type StringShift } from './neckGeometry'
-import { entrance, FRET_MARKS, noteName } from './overlayParts'
+import {
+  drawInk,
+  drawInkLine,
+  entrance,
+  FRET_MARKS,
+  inkShape,
+  noteName,
+} from './overlayParts'
 import { projectAll } from './refine'
 import type { TrackPhase } from './tracker'
 
@@ -37,12 +46,6 @@ export type NotesOptions = {
   tuning?: readonly number[] // open-string MIDI (index 0 = string 1) for the names
   alpha?: number // whole layer, e.g. 0.2 while the tracker is unsure
   appearedAt?: number // when the current notes became "now" (their entrance)
-}
-
-function line(ctx: CanvasRenderingContext2D, pts: [number, number][]) {
-  ctx.beginPath()
-  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
-  ctx.stroke()
 }
 
 // What the vision worker read off this view: the string correction (string lines) and
@@ -74,8 +77,6 @@ export function drawNeck(
   view?: NeckView,
   options: NeckOptions = {},
 ) {
-  const { stringLines = true, fretNumbers = false, mirror = false } = options
-  const pts = projectAll(h)
   const t = performance.now()
   const caught = lastPhase !== 'locked' && lastPhase !== 'unsure'
   if (phase === 'locked' && (caught || t - lastDrawn > 250)) lockedAt = t
@@ -84,43 +85,61 @@ export function drawNeck(
   const still = reducedMotion?.matches ?? false
   const flash = still ? 0 : Math.max(0, 1 - (t - lockedAt) / FLASH_MS)
   const base = (phase === 'locked' ? 1 : 0.35) * (QUIET + (1 - QUIET) * flash)
+  paintNeck(ctx, h, lw, base, view, options)
+}
+
+// The neck at a given opacity, with no state of its own (the tutorial's samples draw
+// it too): each string and each edge one thin brush stroke per fret space, like
+// bamboo painted joint by joint, each fret wire one stroke from the bass edge down.
+// Seeds go by string, edge and a few frets: neighbouring fret spaces of one string
+// share a cached stroke, so a whole neck is a few dozen shapes
+export function paintNeck(
+  ctx: CanvasRenderingContext2D,
+  h: Homography,
+  lw: number,
+  base: number,
+  view?: NeckView,
+  options: NeckOptions = {},
+) {
+  const { stringLines = true, fretNumbers = false, mirror = false } = options
+  const pts = projectAll(h)
   const hs = stringFrame(h, view?.strings)
   const cover = view?.cover
-  ctx.lineCap = 'round'
-  ctx.setLineDash([lw * 3, lw * 3])
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'
-  ctx.lineWidth = lw * 0.6
+  ctx.save()
+  ctx.fillStyle = 'rgba(255,255,255,0.35)'
   for (let f = 1; f <= FRETS; f++) {
     ctx.globalAlpha = stringLines ? base * clear(cover, f) : 0
     if (!ctx.globalAlpha) continue
     for (let s = 1; s <= 6; s++)
-      line(
+      drawInkLine(
         ctx,
-        [0, 1, 2].map((i) =>
-          project(
-            hs,
-            stringPointMm(s, fx(f - 1) + ((fx(f) - fx(f - 1)) * i) / 2),
-          ),
-        ),
+        `string ${s}`,
+        project(hs, stringPointMm(s, fx(f - 1))),
+        project(hs, stringPointMm(s, fx(f))),
+        lw * 0.6,
       )
   }
-  ctx.setLineDash([])
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)'
-  ctx.lineWidth = lw
+  ctx.fillStyle = 'rgba(255,255,255,0.9)'
   for (let f = 1; f <= FRETS; f++) {
     ctx.globalAlpha = base * clear(cover, f)
     if (!ctx.globalAlpha) continue
-    line(ctx, [pts[2 * f - 2], pts[2 * f]])
-    line(ctx, [pts[2 * f - 1], pts[2 * f + 1]])
+    drawInkLine(ctx, 'edge 0', pts[2 * f - 2], pts[2 * f], lw * 1.1)
+    drawInkLine(ctx, 'edge 1', pts[2 * f - 1], pts[2 * f + 1], lw * 1.1)
   }
   for (let f = 0; f <= FRETS; f++) {
     const heavy = f === 0 || f === 12
     ctx.globalAlpha = base * Math.min(clear(cover, f), clear(cover, f + 1))
     if (!ctx.globalAlpha) continue
-    ctx.lineWidth = heavy ? lw * 1.8 : lw * 0.8
-    ctx.strokeStyle = heavy ? '#ffffff' : 'rgba(255,255,255,0.7)'
-    line(ctx, [pts[2 * f], pts[2 * f + 1]])
+    ctx.fillStyle = heavy ? '#ffffff' : 'rgba(255,255,255,0.7)'
+    drawInkLine(
+      ctx,
+      `fret ${f % 4}`,
+      pts[2 * f],
+      pts[2 * f + 1],
+      heavy ? lw * 2 : lw * 0.95,
+    )
   }
+  ctx.restore()
   if (fretNumbers) drawFretNumbers(ctx, hs, lw, mirror, base, cover)
   ctx.globalAlpha = 1
 }
@@ -177,38 +196,50 @@ function label(
   ctx.restore()
 }
 
-// check mark or cross, drawn white with a black outline; mirrored like the labels
-function glyph(
+// the ink of the marks, in CSS px (times the mark's css factor): white stones with a
+// 2 px dark edge, rings and the cross with a finer one
+const STONE_EDGE = 2
+const RING_EDGE = 1
+const WHITE = '#ffffff'
+const BLACK = '#000000'
+
+// a note's own shapes: the same note always looks the same, on every frame
+const seedOf = (n: Fingered) => `${n.string}.${n.fret}`
+
+// a white ink stone with its dark edge (a note to play, a correct one)
+function stone(
   ctx: CanvasRenderingContext2D,
-  kind: 'check' | 'cross',
+  seed: string,
+  base: number,
   x: number,
   y: number,
   r: number,
+  css: number,
   mirror: boolean,
-  color: string,
-  width: number,
 ) {
-  ctx.save()
-  ctx.translate(x, y)
-  if (mirror) ctx.scale(-1, 1)
-  ctx.beginPath()
-  if (kind === 'check') {
-    ctx.moveTo(-0.45 * r, 0.02 * r)
-    ctx.lineTo(-0.12 * r, 0.36 * r)
-    ctx.lineTo(0.48 * r, -0.34 * r)
-  } else {
-    const k = 0.38 * r
-    ctx.moveTo(-k, -k)
-    ctx.lineTo(k, k)
-    ctx.moveTo(k, -k)
-    ctx.lineTo(-k, k)
-  }
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.strokeStyle = color
-  ctx.lineWidth = width
-  ctx.stroke()
-  ctx.restore()
+  drawInk(ctx, inkShape('stone', seed, base), x, y, r, mirror, {
+    fill: WHITE,
+    outline: STONE_EDGE * css,
+    rest: base,
+  })
+}
+
+// a white ensō with its dark edge (an open string, a wrong place)
+function ring(
+  ctx: CanvasRenderingContext2D,
+  seed: string,
+  base: number,
+  x: number,
+  y: number,
+  r: number,
+  css: number,
+  mirror: boolean,
+) {
+  drawInk(ctx, inkShape('enso', seed, base), x, y, r, mirror, {
+    fill: WHITE,
+    outline: RING_EDGE * css,
+    rest: base,
+  })
 }
 
 const reducedMotion =
@@ -243,29 +274,25 @@ export function drawNotes(
   ctx.globalAlpha = layer
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  // next notes: a ring that closes exactly when it is time to play, on a dark edge so
-  // it reads on a bright wall too; with reduced motion a still ring with the finger
-  // number instead
+  // next notes: an ensō the brush paints from the top, closing exactly when it is
+  // time to play, over a faint one on a dark edge so it reads on a bright wall too;
+  // with reduced motion a still ensō with the finger number instead
   for (const [i, n] of notes.next.entries()) {
-    const { x, y, r } = lay.next[i]
-    const lw = Math.max(1.5, r * 0.16)
-    ctx.lineWidth = lw + 2
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)'
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.stroke()
-    ctx.lineWidth = lw
-    ctx.strokeStyle = still ? '#ffffff' : 'rgba(255,255,255,0.35)'
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.stroke()
-    if (!(still && n.finger > 0)) drawSpot(ctx, lay.next[i], x, y, r, true)
+    const m = lay.next[i]
+    const { x, y, r } = m
+    const enso = inkShape('enso', seedOf(n), r)
+    drawInk(ctx, enso, x, y, r, mirror, {
+      fill: still ? WHITE : 'rgba(255,255,255,0.35)',
+      outline: RING_EDGE * m.css,
+      outlineColor: 'rgba(0,0,0,0.45)',
+    })
+    if (!(still && n.finger > 0)) drawSpot(ctx, m, x, y, r, true)
     if (still) {
       if (n.finger > 0 && fingerNumbers) {
         ctx.font = `700 ${Math.round(r * 1.1)}px ui-sans-serif, system-ui, sans-serif`
         ctx.lineWidth = Math.max(2, r * 0.22)
-        ctx.strokeStyle = '#000000'
-        ctx.fillStyle = '#ffffff'
+        ctx.strokeStyle = BLACK
+        ctx.fillStyle = WHITE
         ctx.save()
         ctx.translate(x, y + r * 0.05)
         if (mirror) ctx.scale(-1, 1)
@@ -275,12 +302,12 @@ export function drawNotes(
       }
       continue
     }
-    ctx.strokeStyle = '#ffffff'
-    ctx.beginPath()
-    ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * notes.progress)
-    ctx.stroke()
+    drawInk(ctx, enso, x, y, r, mirror, {
+      fill: WHITE,
+      reveal: Math.min(1, Math.max(0, notes.progress)),
+    })
   }
-  // notes to play now: white dot with the finger number, open strings a hollow ring
+  // notes to play now: a white ink stone with the finger number, open strings an ensō
   const enter = entrance(now - (options.appearedAt ?? -Infinity), still)
   for (const [i, n] of notes.now.entries()) {
     const m = lay.now[i]
@@ -288,6 +315,7 @@ export function drawNotes(
     const y = m.y
     const r0 = m.r
     let r = r0 * enter.scale
+    const seed = seedOf(n)
     ctx.globalAlpha = layer * enter.alpha
     if (noteNames) drawNoteName(ctx, n, x, y, r0, mirror, tuning)
     const check = checks?.find((c) => sameNote(c.note, n))
@@ -295,83 +323,40 @@ export function drawNotes(
     if (check?.verdict === 'correct') {
       const p = age / 240
       if (!still && p < 1) r *= 1 + 0.18 * Math.sin(Math.PI * p)
-      ctx.beginPath()
-      ctx.arc(x, y, r, 0, Math.PI * 2)
-      ctx.fillStyle = '#ffffff'
-      ctx.fill()
-      ctx.lineWidth = Math.max(1.5, r * 0.14)
-      ctx.strokeStyle = '#000000'
-      ctx.stroke()
+      stone(ctx, seed, r0, x, y, r, m.css, mirror)
       drawSpot(ctx, m, x, y, r, false)
-      const s = symbolSpot(ctx, m, x, y, r, true)
-      glyph(
-        ctx,
-        'check',
-        s.x,
-        s.y,
-        s.r,
-        mirror,
-        '#000000',
-        Math.max(2, s.r * 0.24),
-      )
+      const s = symbolSpot(ctx, m, x, y, r, true, seed, mirror)
+      // cached for the resting size: the pulse only scales it
+      const shape = inkShape('check', seed, m.badge?.r ?? r0)
+      drawInk(ctx, shape, s.x, s.y, s.r, mirror, {
+        fill: BLACK,
+      })
       continue
     }
     if (check?.verdict === 'wrong-place' && age < CROSS_MS) {
       const p = age / 320
       if (!still && p < 1) x += 6 * m.css * Math.sin(4 * Math.PI * p) * (1 - p)
-      ctx.beginPath()
-      ctx.arc(x, y, r, 0, Math.PI * 2)
-      ctx.lineWidth = Math.max(2, r * 0.22)
-      ctx.strokeStyle = '#000000'
-      ctx.stroke()
-      ctx.lineWidth = Math.max(1.5, r * 0.14)
-      ctx.strokeStyle = '#ffffff'
-      ctx.stroke()
+      ring(ctx, seed, r0, x, y, r, m.css, mirror)
       drawSpot(ctx, m, x, y, r, false)
-      const s = symbolSpot(ctx, m, x, y, r, false)
-      glyph(
-        ctx,
-        'cross',
-        s.x,
-        s.y,
-        s.r,
-        mirror,
-        '#000000',
-        Math.max(3, s.r * 0.34),
-      )
-      glyph(
-        ctx,
-        'cross',
-        s.x,
-        s.y,
-        s.r,
-        mirror,
-        '#ffffff',
-        Math.max(1.5, s.r * 0.18),
-      )
+      const s = symbolSpot(ctx, m, x, y, r, false, seed, mirror)
+      const rest = m.badge?.r ?? r0
+      drawInk(ctx, inkShape('cross', seed, rest), s.x, s.y, s.r, mirror, {
+        fill: WHITE,
+        outline: RING_EDGE * m.css,
+        rest,
+      })
       continue
     }
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    if (n.finger === 0) {
-      ctx.lineWidth = Math.max(2, r * 0.22)
-      ctx.strokeStyle = '#000000'
-      ctx.stroke()
-      ctx.lineWidth = Math.max(1.5, r * 0.14)
-      ctx.strokeStyle = '#ffffff'
-      ctx.stroke()
+    if (n.fret === 0) {
+      ring(ctx, seed, r0, x, y, r, m.css, mirror)
       drawSpot(ctx, m, x, y, r, true)
       continue
     }
-    ctx.fillStyle = '#ffffff'
-    ctx.fill()
-    ctx.lineWidth = Math.max(1.5, r * 0.14)
-    ctx.strokeStyle = '#000000'
-    ctx.stroke()
+    stone(ctx, seed, r0, x, y, r, m.css, mirror)
     drawSpot(ctx, m, x, y, r, false)
     if (!fingerNumbers) continue
-    const s = symbolSpot(ctx, m, x, y, r, true)
-    ctx.fillStyle = '#000000'
+    const s = symbolSpot(ctx, m, x, y, r, true, seed, mirror)
+    ctx.fillStyle = BLACK
     ctx.font = `700 ${Math.round(s.r * 1.2)}px ui-sans-serif, system-ui, sans-serif`
     label(ctx, String(n.finger), s.x, s.y + s.r * 0.05, mirror)
   }

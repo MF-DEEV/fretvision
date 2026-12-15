@@ -5,17 +5,15 @@ import {
   FRETS,
   fretDistance,
   neckWidthAt,
-  project,
   type Homography,
 } from '../geometry/fretboard'
 import { useSettings } from '../settings/store'
-import { drawNotes } from '../vision/drawOverlay'
-import { stringPointMm } from '../vision/neckGeometry'
+import { drawNotes, paintNeck } from '../vision/drawOverlay'
 import { projectAll } from '../vision/refine'
 import type { Sample, SampleFrame } from './samples'
 
 const fx = (f: number) => fretDistance(f, CLASSICAL.scaleMm)
-// drawNeck's strokes for a 1080p frame shown ~1150 px wide; QUIET is its held state
+// drawNeck's line width for a 1080p frame shown ~1150 px wide; QUIET is its held state
 const LW = 1.6
 export const QUIET = 0.5
 
@@ -31,15 +29,8 @@ function sampleMap(lastFret: number, w: number, h: number): Homography {
   return [s, 0, Math.max(-x0 * s, 18), 0, s, h / 2, 0, 0, 1]
 }
 
-function line(ctx: CanvasRenderingContext2D, a: number[], b: number[]) {
-  ctx.beginPath()
-  ctx.moveTo(a[0], a[1])
-  ctx.lineTo(b[0], b[1])
-  ctx.stroke()
-}
-
-// the board, strings and frets with drawNeck's colours (it keeps flash state, so the
-// samples do not call it)
+// the board as a faint ink wash, then the strings and frets in the overlay's own brush
+// lines (paintNeck: drawNeck without its flash state, which the samples set per frame)
 function drawSampleNeck(
   ctx: CanvasRenderingContext2D,
   h: Homography,
@@ -55,29 +46,8 @@ function drawSampleNeck(
   ctx.closePath()
   ctx.fillStyle = 'rgba(255,255,255,0.05)'
   ctx.fill()
-  ctx.globalAlpha = base
-  ctx.lineCap = 'round'
-  ctx.setLineDash([LW * 3, LW * 3])
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'
-  ctx.lineWidth = LW * 0.6
-  for (let s = 1; s <= 6; s++)
-    line(
-      ctx,
-      project(h, stringPointMm(s, 0)),
-      project(h, stringPointMm(s, fx(FRETS))),
-    )
-  ctx.setLineDash([])
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)'
-  ctx.lineWidth = LW
-  line(ctx, pts[0], pts[2 * FRETS])
-  line(ctx, pts[1], pts[2 * FRETS + 1])
-  for (let f = 0; f <= FRETS; f++) {
-    const heavy = f === 0 || f === 12
-    ctx.lineWidth = heavy ? LW * 1.8 : LW * 0.8
-    ctx.strokeStyle = heavy ? '#ffffff' : 'rgba(255,255,255,0.7)'
-    line(ctx, pts[2 * f], pts[2 * f + 1])
-  }
   ctx.restore()
+  paintNeck(ctx, h, LW, base)
 }
 
 // the width of the box the canvas sits in, so it stays sharp at any size

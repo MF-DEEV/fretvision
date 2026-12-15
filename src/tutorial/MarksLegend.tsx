@@ -1,4 +1,5 @@
 import { useReducedMotion } from 'motion/react'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
 import { cn } from '@/lib/utils'
 import { useT } from '../i18n'
 import { NeckSample } from './NeckSample'
@@ -15,7 +16,8 @@ const LEGEND_ROWS: LegendId[] = [
   'dim',
 ]
 
-// The marks with a drawn example each, made by the overlay's own drawing code
+// The marks with a drawn example each, made by the overlay's own drawing code (the
+// same ink stones and ensō rings as on the camera image), each in a quiet brush frame
 export function MarksLegend({
   className,
   compact = false,
@@ -41,12 +43,20 @@ export function MarksLegend({
               compact ? 'grid-cols-[5.5rem_1fr]' : 'grid-cols-[7rem_1fr]',
             )}
           >
-            <NeckSample
-              sample={LEGEND_SAMPLES[id]}
-              height={compact ? 48 : 56}
-              label={r.title}
-              className="overflow-hidden rounded-[10px] border border-line bg-black"
-            />
+            <div className="relative isolate">
+              <NeckSample
+                sample={LEGEND_SAMPLES[id]}
+                height={compact ? 48 : 56}
+                label={r.title}
+                className="overflow-hidden rounded-[3px] bg-black"
+              />
+              <BrushFrame
+                seed={`legend ${id}`}
+                weight={1.3}
+                inset={-1}
+                className="text-line"
+              />
+            </div>
             <div className="min-w-0">
               <p className="m-0 text-sm font-medium text-foreground">
                 {r.title}
