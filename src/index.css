@@ -3,6 +3,10 @@
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/ibm-plex-sans';
 @import '@fontsource-variable/jetbrains-mono';
+/* Sumi display face: page, dialog and card titles, big numbers. Latin only (the
+   font has no Polish letters at all; ą ę ł ń ś ź ż fall back to Times) */
+@import '@fontsource/shippori-mincho/latin-500.css';
+@import '@fontsource/shippori-mincho/latin-600.css';
 
 /* dark only: <html class="dark"> keeps the components' dark: variants on */
 @custom-variant dark (&:is(.dark *));
@@ -129,6 +133,12 @@
   --radius-4xl: 26px;
 }
 
+/* Sumi display face (Tailwind font-display) */
+@theme {
+  --font-display:
+    'Shippori Mincho', 'Times New Roman', Times, ui-serif, Georgia, serif;
+}
+
 /* the instrument-legend label: mono capitals, slightly spaced (SEKCJE, TAKT, TEMPO) */
 @utility label-mono {
   font-family: var(--font-mono);
@@ -163,6 +173,11 @@
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* an input inside an input group: the group carries the focus outline */
+[data-slot='input-group-control']:focus-visible {
+  outline: none;
 }
 
 /* the palette's field sits inside a framed dialog, its caret is enough */
@@ -418,5 +433,145 @@ h1[tabindex='-1']:focus-visible {
   .boot-spin,
   .boot-indeterminate {
     animation: none !important;
+  }
+}
+
+/* Sumi: brush decorations (src/components/sumi). Shapes are seeded SVG paths in
+   currentColor, painted behind their host and never in the way of the pointer. */
+
+/* draw-in: the reveal mask's dash grows from the brush's head to its tail, once */
+.sumi-draw {
+  animation: sumi-draw 420ms var(--ease-out-ui) both;
+}
+@keyframes sumi-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* loaders: paint, rest, fade, paint again */
+.sumi-loop {
+  animation: sumi-loop 1800ms var(--ease-out-ui) infinite;
+}
+@keyframes sumi-loop {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  52%,
+  78% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+/* a loader with reduced motion, and a skeleton: ink that breathes slowly */
+.sumi-pulse {
+  animation: sumi-pulse 2400ms ease-in-out infinite;
+}
+@keyframes sumi-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* a skeleton: a grey ink wash breathing slowly, still with reduced motion */
+.sumi-skeleton {
+  animation: sumi-pulse 2400ms ease-in-out infinite;
+}
+
+/* the ink wash: a faint swatch behind a quiet control, on hover, focus and press */
+.sumi-wash {
+  color: rgb(245 245 245 / 0.075);
+  opacity: 0;
+  transition:
+    opacity var(--dur-state) var(--ease-out-ui),
+    color var(--dur-micro) var(--ease-out-ui);
+}
+@media (hover: hover) {
+  :hover > .sumi-wash {
+    opacity: 1;
+  }
+}
+:is(
+    :focus-visible,
+    :active,
+    [aria-expanded='true'],
+    [data-state='open'],
+    [data-highlighted],
+    [data-selected='true']
+  )
+  > .sumi-wash {
+  opacity: 1;
+}
+:active > .sumi-wash {
+  color: rgb(245 245 245 / 0.11);
+}
+
+/* a selected toggle's swatch wipes in along the brush's direction and fades out */
+.sumi-select {
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  transition:
+    opacity 160ms var(--ease-out-ui),
+    clip-path 0s linear 160ms;
+}
+:is(
+    [aria-pressed='true'],
+    [aria-checked='true'],
+    [data-state='on'],
+    [data-active='true']
+  )
+  > .sumi-select {
+  opacity: 1;
+  clip-path: inset(0);
+  transition:
+    opacity 0s,
+    clip-path 280ms var(--ease-out-ui);
+}
+
+/* a link's brush underline sweeps in under the text on hover and focus */
+.sumi-underline {
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path var(--dur-state) var(--ease-out-ui);
+}
+@media (hover: hover) {
+  :hover > .sumi-underline {
+    clip-path: inset(0);
+  }
+}
+:focus-visible > .sumi-underline {
+  clip-path: inset(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sumi-draw,
+  .sumi-loop {
+    animation: none !important;
+  }
+  .sumi-pulse {
+    animation-duration: 2400ms !important;
+  }
+  .sumi-skeleton {
+    animation: none !important;
+  }
+  /* no wipes: the swatch and the underline only fade */
+  .sumi-select,
+  .sumi-underline {
+    clip-path: none !important;
+  }
+  .sumi-underline {
+    opacity: 0;
+    transition: opacity 120ms linear;
+  }
+  :is(:hover, :focus-visible) > .sumi-underline {
+    opacity: 1;
   }
 }
