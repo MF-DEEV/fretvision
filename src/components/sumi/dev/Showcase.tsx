@@ -925,8 +925,16 @@ function Type() {
       <p className="m-0 font-display text-xl font-semibold tracking-[0.015em]">
         Settings · Tuning · Nothing practised yet
       </p>
-      <p className="m-0 font-display text-xl font-semibold tracking-[0.015em]">
-        Ustawienia · Postępy · Ćwiczenie · Strojenie (Polish letters fall back)
+      <p className="m-0 font-display text-[32px] leading-tight font-medium tracking-[0.015em]">
+        Ustawienia · Postępy · Ćwiczenie · Strojenie · Łączę się z kamerą
+      </p>
+      <p className="m-0 font-display text-lg font-semibold tracking-[0.015em]">
+        Ustawienia · Postępy · Ćwiczenie · Strojenie · Łączę się z kamerą ·
+        Settings · Tuning
+      </p>
+      <p className="m-0 text-sm text-muted-foreground">
+        Shippori Mincho has no ą ę ł ń ś ź ż: they come from Source Serif 4
+        (Latin Extended subset).
       </p>
       <p className="m-0 max-w-xl text-sm text-muted-foreground">
         Body text stays IBM Plex Sans; numbers and keys JetBrains Mono:{' '}
@@ -965,7 +973,7 @@ export default function Showcase() {
         <Section
           id="type"
           title="Type"
-          note="Shippori Mincho 500/600 for display; Plex and JetBrains Mono stay."
+          note="Shippori Mincho 500/600 for display, Source Serif 4 for the Polish letters; Plex and JetBrains Mono stay."
         >
           <Type />
         </Section>

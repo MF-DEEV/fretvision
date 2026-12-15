@@ -4,8 +4,8 @@ import { Switch as SwitchPrimitive } from '@animate-ui/react/primitives/radix-ui
 import { InkStone } from '@/components/sumi/InkStone'
 import { InkSwatch } from '@/components/sumi/InkSwatch'
 
-// Sumi: the track is a short grey brush stroke and the thumb an ink stone; switched on,
-// the stroke turns white ink and the stone dark
+// Sumi: the track is a short clean grey brush stroke (no dry end at this size) and the
+// thumb an ink stone; switched on, the stroke turns white ink and the stone dark
 function Switch({
   className,
   size = 'default',
@@ -28,7 +28,6 @@ function Switch({
         seed={seed}
         overflowX={5}
         overflowY={1}
-        dryLength={3}
         className="text-line-strong transition-colors duration-(--dur-state) ease-(--ease-out-ui) group-data-checked/switch:text-foreground"
       />
       <SwitchPrimitive.Thumb

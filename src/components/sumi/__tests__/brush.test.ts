@@ -177,6 +177,33 @@ describe('shapes', () => {
     expect(y1 - y0).toBeGreaterThan(40)
   })
 
+  it('a swatch is a dry brush of 6-9 bristles behind one round press', () => {
+    for (const [width, seed] of [
+      [152, 'a'],
+      [96, 'b'],
+      [420, 'c'],
+    ] as const) {
+      const strokes = swatchPath({ width, height: 50 }, seed, {
+        overflowX: 6,
+        overflowY: 3,
+      }).d.match(/M/g)
+      expect(strokes!.length).toBeGreaterThanOrEqual(7)
+      expect(strokes!.length).toBeLessThanOrEqual(10)
+    }
+  })
+
+  it('small hosts get one clean stroke, no dry end', () => {
+    // a switch track, a key, a tooltip
+    for (const box of [
+      { width: 42, height: 20 },
+      { width: 60, height: 26 },
+      { width: 120, height: 30 },
+    ])
+      expect(
+        swatchPath(box, 'small', { overflowX: 2, overflowY: 1 }).d.match(/M/g),
+      ).toHaveLength(1)
+  })
+
   it('a near-square swatch becomes a stone', () => {
     const box = { width: 54, height: 50 }
     expect(swatchPath(box, 'icon', { overflowX: 3, overflowY: 3 })).toEqual(

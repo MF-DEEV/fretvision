@@ -9,15 +9,15 @@ export type InkSwatchProps = Reveal & {
   // how far the ink reaches past the host on each side, px
   overflowX?: number
   overflowY?: number
-  // px the dry strands reach past the body (keep it inside the overflow and padding)
+  // px of the dry end, where the bristles run out (about a fifth of the length)
   dryLength?: number
   className?: string
   style?: CSSProperties
 }
 
-// A filled brush swatch behind the (positioned, isolated) host: one fat stroke like
-// the logo's barre, a little larger than the host, round head, dry frayed tail. Hosts
-// close to square get an ink stone. Ink is currentColor, the text colour by default;
+// A filled brush swatch behind the (positioned, isolated) host, like the logo's barre:
+// a little larger than the host, round head, a body of bristles that run dry one by
+// one at the right end. Small hosts get one clean stroke, near-square ones a stone. Ink is currentColor, the text colour by default;
 // the host keeps its rectangular hit area.
 export function InkSwatch({
   seed = 'swatch',
