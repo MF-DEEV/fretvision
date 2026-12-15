@@ -9,6 +9,7 @@ import {
 } from '../geometry/fretboard'
 import type { Fingered } from '../song/fingering'
 import { OPEN_X, pressX, stringPointMm } from './neckGeometry'
+import { drawInk, inkShape } from './overlayParts'
 
 // radii in CSS px on screen
 export const DOT_CSS = 13 // a note to play now, with a 16 px finger number
@@ -299,7 +300,7 @@ export function drawSpot(
 }
 
 // Where the symbol of a mark goes: inside it, or in its badge (drawn here, joined to the
-// mark by a short stem, filled or hollow like the mark itself)
+// mark by a short stem, an ink stone or an ensō like the mark itself)
 export function symbolSpot(
   ctx: CanvasRenderingContext2D,
   m: Mark,
@@ -307,6 +308,8 @@ export function symbolSpot(
   y: number,
   r: number,
   filled: boolean,
+  seed = 'badge',
+  mirror = false,
 ): { x: number; y: number; r: number } {
   const b = m.badge
   if (!b) return { x, y, r }
@@ -326,22 +329,11 @@ export function symbolSpot(
     ctx.lineTo(b.x - (dx / d) * outer(b.r), b.y - (dy / d) * outer(b.r))
     ctx.stroke()
   }
-  ctx.beginPath()
-  ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2)
-  if (filled) {
-    ctx.fillStyle = '#ffffff'
-    ctx.fill()
-    ctx.lineWidth = Math.max(1.5, b.r * 0.14)
-    ctx.strokeStyle = '#000000'
-    ctx.stroke()
-  } else {
-    ctx.lineWidth = Math.max(2, b.r * 0.22)
-    ctx.strokeStyle = '#000000'
-    ctx.stroke()
-    ctx.lineWidth = Math.max(1.5, b.r * 0.14)
-    ctx.strokeStyle = '#ffffff'
-    ctx.stroke()
-  }
   ctx.restore()
+  const shape = inkShape(filled ? 'stone' : 'enso', `badge ${seed}`, b.r)
+  drawInk(ctx, shape, b.x, b.y, b.r, mirror, {
+    fill: '#ffffff',
+    outline: (filled ? 2 : 1) * m.css,
+  })
   return { x: b.x, y: b.y, r: b.r }
 }
