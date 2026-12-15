@@ -13,6 +13,8 @@ import { Repeat } from '@/components/animate-ui/icons/hugeicons/repeat'
 import { SkipBack } from '@/components/animate-ui/icons/hugeicons/skip-back'
 import { SkipForward } from '@/components/animate-ui/icons/hugeicons/skip-forward'
 import { Timer } from '@/components/animate-ui/icons/hugeicons/timer'
+import { BrushRule } from '@/components/sumi/BrushRule'
+import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Slider } from '@/components/ui/slider'
@@ -173,7 +175,7 @@ function LoopControl({
                 </motion.span>
               </AnimatePresence>
             </span>
-            <StateDot on={!!loop} />
+            <StateDot on={!!loop} seed="loop" />
           </Toggle>
         </AnimateIcon>
       </TooltipTrigger>
@@ -202,8 +204,14 @@ function WaitSwitch({
         <label
           htmlFor={id}
           data-tour="wait"
-          className="flex h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors duration-(--dur-micro) select-none hover:bg-raised hover:text-foreground has-data-[state=checked]:text-foreground"
+          className="relative isolate flex h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors duration-(--dur-micro) select-none hover:text-foreground has-data-[state=checked]:text-foreground"
         >
+          <InkSwatch
+            seed="wait-switch"
+            overflowX={0}
+            overflowY={0}
+            className="sumi-wash"
+          />
           <Switch
             id={id}
             checked={on}
@@ -245,7 +253,14 @@ export type TransportProps = {
 export const Transport = memo(function Transport(p: TransportProps) {
   const t = useT()
   return (
-    <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t bg-surface px-2 py-2 md:gap-x-4 md:px-4">
+    <footer className="relative flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-surface px-2 py-2 md:gap-x-4 md:px-4">
+      <BrushRule
+        seed="practice:transport"
+        weight={2}
+        drawIn
+        delay={120}
+        className="top-0 text-line"
+      />
       <div className="flex items-center gap-1" data-tour="transport-play">
         <ActionButton
           label={t.transport.prev}
@@ -270,7 +285,7 @@ export const Transport = memo(function Transport(p: TransportProps) {
         </ActionButton>
       </div>
 
-      <Divider className="hidden h-7 md:block" />
+      <Divider seed="transport:a" className="hidden h-7 md:block" />
 
       <LoopControl
         loop={p.loop}
@@ -279,7 +294,7 @@ export const Transport = memo(function Transport(p: TransportProps) {
       />
       <TempoControl tempo={p.tempo} onTempo={p.onTempo} />
 
-      <Divider className="hidden h-7 md:block" />
+      <Divider seed="transport:b" className="hidden h-7 md:block" />
 
       <ControlGroup label={t.transport.aids}>
         <WaitSwitch
@@ -287,7 +302,7 @@ export const Transport = memo(function Transport(p: TransportProps) {
           onChange={p.onWaitMode}
           disabled={p.disabled}
         />
-        <Divider />
+        <Divider seed="aids:a" />
         <StateToggle
           grouped
           label={t.transport.metronome}
@@ -299,7 +314,7 @@ export const Transport = memo(function Transport(p: TransportProps) {
           onPressedChange={p.onMetronome}
           icon={<Timer size={18} />}
         />
-        <Divider />
+        <Divider seed="aids:b" />
         <StateToggle
           grouped
           label={t.transport.countIn}
