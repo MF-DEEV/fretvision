@@ -3,8 +3,6 @@ import { Link, Outlet, useLocation } from 'react-router'
 import { AnimateIcon } from '@animate-ui/react/icons'
 import {
   BottomNavigation,
-  BottomNavigationHighlight,
-  BottomNavigationHighlightItem,
   BottomNavigationItem,
   BottomNavigationLabel,
 } from '@animate-ui/react/primitives/bottom-navigation'
@@ -12,6 +10,8 @@ import { ChartLine } from '@/components/animate-ui/icons/hugeicons/chart-line'
 import { Music3 } from '@/components/animate-ui/icons/hugeicons/music-3'
 import { Settings02 } from '@/components/animate-ui/icons/hugeicons/settings-02'
 import { LibraryBig } from '@/components/animate-ui/icons/library-big'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { Kbd } from '@/components/ui/kbd'
 import {
   Sidebar,
@@ -32,6 +32,7 @@ import { SettingsOpenContext } from '../settings/settings-context'
 import { SettingsSheet } from '../settings/SettingsSheet'
 import { practiceTarget } from './lastSong'
 import { BrandMark, Wordmark } from './BrandMark'
+import { HeaderRule } from './HeaderRule'
 import { songsOf, useSongs } from './songs-context'
 import { modKey } from './platform'
 
@@ -81,7 +82,7 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
 
   return (
     <Sidebar collapsible="icon" aria-label={t.nav.label}>
-      <SidebarHeader className="h-16 justify-center border-b border-sidebar-border px-2">
+      <SidebarHeader className="relative h-16 justify-center px-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -96,6 +97,7 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
+        <HeaderRule seed="sidebar-header" />
       </SidebarHeader>
 
       <SidebarContent>
@@ -144,7 +146,8 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border p-2">
+      <SidebarFooter className="relative p-2">
+        <HeaderRule seed="sidebar-footer" edge="top" delay={160} />
         <p className="flex items-center gap-1.5 px-2 pt-1 text-xs text-subtle group-data-[collapsible=icon]:hidden">
           <Kbd>{modKey} K</Kbd> {t.nav.search}
           <Kbd className="ml-2">{modKey} B</Kbd> {t.nav.collapse}
@@ -198,34 +201,56 @@ function MobileNav() {
     },
   ]
 
+  const active = pathname === '/progress' ? 'progress' : 'library'
+
+  // Sumi: the bar is a grey brush frame over the surface; the current item sits on
+  // grey ink that wipes in, the others get the ink wash on hover (like the sidebar)
   return (
     <BottomNavigation
-      value={pathname === '/progress' ? 'progress' : 'library'}
+      value={active}
       aria-label={t.nav.label}
       className="fixed inset-x-0 bottom-3 z-30 mx-auto flex w-fit md:hidden"
     >
-      <BottomNavigationHighlight className="absolute inset-1 rounded-xl bg-raised">
-        <ul className="flex rounded-2xl border border-line-strong bg-surface/95 p-1 backdrop-blur">
+      <div className="relative isolate rounded-sm bg-surface/95 backdrop-blur">
+        <BrushFrame seed="mobile-nav" weight={1.6} />
+        <ul className="flex p-1">
           {items.map((item) => (
             <li key={item.value}>
-              <BottomNavigationHighlightItem value={item.value}>
-                <BottomNavigationItem
-                  value={item.value}
-                  asChild
-                  className="flex h-14 w-24 flex-col items-center justify-center gap-0.5 rounded-xl text-muted-foreground data-[state=active]:text-foreground"
-                >
-                  <Link to={item.to}>
-                    {item.icon}
-                    <BottomNavigationLabel className="text-xs">
-                      {item.label}
-                    </BottomNavigationLabel>
-                  </Link>
-                </BottomNavigationItem>
-              </BottomNavigationHighlightItem>
+              <BottomNavigationItem
+                value={item.value}
+                asChild
+                data-active={item.value === active}
+                className="relative isolate flex h-14 w-24 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md text-muted-foreground data-[state=active]:text-foreground"
+              >
+                <Link to={item.to}>
+                  {item.icon}
+                  <BottomNavigationLabel className="text-xs">
+                    {item.label}
+                  </BottomNavigationLabel>
+                  <i
+                    aria-hidden="true"
+                    data-slot="sumi-ink"
+                    className="contents"
+                  >
+                    <InkSwatch
+                      seed={`mobile-nav:${item.value}`}
+                      overflowX={0}
+                      overflowY={0}
+                      className="sumi-wash"
+                    />
+                    <InkSwatch
+                      seed={`mobile-nav:${item.value}`}
+                      overflowX={0}
+                      overflowY={0}
+                      className="sumi-select text-line"
+                    />
+                  </i>
+                </Link>
+              </BottomNavigationItem>
             </li>
           ))}
         </ul>
-      </BottomNavigationHighlight>
+      </div>
     </BottomNavigation>
   )
 }

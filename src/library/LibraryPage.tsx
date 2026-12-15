@@ -1,13 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link } from 'react-router'
 import { AnimateIcon } from '@animate-ui/react/icons'
 import { ease } from '@animate-ui/react/utils/motion'
 import { Effect } from '@animate-ui/react/primitives/effects/effect'
-import {
-  Highlight,
-  HighlightItem,
-} from '@animate-ui/react/primitives/effects/highlight'
 import {
   PinnedList,
   PinnedListItem,
@@ -16,7 +12,6 @@ import {
   PinnedListPinned,
   PinnedListTrigger,
   PinnedListUnpinned,
-  usePinnedList,
 } from '@animate-ui/react/primitives/pinned-list'
 import { PageTransitionShared } from '@/components/animate-ui/components/page-transition'
 import { ArrowRight01 } from '@/components/animate-ui/icons/hugeicons/arrow-right-01'
@@ -26,6 +21,9 @@ import { PinOff } from '@/components/animate-ui/icons/hugeicons/pin-off'
 import { Refresh } from '@/components/animate-ui/icons/hugeicons/refresh'
 import { Search01 } from '@/components/animate-ui/icons/hugeicons/search-01'
 import { Button as Press } from '@animate-ui/react/primitives/buttons/button'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { BrushRule } from '@/components/sumi/BrushRule'
+import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
@@ -39,7 +37,10 @@ import { Kbd } from '@/components/ui/kbd'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BrandMark } from '../app/BrandMark'
+import { DryFrame } from '../app/DryFrame'
 import { EmptyNeck } from '../app/EmptyNeck'
+import { useFirstView } from '../app/firstView'
+import { HeaderRule } from '../app/HeaderRule'
 import { lastSong } from '../app/lastSong'
 import { usePalette } from '../app/palette-context'
 import { modKey } from '../app/platform'
@@ -57,10 +58,8 @@ import { fretRange } from './songShape'
 import { SongFingerprint } from './SongFingerprint'
 
 const STAGGER_MS = 40
-const GROUP_LABEL = 'flex items-baseline gap-2 px-3 pb-2 label-mono'
+const GROUP_LABEL = 'flex items-baseline gap-2 px-3 pb-3 label-mono'
 const ENTER = { duration: 0.26, ease: ease.out }
-const CODE =
-  'rounded-md border border-line bg-surface px-1.5 py-0.5 font-mono text-xs text-muted-foreground'
 
 // rows stagger in once, on the first load; later mounts (a pinned row moving) don't
 let entranceDone = false
@@ -73,25 +72,40 @@ export default function LibraryPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <title>{`${t.library.title}${t.common.appSuffix}`}</title>
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b px-3 md:gap-3 md:px-5">
+      <header className="relative flex h-16 shrink-0 items-center gap-2 px-3 md:gap-3 md:px-5">
+        <HeaderRule seed="library-header" />
         <SidebarTrigger className="hidden md:inline-flex" />
         <BrandMark small className="size-6 md:hidden" />
-        <h1 className="text-lg font-semibold tracking-tight">
-          {t.library.title}
-        </h1>
-        {state.status === 'ready' && (
-          <span className="hidden font-mono text-sm text-subtle tabular-nums sm:inline">
-            {t.library.songs(state.songs.length)}
-          </span>
-        )}
+        <span className="flex items-baseline gap-3">
+          <h1 className="font-display text-xl leading-none font-semibold tracking-[0.015em]">
+            {t.library.title}
+          </h1>
+          {state.status === 'ready' && (
+            <span className="hidden font-mono text-sm leading-none text-subtle tabular-nums sm:inline">
+              {t.library.songs(state.songs.length)}
+            </span>
+          )}
+        </span>
         <AnimateIcon animateOnHover asChild>
           <Press
             type="button"
             onClick={() => setOpen(true)}
-            className="ml-auto flex h-11 w-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface text-sm text-muted-foreground transition-colors duration-(--dur-micro) hover:bg-raised hover:text-foreground sm:w-72 sm:justify-start sm:px-3"
+            className="group/search relative isolate ml-auto flex h-11 w-11 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm text-muted-foreground transition-colors duration-(--dur-micro) hover:text-foreground sm:w-72 sm:justify-start sm:px-3"
             aria-label={t.library.search}
             aria-keyshortcuts="Meta+K Control+K"
           >
+            <BrushFrame
+              seed="library-search"
+              weight={1.5}
+              inset={1}
+              className="text-line-strong transition-colors duration-(--dur-state) ease-(--ease-out-ui) group-hover/search:text-subtle group-focus-visible/search:text-subtle"
+            />
+            <InkSwatch
+              seed="library-search:wash"
+              overflowX={2}
+              overflowY={0}
+              className="sumi-wash"
+            />
             <Search01 size={18} />
             <span className="hidden sm:inline">{t.library.searchShort}</span>
             <Kbd className="ml-auto hidden font-mono sm:inline-flex">
@@ -103,7 +117,7 @@ export default function LibraryPage() {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl px-3 pt-6 pb-28 md:px-8 md:pt-10 md:pb-12">
+        <div className="mx-auto w-full max-w-3xl px-3 pt-8 pb-28 md:px-8 md:pt-12 md:pb-16">
           {state.status === 'loading' && <LoadingRows />}
           {state.status === 'error' && (
             <LibraryEmpty
@@ -127,11 +141,11 @@ export default function LibraryPage() {
             <>
               <ContinueCard songs={state.songs} />
               <SongList songs={state.songs} />
-              <p className="mt-12 px-3 text-meta leading-relaxed text-pretty text-subtle">
+              <p className="mt-14 px-3 text-meta leading-relaxed text-pretty text-subtle">
                 {t.library.foldersBefore}
-                <code className={CODE}>songs/public</code>
+                <InkCode>songs/public</InkCode>
                 {t.library.foldersAnd}
-                <code className={CODE}>songs/private</code>
+                <InkCode>songs/private</InkCode>
                 {t.library.foldersAfter}
               </p>
             </>
@@ -146,84 +160,64 @@ function SongList({ songs }: { songs: SongEntry[] }) {
   const { pinned, togglePin } = useSongs()
   const t = useT()
   const groups = splitPinned(songs, pinned)
-  // the hover surface sits out a row's move between groups: a highlight inside a
-  // moving PinnedList item trips motion 15.0.2's layer budget (projectionDelta undefined)
-  const [moving, setMoving] = useState(false)
   const order = new Map(
     [...groups.pinned, ...groups.rest].map((s, i) => [s.id, i]),
   )
 
   return (
-    <Highlight
-      disabled={moving}
-      controlledItems
-      hover
-      className="inset-0 rounded-lg bg-raised"
-      exitDelay={120}
-    >
-      <PinnedList onPinnedChange={togglePin} className="flex flex-col gap-8">
-        <MoveWatch onChange={setMoving} />
-        <PinnedListPinned>
-          <PinnedListLabel className={GROUP_LABEL}>
-            {t.library.pinned}
-            <Count n={groups.pinned.length} />
-          </PinnedListLabel>
-          <AnimatePresence initial={false} mode="popLayout">
-            {groups.pinned.length === 0 && (
-              <motion.p
-                key="pin-hint"
-                layout
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1, transition: ENTER }}
-                exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                className="mx-1 flex min-h-12 items-center gap-2.5 rounded-xl border border-dashed border-line px-3 text-meta text-subtle"
-              >
-                <Pin size={16} className="shrink-0" />
-                {t.library.pinHint}
-              </motion.p>
-            )}
-          </AnimatePresence>
-          <PinnedListItems className="flex flex-col gap-0.5">
-            {groups.pinned.map((s) => (
-              <SongRow key={s.id} song={s} pinned index={order.get(s.id)!} />
-            ))}
-          </PinnedListItems>
-        </PinnedListPinned>
-        <PinnedListUnpinned>
-          <PinnedListLabel
-            hide={groups.rest.length === 0}
-            className={GROUP_LABEL}
-          >
-            {t.library.all}
-            <Count n={groups.rest.length} />
-          </PinnedListLabel>
-          <PinnedListItems className="flex flex-col gap-0.5">
-            {groups.rest.map((s) => (
-              <SongRow
-                key={s.id}
-                song={s}
-                pinned={false}
-                index={order.get(s.id)!}
-              />
-            ))}
-          </PinnedListItems>
-        </PinnedListUnpinned>
-      </PinnedList>
-    </Highlight>
+    <PinnedList onPinnedChange={togglePin} className="flex flex-col gap-10">
+      <PinnedListPinned>
+        <PinnedListLabel className={GROUP_LABEL}>
+          {t.library.pinned}
+          <Count n={groups.pinned.length} />
+        </PinnedListLabel>
+        <AnimatePresence initial={false} mode="popLayout">
+          {groups.pinned.length === 0 && (
+            <motion.p
+              key="pin-hint"
+              layout
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: ENTER }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              className="relative isolate mx-1 flex min-h-12 items-center gap-2.5 px-3.5 text-meta text-subtle"
+            >
+              <DryFrame seed="pin-hint" className="text-line-strong" />
+              <Pin size={16} className="shrink-0" />
+              {t.library.pinHint}
+            </motion.p>
+          )}
+        </AnimatePresence>
+        <PinnedListItems className={ROWS}>
+          {groups.pinned.map((s) => (
+            <SongRow key={s.id} song={s} pinned index={order.get(s.id)!} />
+          ))}
+        </PinnedListItems>
+      </PinnedListPinned>
+      <PinnedListUnpinned>
+        <PinnedListLabel
+          hide={groups.rest.length === 0}
+          className={GROUP_LABEL}
+        >
+          {t.library.all}
+          <Count n={groups.rest.length} />
+        </PinnedListLabel>
+        <PinnedListItems className={ROWS}>
+          {groups.rest.map((s) => (
+            <SongRow
+              key={s.id}
+              song={s}
+              pinned={false}
+              index={order.get(s.id)!}
+            />
+          ))}
+        </PinnedListItems>
+      </PinnedListUnpinned>
+    </PinnedList>
   )
 }
 
-// true while a pinned row glides to its new group (with a fallback if it never lands)
-function MoveWatch({ onChange }: { onChange: (moving: boolean) => void }) {
-  const { movingId } = usePinnedList()
-  useEffect(() => {
-    onChange(movingId !== null)
-    if (movingId === null) return
-    const t = setTimeout(() => onChange(false), 1500)
-    return () => clearTimeout(t)
-  }, [movingId, onChange])
-  return null
-}
+// rows sit one under another with a thin brush stroke between them (none under the last)
+const ROWS = 'flex flex-col [&>*:last-child_.row-rule]:hidden'
 
 function SongRow({
   song,
@@ -244,114 +238,127 @@ function SongRow({
     shape?.meter && `${shape.meter[0]}/${shape.meter[1]}`,
   ].filter(Boolean)
 
+  // the row's look: an ink wash behind the link on hover and press, and one thin
+  // stroke under it that paints itself in with the row's entrance
   const row = (
-    <HighlightItem value={song.id}>
-      <div className="song-row flex items-start gap-1 rounded-xl pr-1 sm:items-center">
-        <AnimateIcon animateOnHover asChild>
-          <Press asChild>
-            <Link
-              to={practicePath(song.id)}
-              className="group/row flex min-h-[4.5rem] min-w-0 flex-1 flex-col gap-2.5 rounded-xl px-3 py-3 sm:flex-row sm:items-center sm:gap-5"
-            >
-              <span className="hidden w-40 shrink-0 flex-col gap-1.5 sm:flex">
-                {shape && (
-                  <>
-                    <SongFingerprint
-                      shape={shape}
-                      animate={stagger}
-                      className="w-full opacity-85 transition-opacity duration-(--dur-state) group-hover/row:opacity-100"
-                    />
+    <div className="song-row relative flex items-start gap-1 pr-1 sm:items-center">
+      <AnimateIcon animateOnHover asChild>
+        <Press asChild>
+          <Link
+            to={practicePath(song.id)}
+            className="group/row relative isolate flex min-h-[4.5rem] min-w-0 flex-1 flex-col gap-2.5 rounded-lg px-3 py-3.5 sm:flex-row sm:items-center sm:gap-5"
+          >
+            <InkSwatch
+              seed={`song-row:${song.id}`}
+              overflowX={4}
+              overflowY={0}
+              className="sumi-wash"
+            />
+            <span className="hidden w-40 shrink-0 flex-col gap-1.5 sm:flex">
+              {shape && (
+                <>
+                  <SongFingerprint
+                    shape={shape}
+                    animate={stagger}
+                    className="w-full opacity-85 transition-opacity duration-(--dur-state) group-hover/row:opacity-100"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pl-[8%] font-mono text-micro leading-none tracking-wide text-subtle"
+                  >
+                    {t.units.frets(...fretRange(shape))}
+                  </span>
+                </>
+              )}
+            </span>
+            <span className="flex min-w-0 flex-1 items-center gap-4">
+              <PageTransitionShared
+                name={sharedTitleName(song.id)}
+                className="min-w-0 flex-1"
+              >
+                <span className="block truncate text-row leading-snug font-medium text-foreground">
+                  {song.name}
+                </span>
+                <span className="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-meta text-muted-foreground">
+                  {song.artist && (
+                    <span className="truncate">{song.artist}</span>
+                  )}
+                  {details.map((d) => (
+                    <span
+                      key={d as string}
+                      className="hidden shrink-0 font-mono text-xs text-subtle before:mr-1.5 before:content-['·'_/_''] first:before:hidden sm:inline"
+                    >
+                      {d}
+                    </span>
+                  ))}
+                  {shape && (
+                    <span className="sr-only">{`, ${t.units.frets(...fretRange(shape))}`}</span>
+                  )}
+                </span>
+              </PageTransitionShared>
+              {/* right-aligned meta: per-song practice stats go first in this group */}
+              <span
+                data-slot="song-meta"
+                className="flex shrink-0 items-center gap-4"
+              >
+                <SongStats songId={song.id} />
+                {song.tempo !== null && (
+                  <span className="flex w-10 flex-col items-end font-mono tabular-nums">
+                    <span className="sr-only">{`, ${song.tempo} BPM`}</span>
                     <span
                       aria-hidden="true"
-                      className="pl-[8%] font-mono text-micro leading-none tracking-wide text-subtle"
+                      className="text-row leading-tight text-foreground"
                     >
-                      {t.units.frets(...fretRange(shape))}
+                      {song.tempo}
                     </span>
-                  </>
+                    <span
+                      aria-hidden="true"
+                      className="label-mono text-micro leading-tight"
+                    >
+                      BPM
+                    </span>
+                  </span>
                 )}
-              </span>
-              <span className="flex min-w-0 flex-1 items-center gap-4">
-                <PageTransitionShared
-                  name={sharedTitleName(song.id)}
-                  className="min-w-0 flex-1"
-                >
-                  <span className="block truncate text-row leading-snug font-medium text-foreground">
-                    {song.name}
-                  </span>
-                  <span className="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-meta text-muted-foreground">
-                    {song.artist && (
-                      <span className="truncate">{song.artist}</span>
-                    )}
-                    {details.map((d) => (
-                      <span
-                        key={d as string}
-                        className="hidden shrink-0 font-mono text-xs text-subtle before:mr-1.5 before:content-['·'_/_''] first:before:hidden sm:inline"
-                      >
-                        {d}
-                      </span>
-                    ))}
-                    {shape && (
-                      <span className="sr-only">{`, ${t.units.frets(...fretRange(shape))}`}</span>
-                    )}
-                  </span>
-                </PageTransitionShared>
-                {/* right-aligned meta: per-song practice stats go first in this group */}
-                <span
-                  data-slot="song-meta"
-                  className="flex shrink-0 items-center gap-4"
-                >
-                  <SongStats songId={song.id} />
-                  {song.tempo !== null && (
-                    <span className="flex w-10 flex-col items-end font-mono tabular-nums">
-                      <span className="sr-only">{`, ${song.tempo} BPM`}</span>
-                      <span
-                        aria-hidden="true"
-                        className="text-row leading-tight text-foreground"
-                      >
-                        {song.tempo}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="label-mono text-micro leading-tight"
-                      >
-                        BPM
-                      </span>
-                    </span>
-                  )}
-                  <ArrowRight01
-                    size={18}
-                    className="hidden -translate-x-1 text-muted-foreground opacity-0 transition-[opacity,translate] duration-(--dur-state) ease-(--ease-out-ui) group-hover/row:translate-x-0 group-hover/row:opacity-100 group-focus-visible/row:translate-x-0 group-focus-visible/row:opacity-100 sm:block"
-                  />
-                </span>
-              </span>
-              {shape && (
-                <SongFingerprint
-                  shape={shape}
-                  width={320}
-                  animate={stagger}
-                  className="w-full opacity-85 sm:hidden"
+                <ArrowRight01
+                  size={18}
+                  className="hidden -translate-x-1 text-muted-foreground opacity-0 transition-[opacity,translate] duration-(--dur-state) ease-(--ease-out-ui) group-hover/row:translate-x-0 group-hover/row:opacity-100 group-focus-visible/row:translate-x-0 group-focus-visible/row:opacity-100 sm:block"
                 />
-              )}
-            </Link>
-          </Press>
-        </AnimateIcon>
-        <AnimateIcon animateOnHover asChild>
-          <PinnedListTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-pressed={pinned}
-              aria-label={
-                pinned ? t.library.unpin(song.name) : t.library.pin(song.name)
-              }
-              className="mt-1.5 text-subtle hover:text-foreground aria-pressed:text-foreground sm:mt-0"
-            >
-              {pinned ? <PinOff size={20} /> : <Pin size={20} />}
-            </Button>
-          </PinnedListTrigger>
-        </AnimateIcon>
-      </div>
-    </HighlightItem>
+              </span>
+            </span>
+            {shape && (
+              <SongFingerprint
+                shape={shape}
+                width={320}
+                animate={stagger}
+                className="w-full opacity-85 sm:hidden"
+              />
+            )}
+          </Link>
+        </Press>
+      </AnimateIcon>
+      <AnimateIcon animateOnHover asChild>
+        <PinnedListTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-pressed={pinned}
+            aria-label={
+              pinned ? t.library.unpin(song.name) : t.library.pin(song.name)
+            }
+            className="mt-1.5 text-subtle hover:text-foreground aria-pressed:text-foreground sm:mt-0"
+          >
+            {pinned ? <PinOff size={20} /> : <Pin size={20} />}
+          </Button>
+        </PinnedListTrigger>
+      </AnimateIcon>
+      <BrushRule
+        seed={`song-rule:${song.id}`}
+        weight={1.5}
+        drawIn={stagger}
+        delay={160 + index * STAGGER_MS}
+        className="row-rule inset-x-3 top-auto bottom-0 translate-y-1/2 text-line"
+      />
+    </div>
   )
 
   return (
@@ -380,6 +387,7 @@ function ContinueCard({ songs }: { songs: SongEntry[] }) {
   // read once per mount: the practice screen updates it while the library is away
   const [song] = useState(() => lastSong(songs))
   const t = useT()
+  const first = useFirstView('continue-card')
   if (!song) return null
   const shape = song.shape
   const details = [
@@ -389,7 +397,7 @@ function ContinueCard({ songs }: { songs: SongEntry[] }) {
   ].filter(Boolean)
   return (
     <Effect fade slide={{ direction: 'up', offset: 12 }} transition={ENTER}>
-      <section aria-labelledby="continue-title" className="mb-10">
+      <section aria-labelledby="continue-title" className="mb-12">
         <h2 id="continue-title" className={GROUP_LABEL}>
           {t.library.last}
         </h2>
@@ -397,11 +405,18 @@ function ContinueCard({ songs }: { songs: SongEntry[] }) {
           <Press asChild>
             <Link
               to={practicePath(song.id)}
-              className="song-row grain group/row relative flex flex-col gap-5 overflow-hidden rounded-2xl border border-line bg-surface p-5 transition-colors duration-(--dur-micro) hover:border-line-strong sm:p-6"
+              className="song-row group/row relative isolate flex flex-col gap-6 rounded-sm p-5 sm:p-7"
             >
-              <span className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <BrushFrame
+                seed="continue-card"
+                weight={1.7}
+                drawIn={first}
+                delay={120}
+                className="text-line-strong transition-colors duration-(--dur-state) ease-(--ease-out-ui) group-hover/row:text-subtle group-focus-visible/row:text-subtle"
+              />
+              <span className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                 <span className="min-w-0">
-                  <span className="block truncate text-display leading-tight font-semibold tracking-[-0.015em] text-foreground">
+                  <span className="block truncate font-display text-[1.625rem] leading-tight font-semibold tracking-[0.01em] text-foreground">
                     {song.name}
                   </span>
                   <span className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm text-muted-foreground">
@@ -416,7 +431,11 @@ function ContinueCard({ songs }: { songs: SongEntry[] }) {
                     ))}
                   </span>
                 </span>
-                <span className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors duration-(--dur-micro) group-hover/row:bg-primary/85">
+                <span className="relative isolate inline-flex h-11 shrink-0 items-center justify-center gap-2 self-start px-5 text-sm font-medium text-primary-foreground">
+                  <InkSwatch
+                    seed="continue-action"
+                    className="text-foreground transition-colors duration-(--dur-micro) ease-(--ease-out-ui) group-hover/row:text-[#e6e6e6] group-active/row:text-[#d4d4d4]"
+                  />
                   <Play size={18} />
                   {t.library.continue}
                 </span>
@@ -458,6 +477,21 @@ function LoadingRows() {
   )
 }
 
+// a folder name on a small dab of grey ink, like a key
+function InkCode({ children }: { children: string }) {
+  return (
+    <code className="relative isolate inline-block px-1.5 font-mono text-xs whitespace-nowrap text-muted-foreground">
+      <InkSwatch
+        seed={`code:${children}`}
+        overflowX={2}
+        overflowY={1}
+        className="text-line"
+      />
+      {children}
+    </code>
+  )
+}
+
 function Count({ n }: { n: number }) {
   return (
     <span className="font-normal text-subtle/70 tabular-nums">
@@ -480,12 +514,13 @@ function LibraryEmpty({
   variant: 'empty' | 'error'
 }) {
   return (
-    <Empty className="rounded-2xl border border-dashed border-line-strong py-16">
+    <Empty className="relative isolate rounded-none py-20">
+      <DryFrame seed={`library-${variant}`} />
       <EmptyHeader>
-        <EmptyMedia className="mb-4">
+        <EmptyMedia className="mb-5">
           <EmptyNeck variant={variant} />
         </EmptyMedia>
-        <EmptyTitle className="text-base font-semibold">{title}</EmptyTitle>
+        <EmptyTitle className="text-xl font-semibold">{title}</EmptyTitle>
         <EmptyDescription className="text-muted-foreground">
           {description}
         </EmptyDescription>
