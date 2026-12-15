@@ -29,10 +29,10 @@ const toggleVariants = cva(
   },
 )
 
-// Sumi: the selected item sits on grey ink that wipes in along the brush's direction;
-// the others get the ink wash on hover. The outline variant adds a quiet brush frame
-// that steps aside while the ink is down. Wash and ink share a seed, so the wash
-// hides exactly under the ink.
+// Sumi: the selected item sits on a soft block of grey ink (a wash, no round head, no
+// long tail) that wipes in along the brush's direction; the others get a faint wash
+// on hover. The outline variant adds a quiet brush frame that steps aside while the
+// ink is down. Wash and ink share a seed, so the wash hides exactly under the ink.
 function ToggleInk({
   seed,
   variant,
@@ -52,14 +52,16 @@ function ToggleInk({
       )}
       <InkSwatch
         seed={seed}
-        overflowX={4}
-        overflowY={2}
+        variant="wash"
+        overflowX={3}
+        overflowY={1}
         className="sumi-wash"
       />
       <InkSwatch
         seed={seed}
-        overflowX={4}
-        overflowY={2}
+        variant="wash"
+        overflowX={3}
+        overflowY={1}
         className="sumi-select text-line-strong"
       />
     </>

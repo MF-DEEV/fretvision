@@ -58,7 +58,6 @@ export function FirstBeatCoach({
             {t.coach.micOff}
           </p>
           <Button
-            variant="outline"
             className="self-start"
             data-testid="first-beat-mic"
             onClick={onMic}

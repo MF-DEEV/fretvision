@@ -104,7 +104,7 @@ export function TuningPanel({
               )}
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={onCancel}>
+              <Button variant="secondary" size="sm" onClick={onCancel}>
                 {t.common.cancel}
               </Button>
               <Button
@@ -124,9 +124,10 @@ export function TuningPanel({
             exit={{ opacity: 0, transition: { duration: 0.12 } }}
             className="flex justify-end gap-2"
           >
+            {/* back to standard tuning throws the calibration away: a seal */}
             {!isStandard(tuning) && (
               <Button
-                variant="ghost"
+                variant="destructive"
                 size="sm"
                 onClick={onStandard}
                 data-testid="tuning-standard"

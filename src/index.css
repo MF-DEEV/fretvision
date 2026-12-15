@@ -534,13 +534,18 @@ h1[tabindex='-1']:focus-visible {
 
 /* a selected toggle's swatch wipes in along the brush's direction and fades out; it
    follows the parent's pressed, checked, selected (tabs), current-page (nav links),
-   on, active (Radix tabs, bottom nav) or data-active state */
-.sumi-select {
+   on, active (Radix tabs, bottom nav) or data-active state. A .sumi-mark (the
+   sidebar's upright mark) paints in the same way, top to bottom */
+.sumi-select,
+.sumi-mark {
   opacity: 0;
   clip-path: inset(0 100% 0 0);
   transition:
     opacity 160ms var(--ease-out-ui),
     clip-path 0s linear 160ms;
+}
+.sumi-mark {
+  clip-path: inset(0 0 100% 0);
 }
 :is(
     [aria-pressed='true'],
@@ -551,7 +556,7 @@ h1[tabindex='-1']:focus-visible {
     [data-state='active'],
     [data-active='true']
   )
-  > .sumi-select,
+  > :is(.sumi-select, .sumi-mark),
 :is(
     [aria-pressed='true'],
     [aria-checked='true'],
@@ -562,7 +567,7 @@ h1[tabindex='-1']:focus-visible {
     [data-active='true']
   )
   > [data-slot='sumi-ink']
-  > .sumi-select {
+  > :is(.sumi-select, .sumi-mark) {
   opacity: 1;
   clip-path: inset(0);
   transition:
@@ -597,6 +602,7 @@ h1[tabindex='-1']:focus-visible {
   }
   /* no wipes: the swatch and the underline only fade */
   .sumi-select,
+  .sumi-mark,
   .sumi-underline {
     clip-path: none !important;
   }

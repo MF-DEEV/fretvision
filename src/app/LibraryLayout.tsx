@@ -11,6 +11,7 @@ import { Music3 } from '@/components/animate-ui/icons/hugeicons/music-3'
 import { Settings02 } from '@/components/animate-ui/icons/hugeicons/settings-02'
 import { LibraryBig } from '@/components/animate-ui/icons/library-big'
 import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { BrushRule } from '@/components/sumi/BrushRule'
 import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { Kbd } from '@/components/ui/kbd'
 import {
@@ -203,8 +204,8 @@ function MobileNav() {
 
   const active = pathname === '/progress' ? 'progress' : 'library'
 
-  // Sumi: the bar is a grey brush frame over the surface; the current item sits on
-  // grey ink that wipes in, the others get the ink wash on hover (like the sidebar)
+  // Sumi: the bar is a grey brush frame over the surface; the current item gets a
+  // short white stroke under its icon and label, any item a soft wash on hover
   return (
     <BottomNavigation
       value={active}
@@ -219,7 +220,7 @@ function MobileNav() {
               <BottomNavigationItem
                 value={item.value}
                 asChild
-                className="relative isolate flex h-14 w-24 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md text-muted-foreground data-[state=active]:text-foreground"
+                className="relative isolate flex h-14 w-24 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md pb-2 text-muted-foreground data-[state=active]:text-foreground"
               >
                 <Link to={item.to}>
                   {item.icon}
@@ -238,13 +239,14 @@ function MobileNav() {
                       overflowY={0}
                       className="sumi-wash"
                     />
-                    <InkSwatch
-                      seed={`mobile-nav:${item.value}`}
-                      variant="wash"
-                      overflowX={0}
-                      overflowY={0}
-                      className="sumi-select text-line"
-                    />
+                    {/* the current page: a short stroke under its icon */}
+                    <span className="sumi-select pointer-events-none absolute bottom-1 left-1/2 h-2 w-6 -translate-x-1/2">
+                      <BrushRule
+                        seed={`mobile-nav:${item.value}:mark`}
+                        weight={2.4}
+                        className="text-foreground"
+                      />
+                    </span>
                   </i>
                 </Link>
               </BottomNavigationItem>

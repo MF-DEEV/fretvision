@@ -33,14 +33,26 @@
   color: #d4d4d4;
 }
 .showcase
-  [data-demo='hover'][data-variant='secondary']
-  > [data-slot='ink-swatch']:not(.sumi-wash) {
-  color: #474747;
+  :is([data-demo='hover'], [data-demo='focus'])[data-variant='secondary']
+  > [data-slot='brush-loop'] {
+  color: var(--muted);
 }
 .showcase
   [data-demo='press'][data-variant='secondary']
-  > [data-slot='ink-swatch']:not(.sumi-wash) {
-  color: #333333;
+  > [data-slot='brush-loop'] {
+  color: var(--text);
+}
+.showcase
+  :is(
+    [data-demo='hover'],
+    [data-demo='press'],
+    [data-demo='focus']
+  )[data-variant='destructive']
+  > [data-slot='brush-seal'] {
+  color: var(--text);
+}
+.showcase [data-demo='hover'] > [data-slot='sumi-ink'] > .sumi-wash {
+  opacity: 1;
 }
 .showcase
   :is([data-demo='hover'], [data-demo='press'])

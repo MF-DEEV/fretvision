@@ -102,6 +102,7 @@ export default function LibraryPage() {
             />
             <InkSwatch
               seed="library-search:wash"
+              variant="wash"
               overflowX={2}
               overflowY={0}
               className="sumi-wash"
@@ -484,6 +485,7 @@ function InkCode({ children }: { children: string }) {
     <code className="relative isolate inline-block px-1.5 font-mono text-xs whitespace-nowrap text-muted-foreground">
       <InkSwatch
         seed={`code:${children}`}
+        variant="wash"
         overflowX={2}
         overflowY={1}
         className="text-line"
@@ -528,7 +530,7 @@ function LibraryEmpty({
       </EmptyHeader>
       <EmptyContent>
         <AnimateIcon animateOnHover asChild>
-          <Button variant="outline" onClick={onAction}>
+          <Button onClick={onAction}>
             <Refresh size={18} />
             {action}
           </Button>

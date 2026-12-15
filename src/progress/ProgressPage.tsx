@@ -388,7 +388,7 @@ function NoProgress() {
       </EmptyHeader>
       <EmptyContent>
         <AnimateIcon animateOnHover asChild>
-          <Button variant="outline" asChild>
+          <Button asChild>
             <Link to="/">
               <LibraryBig size={18} />
               {t.progress.toLibrary}

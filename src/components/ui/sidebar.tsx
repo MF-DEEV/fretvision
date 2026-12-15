@@ -390,8 +390,9 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>) {
   )
 }
 
-// Sumi: the active item sits on grey ink (#262626) that wipes in, the others get the
-// ink wash on hover; both are painted inside the button, which clips its overflow.
+// Sumi: the active item gets a short upright brush mark at its left edge (painted top
+// to bottom) and white text; any item gets a soft wash block on hover. Both are
+// painted inside the button, which clips its overflow.
 // The ink comes last, in a display: contents wrapper that is not a span: Animate UI's
 // collapse fades every child after the leading icon as a label, and fading a box-less
 // wrapper changes nothing, while the label stays the last span for truncation.
@@ -408,16 +409,19 @@ function MenuInk({ seed, frame }: { seed: string; frame?: boolean }) {
       )}
       <InkSwatch
         seed={seed}
+        variant="wash"
         overflowX={0}
         overflowY={0}
         className="sumi-wash"
       />
-      <InkSwatch
-        seed={seed}
-        overflowX={0}
-        overflowY={0}
-        className="sumi-select text-line"
-      />
+      <span className="sumi-mark pointer-events-none absolute top-1/2 left-0 h-[58%] w-1.5 -translate-y-1/2">
+        <BrushRule
+          seed={`${seed}:mark`}
+          orientation="vertical"
+          weight={2.6}
+          className="text-foreground"
+        />
+      </span>
     </i>
   )
 }

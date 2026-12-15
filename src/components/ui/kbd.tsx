@@ -1,23 +1,22 @@
 import { cn } from 'cn'
-import { InkSwatch } from '@/components/sumi/InkSwatch'
+import { BrushSeal } from '@/components/sumi/BrushSeal'
 import { textOf } from '@/components/sumi/utils'
 
-// Sumi: a key is a small dab of grey ink (darker grey inside a white tooltip)
+// Sumi: a key is a small square seal outline, grey (dark inside a white tooltip)
 function Kbd({ className, children, ...props }: React.ComponentProps<'kbd'>) {
   return (
     <kbd
       data-slot="kbd"
       className={cn(
-        "pointer-events-none relative isolate inline-flex h-5 w-fit min-w-5 items-center justify-center gap-1 rounded-sm px-1 font-sans text-xs font-medium text-muted-foreground select-none in-data-[slot=tooltip-content]:text-background [&_svg:not([class*='size-'])]:size-3",
+        "pointer-events-none relative isolate inline-flex h-5 w-fit min-w-5 items-center justify-center gap-1 rounded-sm px-1 font-sans text-xs font-medium whitespace-nowrap text-muted-foreground select-none in-data-[slot=tooltip-content]:text-background [&_svg:not([class*='size-'])]:size-3",
         className,
       )}
       {...props}
     >
-      <InkSwatch
+      <BrushSeal
         seed={`kbd:${textOf(children)}`}
-        overflowX={2}
-        overflowY={1}
-        className="text-line in-data-[slot=tooltip-content]:text-muted-foreground"
+        weight={1.3}
+        className="text-subtle/70 in-data-[slot=tooltip-content]:text-background/55"
       />
       {children}
     </kbd>

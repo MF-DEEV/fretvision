@@ -117,7 +117,7 @@ export function SettingsSheet({
             </p>
             <AnimateIcon animateOnHover asChild>
               <Button
-                variant="outline"
+                variant="secondary"
                 className="self-start"
                 data-testid="rerun-wizard"
                 onClick={() => {

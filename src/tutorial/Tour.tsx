@@ -334,8 +334,8 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                 <div className="flex items-center gap-2 pt-1">
                   {last ? (
                     <Button
-                      variant="ghost"
-                      className="-ml-2"
+                      variant="secondary"
+                      inkDir="back"
                       data-testid="tour-back"
                       onClick={() => go(index - 1)}
                     >
@@ -354,7 +354,8 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                   <div className="ml-auto flex items-center gap-2">
                     {index > 0 && !last && (
                       <Button
-                        variant="outline"
+                        variant="secondary"
+                        inkDir="back"
                         data-testid="tour-back"
                         onClick={() => go(index - 1)}
                       >
@@ -364,7 +365,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                     {last ? (
                       <>
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           data-testid="tour-done"
                           onClick={() => onEnd('done')}
                         >

@@ -1,9 +1,13 @@
 import { type ReactNode, useState } from 'react'
+import { ArrowLeft01 } from '@/components/animate-ui/icons/hugeicons/arrow-left-01'
+import { Mic } from '@/components/animate-ui/icons/hugeicons/mic'
+import { Music3 } from '@/components/animate-ui/icons/hugeicons/music-3'
 import { Play } from '@/components/animate-ui/icons/hugeicons/play'
 import { Repeat } from '@/components/animate-ui/icons/hugeicons/repeat'
 import { Search01 } from '@/components/animate-ui/icons/hugeicons/search-01'
 import { Settings02 } from '@/components/animate-ui/icons/hugeicons/settings-02'
 import { ChartLine } from '@/components/animate-ui/icons/hugeicons/chart-line'
+import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -452,35 +456,173 @@ function Marks({ replay }: { replay: number }) {
   )
 }
 
+// The button vocabulary: one brush gesture per role, never shared
+const ROLES: {
+  role: string
+  label: string
+  render: (state: State) => ReactNode
+}[] = [
+  {
+    role: '1 primary',
+    label: 'Włącz mikrofon',
+    render: (s) => (
+      <Button disabled={s === 'disabled'} {...demo(s)}>
+        <Mic size={18} />
+        Włącz mikrofon
+      </Button>
+    ),
+  },
+  {
+    role: '1 primary, back',
+    label: 'Back to the song',
+    render: (s) => (
+      <Button inkDir="back" disabled={s === 'disabled'} {...demo(s)}>
+        Back to the song
+      </Button>
+    ),
+  },
+  {
+    role: '2 secondary',
+    label: 'Slower',
+    render: (s) => (
+      <Button variant="secondary" disabled={s === 'disabled'} {...demo(s)}>
+        Slower
+      </Button>
+    ),
+  },
+  {
+    role: '2 secondary, back',
+    label: 'Wstecz',
+    render: (s) => (
+      <Button
+        variant="secondary"
+        inkDir="back"
+        disabled={s === 'disabled'}
+        {...demo(s)}
+      >
+        <ArrowLeft01 size={18} />
+        Wstecz
+      </Button>
+    ),
+  },
+  {
+    role: '3 ghost',
+    label: 'Pomiń',
+    render: (s) => (
+      <Button variant="ghost" disabled={s === 'disabled'} {...demo(s)}>
+        Pomiń
+      </Button>
+    ),
+  },
+  {
+    role: '4 destructive',
+    label: 'Reset tuning',
+    render: (s) => (
+      <Button variant="destructive" disabled={s === 'disabled'} {...demo(s)}>
+        Reset tuning
+      </Button>
+    ),
+  },
+  {
+    role: '5 outline',
+    label: 'Choose a song',
+    render: (s) => (
+      <Button variant="outline" disabled={s === 'disabled'} {...demo(s)}>
+        Choose a song
+      </Button>
+    ),
+  },
+  {
+    role: '6 icon',
+    label: 'Settings',
+    render: (s) => (
+      <span className="flex items-center gap-3">
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label="Settings"
+          disabled={s === 'disabled'}
+          {...demo(s)}
+        >
+          <Settings02 />
+        </Button>
+        <Button
+          size="icon-lg"
+          className="rounded-full"
+          aria-label="Play"
+          disabled={s === 'disabled'}
+          {...demo(s)}
+        >
+          <Play size={22} />
+        </Button>
+      </span>
+    ),
+  },
+  {
+    role: '7 toggle (on)',
+    label: 'Mirror',
+    render: (s) => (
+      <span className="flex items-center gap-2">
+        <Toggle
+          pressed
+          aria-label="Mirror"
+          disabled={s === 'disabled'}
+          {...demo(s)}
+        >
+          Mirror
+        </Toggle>
+        <Toggle
+          pressed={false}
+          aria-label="Mic"
+          disabled={s === 'disabled'}
+          {...demo(s)}
+        >
+          Mic
+        </Toggle>
+      </span>
+    ),
+  },
+  {
+    role: '9 labels',
+    label: 'kbd, badge',
+    render: (s) => (
+      <span
+        className={cn(
+          'flex items-center gap-3',
+          s === 'disabled' && 'opacity-40',
+        )}
+      >
+        <Kbd>⌘ K</Kbd>
+        <Kbd className="h-6 min-w-6 font-mono text-sm">Space</Kbd>
+        <Badge>In progress</Badge>
+      </span>
+    ),
+  },
+]
+
 function Buttons() {
-  const variants = [
-    'default',
-    'secondary',
-    'outline',
-    'ghost',
-    'destructive',
-    'link',
-  ] as const
-  const labels: Record<(typeof variants)[number], string> = {
-    default: 'Start practice',
-    secondary: 'Loop section',
-    outline: 'Choose a song',
-    ghost: 'Later',
-    destructive: 'Remove',
-    link: 'Show all',
-  }
   return (
     <div className="flex flex-col gap-10">
       <StateGrid
-        rows={variants.map((v) => ({
-          label: v,
-          render: (s) => (
-            <Button variant={v} disabled={s === 'disabled'} {...demo(s)}>
-              {labels[v]}
-            </Button>
-          ),
-        }))}
+        rows={ROLES.map(({ role, render }) => ({ label: role, render }))}
       />
+      <Cell label="8 nav: sidebar item (active, rest, hover) and the mobile bar">
+        <NavDemo />
+      </Cell>
+      <Cell label="9 tooltip (a block of white ink)">
+        <div className="flex h-20 items-end gap-24 pb-1">
+          <Tooltip open>
+            <TooltipTrigger asChild>
+              <Button size="icon" variant="ghost" aria-label="Help">
+                <Settings02 size={20} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top" avoidCollisions={false}>
+              Help <Kbd>?</Kbd>
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      </Cell>
       <Cell label="sizes">
         <Button size="xs">Extra small</Button>
         <Button size="sm">Small</Button>
@@ -908,6 +1050,72 @@ function Panels() {
   )
 }
 
+// the sidebar's items in their three looks, and the mobile bar's
+function NavDemo() {
+  return (
+    <div className="flex flex-wrap items-start gap-10">
+      <div className="w-60 bg-sidebar p-2">
+        <SidebarProvider className="min-h-0">
+          <Sidebar collapsible="none" className="w-full">
+            <SidebarMenu className="gap-1">
+              <SidebarMenuItem>
+                <SidebarMenuButton isActive>
+                  <Search01 />
+                  <span>Library (active)</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton>
+                  <Music3 />
+                  <span>Practice</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton data-demo="hover">
+                  <ChartLine />
+                  <span>Progress (hover)</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </Sidebar>
+        </SidebarProvider>
+      </div>
+      <div className="relative isolate flex rounded-sm bg-surface p-1">
+        <BrushFrame seed="mobile-nav-demo" weight={1.6} />
+        {(
+          [
+            ['Library', true],
+            ['Progress', false],
+          ] as const
+        ).map(([label, current]) => (
+          <span
+            key={label}
+            aria-current={current ? 'page' : undefined}
+            className={cn(
+              'relative isolate flex h-14 w-24 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md pb-2 text-xs',
+              current ? 'text-foreground' : 'text-muted-foreground',
+            )}
+          >
+            {current ? (
+              <Search01 className="size-5" />
+            ) : (
+              <ChartLine className="size-5" />
+            )}
+            {label}
+            <span className="sumi-select pointer-events-none absolute bottom-1 left-1/2 h-2 w-6 -translate-x-1/2">
+              <BrushRule
+                seed={`mobile-nav-demo:${label}`}
+                weight={2.4}
+                className="text-foreground"
+              />
+            </span>
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function SidebarDemo() {
   return (
     <div className="relative h-[26rem] w-64 bg-background">
@@ -1079,8 +1287,8 @@ export default function Showcase() {
         </Section>
         <Section
           id="buttons"
-          title="Button"
-          note="default: white ink · secondary: grey ink · outline: brush frame · ghost and icon: wash on hover · link: brush underline on hover. Press scales to 0.97 and darkens the ink."
+          title="Button roles"
+          note="One gesture per role. 1 primary: white ink with a dry tail (only role that gets it). 2 secondary: an open grey loop, its gap pointing forward or back. 3 ghost: a tapered underline paints in on hover. 4 destructive: a seal with a broken corner. 5 outline: the four-stroke frame. 6 icon: a stone of wash; play is the white stone. 7 toggles: a soft wash block. 8 nav: a short upright mark. 9 tooltips, badges: wash blocks; keys: small seals. Press scales to 0.97 and darkens the ink."
         >
           <Buttons />
         </Section>

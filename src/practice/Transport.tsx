@@ -208,6 +208,7 @@ function WaitSwitch({
         >
           <InkSwatch
             seed="wait-switch"
+            variant="wash"
             overflowX={0}
             overflowY={0}
             className="sumi-wash"

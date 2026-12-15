@@ -249,6 +249,7 @@ function SummaryBody({
                       >
                         <InkSwatch
                           seed={`hard-bar:${b.bar}`}
+                          variant="wash"
                           overflowX={0}
                           overflowY={0}
                           className="sumi-wash"
@@ -280,7 +281,7 @@ function SummaryBody({
       <DialogFooter className="bg-transparent">
         <AnimateIcon animateOnHover asChild>
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={onSlower}
             disabled={tempo <= TEMPO_MIN}
             data-testid="summary-slower"

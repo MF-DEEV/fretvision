@@ -214,7 +214,8 @@ export default function WelcomePage() {
           {step > 0 && (
             <AnimateIcon animateOnHover asChild>
               <Button
-                variant="ghost"
+                variant="secondary"
+                inkDir="back"
                 onClick={() => go(step - 1)}
                 data-testid="wizard-back"
               >
@@ -235,7 +236,10 @@ export default function WelcomePage() {
             )}
             {step < STEPS.length - 1 ? (
               <AnimateIcon animateOnHover asChild>
+                {/* the step's own action is the primary until it is done; only
+                    then does Next take the white ink */}
                 <Button
+                  variant={ready ? 'default' : 'secondary'}
                   onClick={() => go(step + 1)}
                   disabled={!ready}
                   data-testid="wizard-next"
@@ -718,7 +722,7 @@ function MicStep({ onTuned }: { onTuned: () => void }) {
           </div>
           {calibrating.preview && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               className="self-start"
               onClick={cal.save}

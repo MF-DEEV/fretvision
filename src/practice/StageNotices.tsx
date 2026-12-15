@@ -44,6 +44,7 @@ function Notice({
     >
       <InkSwatch
         seed={`notice:${id}`}
+        variant="wash"
         overflowX={4}
         overflowY={2}
         className="text-black/80"
@@ -232,9 +233,7 @@ export function StageNotices({
             <BrushFrame seed="camera-error" weight={1.6} />
             <p className="m-0">{camera.message}</p>
             {onRetryCamera && (
-              <Button variant="outline" onClick={onRetryCamera}>
-                {t.common.retry}
-              </Button>
+              <Button onClick={onRetryCamera}>{t.common.retry}</Button>
             )}
           </motion.div>
         )}

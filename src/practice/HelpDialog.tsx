@@ -26,12 +26,14 @@ function TabInk({ seed }: { seed: string }) {
     <>
       <InkSwatch
         seed={seed}
+        variant="wash"
         overflowX={2}
         overflowY={0}
         className="sumi-wash"
       />
       <InkSwatch
         seed={seed}
+        variant="wash"
         overflowX={2}
         overflowY={0}
         className="sumi-select text-line-strong"
@@ -123,7 +125,11 @@ export function HelpDialog({
             weight={1.5}
             className="inset-x-4 top-0"
           />
-          <Button variant="outline" data-testid="tour-restart" onClick={onTour}>
+          <Button
+            variant="secondary"
+            data-testid="tour-restart"
+            onClick={onTour}
+          >
             {t.help.tour}
           </Button>
         </div>

@@ -227,6 +227,7 @@ function NotesLine({
         >
           <InkSwatch
             seed={`next:${n.string}:${n.fret}`}
+            variant="wash"
             overflowX={3}
             overflowY={1}
             dryLength={5}
@@ -357,6 +358,7 @@ const SectionTabs = memo(function SectionTabs({
             >
               <InkSwatch
                 seed="section-highlight"
+                variant="wash"
                 overflowX={2}
                 overflowY={0}
                 className="text-line"
@@ -377,6 +379,7 @@ const SectionTabs = memo(function SectionTabs({
                   >
                     <InkSwatch
                       seed={`section:${s.id}`}
+                      variant="wash"
                       overflowX={0}
                       overflowY={0}
                       className="sumi-wash"

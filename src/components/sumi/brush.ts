@@ -538,6 +538,9 @@ export type SwatchOptions = Precision & {
   overflowY?: number
   // px of the dry end, where the bristles run out; about a fifth of the length
   dryLength?: number
+  // paint right to left: the head on the right, the dry end on the left (a primary
+  // action that points back)
+  reverse?: boolean
 }
 
 const smoothstep = (a: number, b: number, x: number) => {
@@ -571,7 +574,21 @@ export function swatchPath(
       options.digits,
     )
   if (innerW < innerH * 1.35) return stonePath(box, seed, options)
-  return toInk(swatchShape(box, seed, options), digitsFor(box, options.digits))
+  const shape = swatchShape(box, seed, options)
+  return toInk(
+    options.reverse ? mirrored(shape, width) : shape,
+    digitsFor(box, options.digits),
+  )
+}
+
+// a shape painted the other way round: x flipped across the box
+function mirrored(shape: Painted, width: number): Painted {
+  const flip = (p: Vec): Vec => [width - p[0], p[1]]
+  return {
+    outlines: shape.outlines.map((line) => line.map(flip)),
+    spine: shape.spine.map(flip),
+    reach: shape.reach,
+  }
 }
 
 function swatchShape(box: Box, seed: string, options: SwatchOptions): Painted {
@@ -626,7 +643,8 @@ function swatchShape(box: Box, seed: string, options: SwatchOptions): Painted {
   return shape
 }
 
-// A wash behind a box of any shape: a row, a bar of tab, a loop range. Never a stone:
+// A wash behind a box of any shape: a row, a bar of tab, a loop range, a tooltip, a
+// badge, a selected toggle. Never a stone, never the primary's round-headed stroke:
 // a box taller than a comfortable stroke is painted as a block of two to four
 // overlapping passes, and a tall narrow one is brushed top to bottom. The bristles are
 // finer than a button's, so a tall host doesn't get chunky strands.
@@ -665,11 +683,12 @@ function washShape(box: Box, seed: string, options: SwatchOptions): Painted {
     const D = Math.min(innerH * 0.98, band * (passes > 1 ? 1.45 : 0.98))
     const mid = oy + band * (i + 0.5) + between(rng, -0.08, 0.08) * band
     // each pass lands and lifts a little apart from the others
-    const x0 = 0.5 + between(rng, 0, ox + innerW * 0.05)
-    const x1 = width - 0.5 - between(rng, 0, ox + innerW * 0.05)
+    const stagger = ox * 0.6 + Math.min(innerW * 0.04, 6)
+    const x0 = 0.5 + between(rng, 0, stagger)
+    const x1 = width - 0.5 - between(rng, 0, stagger)
     const L = x1 - x0
     const tilt = between(rng, -0.5, 1) * Math.min(L * 0.02, band * 0.12)
-    if (L < 48 || D < 30) {
+    if (L < 14 || D < 6) {
       shapes.push(
         paint(
           lineGuide([x0 + D * 0.5, mid + tilt / 2], [x1, mid - tilt / 2]),
@@ -701,11 +720,12 @@ function washShape(box: Box, seed: string, options: SwatchOptions): Painted {
         D,
         bowAmp: Math.min(L * 0.005, band * 0.08),
         dryLength: options.dryLength,
-        labelEnd: null,
-        n: clamp(Math.round(D / 4.5 + L / 120), 7, 12),
+        // whatever sits on the wash (a label, a row) keeps solid ink under it
+        labelEnd: width - ox - 6,
+        n: clamp(Math.round(D / 4.5 + L / 120), 5, 12),
         hair: [0.22, 0.32],
         head: 'ragged',
-        dryMax: Math.max(24, D * 1.6),
+        dryMax: Math.max(8, Math.min(D * 0.8, L * 0.12)),
       }),
     )
   }
@@ -894,6 +914,152 @@ function bristles(rng: Rng, o: BristleSpec): Painted {
   ) as Vec[]
   if (head.length > 3) outlines.unshift(head)
   return { outlines, spine, reach: D * 1.3 + 4 }
+}
+
+export type LoopOptions = Precision & {
+  weight?: number
+  // distance from the box edge to the loop's line
+  margin?: number
+  // the gap and the dry end on the left (a secondary action that points back)
+  reverse?: boolean
+}
+
+// An open brush loop around a button, an ensō stretched to a stadium: the brush lands
+// just below the middle of the right end, travels along the bottom, round the left
+// end, along the top and down the right end again, and lifts with a dry tail short of
+// where it began, leaving a small gap that points forward (back, when reversed).
+export function loopPath(
+  box: Box,
+  seed: string,
+  options: LoopOptions = {},
+): Ink {
+  const { weight = 2, margin = 4, reverse = false } = options
+  const rng = seeded(seed)
+  const x0 = margin
+  const x1 = box.width - margin
+  const cy = box.height / 2
+  const r = Math.max(2, Math.min(box.height / 2 - margin, (x1 - x0) / 2))
+  const straight = Math.max(0, x1 - x0 - r * 2)
+  const half = Math.PI * r
+  const perimeter = straight * 2 + half * 2
+  const gap = clamp(perimeter * between(rng, 0.06, 0.09), 8, 28)
+  const length = perimeter - gap
+  const lumpy = swell(rng, [1.5, 3.5], [0.6, 0.4])
+  // the tail passes a hair outside the head, like an ensō that does not close
+  const drift = between(rng, 0.6, 1.2)
+  const right = x1 - r
+  const left = x0 + r
+  // the point u px along the stadium, from the middle of the right end, downwards
+  const onStadium = (u: number): Vec => {
+    let rest = ((u % perimeter) + perimeter) % perimeter
+    if (rest < half / 2) {
+      const a = rest / r
+      return [right + Math.cos(a) * r, cy + Math.sin(a) * r]
+    }
+    rest -= half / 2
+    if (rest < straight) return [right - rest, cy + r]
+    rest -= straight
+    if (rest < half) {
+      const a = Math.PI / 2 + rest / r
+      return [left + Math.cos(a) * r, cy + Math.sin(a) * r]
+    }
+    rest -= half
+    if (rest < straight) return [left + rest, cy - r]
+    rest -= straight
+    const a = -Math.PI / 2 + rest / r
+    return [right + Math.cos(a) * r, cy + Math.sin(a) * r]
+  }
+  const guide: Guide = {
+    length,
+    at: (s) => {
+      const u = gap / 2 + s
+      const p = onStadium(u)
+      const q = onStadium(u + 0.5)
+      const dx = q[0] - p[0]
+      const dy = q[1] - p[1]
+      const n = Math.hypot(dx, dy) || 1
+      // the line drifts a little across itself, so the tail passes beside the head
+      const off = drift * (s / length - 0.35) + 0.5 * lumpy(s / length)
+      return [p[0] - (dy / n) * off, p[1] + (dx / n) * off]
+    },
+  }
+  const shape = paint(
+    guide,
+    {
+      size: weight,
+      breathe: 0.25,
+      wobble: 0,
+      head: weight * 1.2,
+      tail: Math.min(length * 0.2, 60),
+      press: 0.35,
+      lift: 0.3,
+      grain: 0.04,
+      dry: 2,
+      dryReach: 1.4,
+    },
+    rng,
+  )
+  fitInto([shape], box)
+  return toInk(
+    reverse ? mirrored(shape, box.width) : shape,
+    digitsFor(box, options.digits),
+  )
+}
+
+export type SealOptions = Precision & {
+  weight?: number
+  margin?: number
+}
+
+// A seal, the outline of a hanko stamp: four heavier strokes that meet squarely,
+// overlapping a little at the corners, the ink pressed unevenly, and one corner
+// broken where the stamp didn't take
+export function sealPaths(
+  box: Box,
+  seed: string,
+  options: SealOptions = {},
+): Ink[] {
+  const { weight = 2.4, margin = 5 } = options
+  const rng = seeded(seed)
+  const x0 = margin
+  const y0 = margin
+  const x1 = box.width - margin
+  const y1 = box.height - margin
+  const shortest = Math.min(x1 - x0, y1 - y0)
+  // corners: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left
+  const broken = Math.floor(rng() * 4)
+  const reach = (corner: number) =>
+    corner === broken
+      ? -Math.min(shortest * 0.3, between(rng, 5, 9))
+      : weight * between(rng, 0.2, 0.6)
+  const sides: [Vec, Vec, number][] = [
+    [[x0 - reach(0), y0], [x1 + reach(1), y0], x1 - x0],
+    [[x1, y0 - reach(1)], [x1, y1 + reach(2)], y1 - y0],
+    [[x0 - reach(3), y1], [x1 + reach(2), y1], x1 - x0],
+    [[x0, y0 - reach(0)], [x0, y1 + reach(3)], y1 - y0],
+  ]
+  const painted = sides.map(([from, to, length], i) => {
+    const side = seeded(`${seed}:${i}`)
+    return paint(
+      lineGuide(from, to),
+      {
+        size: weight * between(side, 0.9, 1.12),
+        thinning: 0.4,
+        wobble: 0.004,
+        wobbleMax: Math.max(0, Math.min(0.8, margin - weight)),
+        head: weight * 0.5,
+        tail: Math.min(length * 0.08, weight * 2),
+        press: 0.1,
+        lift: 0.08,
+        breathe: 0.16,
+        grain: 0.14,
+        grainCell: Math.max(4, weight * 2.5),
+      },
+      side,
+    )
+  })
+  fitInto(painted, box)
+  return painted.map((shape) => toInk(shape, digitsFor(box, options.digits)))
 }
 
 export type EnsoOptions = Precision & {

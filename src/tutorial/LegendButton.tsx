@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { BrushRule } from '@/components/sumi/BrushRule'
 import { Enso } from '@/components/sumi/Enso'
 import { InkStone } from '@/components/sumi/InkStone'
+import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -47,13 +48,19 @@ export function LegendButton({ onTour }: { onTour: () => void }) {
     >
       <PopoverTrigger asChild>
         <Button
-          variant="secondary"
+          variant="ghost"
           data-tour="legend-button"
           data-testid="legend-open"
           aria-label={t.legend.title}
           // a label of dark ink on the picture, like the stage notices
           className="pointer-events-auto gap-2 px-3.5 text-foreground [&>[data-slot=ink-swatch]]:text-black/75 hover:[&>[data-slot=ink-swatch]]:text-black/90 aria-expanded:[&>[data-slot=ink-swatch]]:text-black/90"
         >
+          <InkSwatch
+            seed="legend-chip"
+            variant="wash"
+            overflowX={2}
+            overflowY={0}
+          />
           <MarksGlyph />
           <span className="max-sm:hidden">{t.legend.button}</span>
         </Button>

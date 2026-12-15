@@ -29,8 +29,8 @@ function TooltipTrigger({
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
 }
 
-// Sumi: a small label of white ink with dark text; no arrow, the swatch floats a few
-// px off its trigger
+// Sumi: a small block of white ink (a wash, not the primary's stroke) with dark
+// text; no arrow, the block floats a few px off its trigger
 function TooltipContent({
   className,
   sideOffset = 6,
@@ -50,6 +50,7 @@ function TooltipContent({
       >
         <InkSwatch
           seed={`tooltip:${textOf(children)}`}
+          variant="wash"
           overflowX={4}
           overflowY={2}
         />

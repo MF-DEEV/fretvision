@@ -1,6 +1,8 @@
 export { BrushFrame, type BrushFrameProps } from './BrushFrame'
+export { BrushLoop, type BrushLoopProps } from './BrushLoop'
 export { BrushCheck, BrushCross, type BrushMarkProps } from './BrushMarks'
 export { BrushRule, type BrushRuleProps } from './BrushRule'
+export { BrushSeal, type BrushSealProps } from './BrushSeal'
 export { DryFrame, type DryFrameProps } from './DryFrame'
 export { Enso, type EnsoProps } from './Enso'
 export { InkStone, type InkStoneProps } from './InkStone'

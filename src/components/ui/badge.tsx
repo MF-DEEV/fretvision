@@ -7,8 +7,9 @@ import { BrushRule } from '@/components/sumi/BrushRule'
 import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { textOf } from '@/components/sumi/utils'
 
-// Sumi: a badge is a small label of ink: grey by default, darker grey for secondary,
-// white for destructive, a brush frame for outline, a wash or an underline on hover
+// Sumi: a badge is a small block of ink (a wash): grey by default, darker grey for
+// secondary, white for destructive; a brush frame for outline, a wash or an underline
+// on hover
 const badgeVariants = cva(
   'group/badge relative isolate inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 rounded-4xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-colors has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive [&>svg]:pointer-events-none [&>svg]:size-3!',
   {
@@ -51,6 +52,7 @@ function Badge({
     ) : (
       <InkSwatch
         seed={seed}
+        variant="wash"
         overflowX={2}
         overflowY={1}
         className={cn(

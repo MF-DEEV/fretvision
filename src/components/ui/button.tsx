@@ -4,7 +4,9 @@ import type { HTMLMotionProps } from 'motion/react'
 import { cn } from 'cn'
 import { Button as ButtonPrimitive } from '@animate-ui/react/primitives/buttons/button'
 import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { BrushLoop } from '@/components/sumi/BrushLoop'
 import { BrushRule } from '@/components/sumi/BrushRule'
+import { BrushSeal } from '@/components/sumi/BrushSeal'
 import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { textOf } from '@/components/sumi/utils'
 
@@ -47,22 +49,53 @@ type Size = NonNullable<VariantProps<typeof buttonVariants>['size']>
 
 const ICON = new Set<Size>(['icon', 'icon-xs', 'icon-sm', 'icon-lg'])
 
-// One gesture per variant: white ink (default), grey ink (secondary), a brush frame
-// (outline, destructive), a wash on hover (ghost, icon buttons), a brush underline
-// on hover (link). Pressing darkens the ink a touch while the button scales to 0.97.
+// One gesture per role, never shared between roles:
+// - default (primary: the view's main forward action): white ink, the dry-tailed
+//   stroke; only this role gets it. inkDir="back" paints it right to left.
+// - secondary (Back, Cancel, alternatives): an open grey loop round the label, its
+//   gap and dry end forward (on the left for inkDir="back"); lighter on hover, with
+//   a faint wash inside.
+// - ghost (Skip, Later, dismiss): nothing at rest, a short tapered underline that
+//   paints in left to right on hover and focus; as an icon button, a stone of wash.
+// - destructive (Remove, Reset): a seal, a heavier square frame like a hanko stamp
+//   outline with one corner broken.
+// - outline (neutral choices): the four-stroke frame.
+// - link: the underline.
+// Pressing darkens the ink a touch while the button scales to 0.97.
 function ButtonInk({
   variant,
   size,
   seed,
+  back,
 }: {
   variant: Variant
   size: Size
   seed: string
+  back: boolean
 }) {
   const icon = ICON.has(size)
   const small = size === 'xs' || size === 'sm' || size === 'icon-xs'
   const overflowX = icon ? 2 : small ? 4 : 6
   const overflowY = icon ? 2 : 3
+  const wash = (
+    <InkSwatch
+      seed={`${seed}:wash`}
+      variant="wash"
+      overflowX={-4}
+      overflowY={-4}
+      className="sumi-wash"
+    />
+  )
+  if (icon && variant !== 'default')
+    // icon buttons of every role: a stone of wash on hover, press and focus
+    return (
+      <InkSwatch
+        seed={`${seed}:wash`}
+        overflowX={overflowX}
+        overflowY={overflowY}
+        className="sumi-wash"
+      />
+    )
   switch (variant) {
     case 'default':
       return (
@@ -70,20 +103,23 @@ function ButtonInk({
           seed={seed}
           overflowX={overflowX}
           overflowY={overflowY}
+          reverse={back}
           className="text-foreground transition-colors duration-(--dur-micro) ease-(--ease-out-ui) group-hover/button:text-[#e6e6e6] group-active/button:text-[#d4d4d4]"
         />
       )
     case 'secondary':
       return (
-        <InkSwatch
-          seed={seed}
-          overflowX={overflowX}
-          overflowY={overflowY}
-          className="text-line-strong transition-colors duration-(--dur-micro) ease-(--ease-out-ui) group-hover/button:text-[#474747] group-active/button:text-[#333333] group-aria-expanded/button:text-[#474747]"
-        />
+        <>
+          <BrushLoop
+            seed={seed}
+            weight={small ? 1.6 : 1.9}
+            reverse={back}
+            className="text-subtle transition-colors duration-(--dur-state) ease-(--ease-out-ui) group-hover/button:text-muted-foreground group-focus-visible/button:text-muted-foreground group-active/button:text-foreground group-aria-expanded/button:text-muted-foreground"
+          />
+          {wash}
+        </>
       )
     case 'outline':
-    case 'destructive':
       return (
         <>
           <BrushFrame
@@ -92,31 +128,39 @@ function ButtonInk({
             inset={1}
             className="text-line-strong transition-colors duration-(--dur-state) ease-(--ease-out-ui) group-hover/button:text-subtle group-focus-visible/button:text-subtle group-aria-expanded/button:text-subtle"
           />
-          <InkSwatch
-            seed={`${seed}:wash`}
-            overflowX={overflowX - 2}
-            overflowY={overflowY - 2}
-            className="sumi-wash"
+          {wash}
+        </>
+      )
+    case 'destructive':
+      return (
+        <>
+          <BrushSeal
+            seed={seed}
+            weight={small ? 1.9 : 2.3}
+            inset={1}
+            className="text-muted-foreground transition-colors duration-(--dur-state) ease-(--ease-out-ui) group-hover/button:text-foreground group-focus-visible/button:text-foreground group-active/button:text-foreground"
           />
+          {wash}
         </>
       )
     case 'link':
+    case 'ghost':
+      // under the label: inset by the button's own padding
       return (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-2 bottom-0.5 h-2 sumi-underline"
+          className={cn(
+            'pointer-events-none absolute bottom-[5px] h-2 sumi-underline',
+            size === 'xs' ? 'inset-x-2' : small ? 'inset-x-3' : 'inset-x-4',
+            size === 'lg' && 'inset-x-5',
+          )}
         >
-          <BrushRule seed={seed} weight={1.5} className="text-current" />
+          <BrushRule
+            seed={seed}
+            weight={variant === 'link' ? 1.4 : 1.7}
+            className="text-current"
+          />
         </span>
-      )
-    default:
-      return (
-        <InkSwatch
-          seed={`${seed}:wash`}
-          overflowX={overflowX}
-          overflowY={overflowY}
-          className="sumi-wash"
-        />
       )
   }
 }
@@ -127,11 +171,14 @@ function Button({
   variant = 'default',
   size = 'default',
   asChild = false,
+  inkDir = 'forward',
   children,
   ...props
 }: HTMLMotionProps<'button'> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    // which way the ink points: a primary's dry tail, a secondary loop's gap
+    inkDir?: 'forward' | 'back'
   }) {
   const v = variant ?? 'default'
   const s = size ?? 'default'
@@ -140,7 +187,14 @@ function Button({
   const label =
     textOf(children as React.ReactNode) ||
     String(attrs['data-testid'] ?? attrs['aria-label'] ?? attrs.title ?? '')
-  const ink = <ButtonInk variant={v} size={s} seed={`button:${v}:${label}`} />
+  const ink = (
+    <ButtonInk
+      variant={v}
+      size={s}
+      seed={`button:${v}:${label}`}
+      back={inkDir === 'back'}
+    />
+  )
   // with asChild the ink goes inside the child element, before its own content
   const content =
     asChild && React.isValidElement(children) ? (
