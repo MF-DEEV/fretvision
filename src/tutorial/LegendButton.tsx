@@ -1,4 +1,6 @@
 import { useId, useRef, useState } from 'react'
+import { BrushRule } from '@/components/sumi/BrushRule'
+import { InkStone } from '@/components/sumi/InkStone'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -6,21 +8,23 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useT } from '../i18n'
+import { HaloEnso } from '../practice/ink'
 import { MarksLegend } from './MarksLegend'
 
-// a dot and a ring: "play now" and "next", the two marks people ask about
+// a stone and an ensō: "play now" and "next", the two marks people ask about
 function MarksGlyph() {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 14"
-      className="h-3.5 w-6 shrink-0"
-      fill="none"
-    >
-      <circle cx="6" cy="7" r="5" fill="currentColor" />
-      <circle cx="18" cy="7" r="4.25" stroke="currentColor" strokeWidth="1.5" />
-      <circle cx="18" cy="7" r="1.25" fill="currentColor" />
-    </svg>
+    <span aria-hidden="true" className="flex h-3.5 shrink-0 items-center gap-1">
+      <InkStone size={13} seed="legend-glyph" />
+      <span className="relative grid size-3.5 place-items-center">
+        <HaloEnso size={14} seed="legend-glyph" weight={1.5} halo={0} />
+        <InkStone
+          size={4}
+          seed="legend-glyph:dot"
+          className="absolute inset-0 m-auto"
+        />
+      </span>
+    </span>
   )
 }
 
@@ -43,11 +47,12 @@ export function LegendButton({ onTour }: { onTour: () => void }) {
     >
       <PopoverTrigger asChild>
         <Button
-          variant="ghost"
+          variant="secondary"
           data-tour="legend-button"
           data-testid="legend-open"
           aria-label={t.legend.title}
-          className="pointer-events-auto gap-2 rounded-xl border border-line-strong bg-black/70 px-3 text-foreground hover:bg-black/85 aria-expanded:bg-black/85"
+          // a label of dark ink on the picture, like the stage notices
+          className="pointer-events-auto gap-2 px-3.5 text-foreground [&>[data-slot=ink-swatch]]:text-black/75 hover:[&>[data-slot=ink-swatch]]:text-black/90 aria-expanded:[&>[data-slot=ink-swatch]]:text-black/90"
         >
           <MarksGlyph />
           <span className="max-sm:hidden">{t.legend.button}</span>
@@ -71,7 +76,12 @@ export function LegendButton({ onTour }: { onTour: () => void }) {
           {t.legend.title}
         </h2>
         <MarksLegend compact />
-        <div className="-mx-4 mt-3 -mb-4 border-t border-line px-2 py-1">
+        <div className="relative -mx-4 mt-3 -mb-4 px-2 py-1">
+          <BrushRule
+            seed="legend-footer"
+            weight={1.5}
+            className="inset-x-4 top-0"
+          />
           <Button
             variant="ghost"
             className="w-full justify-start"

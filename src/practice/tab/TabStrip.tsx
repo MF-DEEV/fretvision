@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { useT } from '../../i18n'
 import type { LoopRange, PracticeClock } from '../../song/clock'
 import type { Song } from '../../song/score'
+import { CursorStroke, Wash } from '../ink'
 import { useMediaQuery } from '../useMediaQuery'
 import type { TabMode, TabView } from './alphaTabView'
 import {
@@ -30,13 +31,23 @@ const reduced = () =>
   typeof matchMedia === 'function' &&
   matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function Rects({ boxes, className }: { boxes: Box[]; className: string }) {
+// A wash of grey ink over bars: the loop range, the bar under the pointer. Painted for
+// each box's own size (one box per line of tab the range touches).
+function Washes({
+  boxes,
+  seed,
+  className,
+}: {
+  boxes: Box[]
+  seed: string
+  className: string
+}) {
   return boxes.map((b, i) => (
-    <div
+    <Wash
       key={i}
-      aria-hidden="true"
-      className={cn('pointer-events-none absolute rounded-md', className)}
-      style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
+      box={b}
+      seed={`${seed}:${i}`}
+      className={cn('pointer-events-none', className)}
     />
   ))
 }
@@ -231,12 +242,17 @@ export const TabStrip = memo(function TabStrip({
           layout && mode === 'horizontal' ? { width: layout.width } : undefined
         }
       >
-        <Rects boxes={hoverBoxes} className="bg-white/[0.04]" />
-        <Rects
+        <Washes
+          boxes={hoverBoxes}
+          seed={`hover:${hover}`}
+          className="text-white/[0.045]"
+        />
+        <Washes
           boxes={loopBoxes}
+          seed={`loop:${shown?.first}`}
           className={cn(
-            'border-x border-white/30 bg-white/[0.09]',
-            selecting && 'bg-white/[0.12]',
+            'transition-colors duration-(--dur-state)',
+            selecting ? 'text-white/[0.13]' : 'text-white/[0.1]',
           )}
         />
         <div
@@ -244,11 +260,13 @@ export const TabStrip = memo(function TabStrip({
           data-testid="tab-cursor"
           aria-hidden="true"
           className={cn(
-            'pointer-events-none absolute top-0 left-0 w-0.5 -translate-x-px rounded-full bg-white will-change-transform',
-            'shadow-[0_0_0_1px_rgba(0,0,0,0.6)] transition-opacity duration-(--dur-state)',
+            'pointer-events-none absolute top-0 left-0 w-0.5 -translate-x-px text-white will-change-transform',
+            'transition-opacity duration-(--dur-state)',
             layout ? 'opacity-100' : 'opacity-0',
           )}
-        />
+        >
+          <CursorStroke />
+        </div>
         <div
           ref={hostRef}
           data-testid="tab"

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { AnimateIcon } from '@animate-ui/react/icons'
 import { Cancel01 } from '@/components/animate-ui/icons/hugeicons/cancel-01'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
 import { Button } from '@/components/ui/button'
 import { useT } from '../i18n'
 
@@ -44,8 +45,9 @@ export function FirstBeatCoach({
         transition: { duration: reduce ? 0.12 : 0.26, ease: EASE },
       }}
       exit={{ opacity: 0, transition: { duration: reduce ? 0.12 : 0.18 } }}
-      className="pointer-events-auto absolute top-18 right-4 left-4 z-10 flex flex-col gap-2 rounded-xl border border-line-strong bg-black/85 p-4 pr-12 text-sm text-foreground sm:left-auto sm:w-[22rem]"
+      className="pointer-events-auto absolute top-18 right-4 left-4 z-10 isolate flex flex-col gap-2 rounded-sm bg-black/85 p-4 pr-12 text-sm text-foreground sm:left-auto sm:w-[22rem]"
     >
+      <BrushFrame seed="first-beat" weight={1.6} className="text-line-strong" />
       <h2 className="m-0 label-mono">{t.coach.title}</h2>
       <p className="m-0 text-pretty" role="status">
         {phase === 'waiting' ? t.coach.waiting(text) : t.coach.done}
