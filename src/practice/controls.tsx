@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react'
 import { AnimateIcon } from '@animate-ui/react/icons'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { BrushRule } from '@/components/sumi/BrushRule'
+import { Enso } from '@/components/sumi/Enso'
+import { InkStone } from '@/components/sumi/InkStone'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Toggle } from '@/components/ui/toggle'
@@ -63,18 +67,25 @@ export function ActionButton({
   )
 }
 
-// On/off as shape, never colour: a ring that fills
-export function StateDot({ on }: { on: boolean }) {
+// On/off as shape, never colour: an open ensō, or a stone of ink when on
+export function StateDot({ on, seed = '' }: { on: boolean; seed?: string }) {
   return (
     <span
       aria-hidden="true"
-      className="relative grid size-2.5 shrink-0 place-items-center rounded-full border border-current"
+      data-on={on}
+      className="relative grid size-2.5 shrink-0 place-items-center"
     >
-      <span
-        className={cn(
-          'size-1.5 rounded-full bg-current transition-[scale,opacity] duration-(--dur-state) ease-(--ease-out-ui)',
-          on ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
-        )}
+      <Enso
+        size={12}
+        weight={1.5}
+        sweep={0.95}
+        seed={`dot:${seed}`}
+        className="absolute inset-0 m-auto transition-opacity duration-(--dur-state) ease-(--ease-out-ui) in-data-[on=true]:opacity-0"
+      />
+      <InkStone
+        size={10}
+        seed={`dot:${seed}`}
+        className="absolute inset-0 m-auto scale-50 opacity-0 transition-[scale,opacity] duration-(--dur-state) ease-(--ease-out-ui) in-data-[on=true]:scale-100 in-data-[on=true]:opacity-100"
       />
     </span>
   )
@@ -122,7 +133,7 @@ export function StateToggle({
           >
             {icon}
             <span className={labelClassName}>{label}</span>
-            <StateDot on={pressed} />
+            <StateDot on={pressed} seed={label} />
           </Toggle>
         </AnimateIcon>
       </TooltipTrigger>
@@ -158,7 +169,8 @@ export function Stat({
   )
 }
 
-// Related toggles in one frame with hairline dividers, instead of a border each
+// Related toggles in one quiet brush frame with short strokes between them, instead
+// of a border each. The frame sits a few px outside, so a pressed toggle's ink stays in.
 export function ControlGroup({
   label,
   children,
@@ -175,21 +187,33 @@ export function ControlGroup({
       role="group"
       aria-label={label}
       data-tour={tour}
-      className={cn(
-        'flex items-center rounded-xl border border-line bg-black/25',
-        className,
-      )}
+      className={cn('relative isolate flex items-center rounded-xl', className)}
     >
+      <BrushFrame seed={`group:${label}`} weight={1.4} inset={-3} />
       {children}
     </div>
   )
 }
 
-export function Divider({ className }: { className?: string }) {
+// A short upright stroke between controls
+export function Divider({
+  className,
+  seed = 'divider',
+}: {
+  className?: string
+  seed?: string
+}) {
   return (
     <span
       aria-hidden="true"
-      className={cn('h-5 w-px shrink-0 bg-line', className)}
-    />
+      className={cn('relative h-5 w-px shrink-0 md:mx-0.5', className)}
+    >
+      <BrushRule
+        seed={seed}
+        orientation="vertical"
+        weight={1.4}
+        className="text-line-strong"
+      />
+    </span>
   )
 }

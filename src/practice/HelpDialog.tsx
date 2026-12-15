@@ -1,4 +1,6 @@
 import { Tabs } from 'radix-ui'
+import { BrushRule } from '@/components/sumi/BrushRule'
+import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -14,8 +16,31 @@ import { shortcuts } from './shortcuts'
 
 export type HelpTab = 'marks' | 'keys'
 
+// the open tab sits on grey ink that wipes in (its data-state="active" drives
+// .sumi-select), the other gets the wash on hover
 const TAB =
-  'flex h-11 flex-1 items-center justify-center rounded-[10px] text-sm text-muted-foreground transition-colors duration-(--dur-state) ease-(--ease-out-ui) hover:text-foreground data-[state=active]:bg-raised data-[state=active]:text-foreground'
+  'relative isolate flex h-11 flex-1 cursor-pointer items-center justify-center rounded-[10px] text-sm text-muted-foreground transition-colors duration-(--dur-state) ease-(--ease-out-ui) hover:text-foreground data-[state=active]:text-foreground'
+
+function TabInk({ seed }: { seed: string }) {
+  return (
+    <>
+      <InkSwatch
+        seed={seed}
+        variant="wash"
+        overflowX={2}
+        overflowY={0}
+        className="sumi-wash"
+      />
+      <InkSwatch
+        seed={seed}
+        variant="wash"
+        overflowX={2}
+        overflowY={0}
+        className="sumi-select text-line-strong"
+      />
+    </>
+  )
+}
 
 // Help on the practice screen: what the marks on the neck mean, the keys, and the tour
 export function HelpDialog({
@@ -51,18 +76,17 @@ export function HelpDialog({
           onValueChange={(v) => onTab(v === 'keys' ? 'keys' : 'marks')}
           className="flex flex-col gap-4"
         >
-          <Tabs.List
-            aria-label={t.help.title}
-            className="flex gap-1 rounded-xl border border-line bg-black/25 p-1"
-          >
+          <Tabs.List aria-label={t.help.title} className="flex gap-3">
             <Tabs.Trigger
               value="marks"
               className={TAB}
               data-testid="help-marks"
             >
+              <TabInk seed="help:marks" />
               {t.help.marks}
             </Tabs.Trigger>
             <Tabs.Trigger value="keys" className={TAB} data-testid="help-keys">
+              <TabInk seed="help:keys" />
               {t.help.keys}
             </Tabs.Trigger>
           </Tabs.List>
@@ -95,8 +119,17 @@ export function HelpDialog({
             </dl>
           </Tabs.Content>
         </Tabs.Root>
-        <div className="-mx-4 -mb-4 flex justify-end border-t border-line p-4">
-          <Button variant="outline" data-testid="tour-restart" onClick={onTour}>
+        <div className="relative -mx-4 -mb-4 flex justify-end p-4">
+          <BrushRule
+            seed="help-footer"
+            weight={1.5}
+            className="inset-x-4 top-0"
+          />
+          <Button
+            variant="secondary"
+            data-testid="tour-restart"
+            onClick={onTour}
+          >
             {t.help.tour}
           </Button>
         </div>

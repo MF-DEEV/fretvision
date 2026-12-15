@@ -4,6 +4,10 @@ import { cn } from 'cn'
 import { Slot } from 'radix-ui'
 
 import * as SidebarPrimitive from '@animate-ui/react/primitives/sidebar'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { BrushRule } from '@/components/sumi/BrushRule'
+import { InkSwatch } from '@/components/sumi/InkSwatch'
+import { textOf } from '@/components/sumi/utils'
 import { Button } from '@/components/ui/button'
 import { useT } from '@/i18n'
 import { Input } from '@/components/ui/input'
@@ -141,7 +145,7 @@ function Sidebar({
           // Adjust the padding for floating and inset variants.
           variant === 'floating' || variant === 'inset'
             ? 'p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]'
-            : 'group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l',
+            : 'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
           className,
         )}
         {...props}
@@ -153,6 +157,17 @@ function Sidebar({
         >
           {children}
         </SidebarPrimitive.Highlight>
+        {variant === 'sidebar' && (
+          <BrushRule
+            seed={`sidebar:${side}`}
+            orientation="vertical"
+            weight={2}
+            className={cn(
+              'text-line',
+              side === 'left' ? 'left-auto right-0 translate-x-1/2' : 'left-0',
+            )}
+          />
+        )}
       </SidebarPrimitive.Container>
     </div>
   )
@@ -268,7 +283,7 @@ function SidebarSeparator({
     <Separator
       data-slot="sidebar-separator"
       data-sidebar="separator"
-      className={cn('mx-2 w-auto bg-sidebar-border', className)}
+      className={cn('mx-2 w-auto text-line', className)}
       {...props}
     />
   )
@@ -375,14 +390,49 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>) {
   )
 }
 
+// Sumi: the active item gets a short upright brush mark at its left edge (painted top
+// to bottom) and white text; any item gets a soft wash block on hover. Both are
+// painted inside the button, which clips its overflow.
+// The ink comes last, in a display: contents wrapper that is not a span: Animate UI's
+// collapse fades every child after the leading icon as a label, and fading a box-less
+// wrapper changes nothing, while the label stays the last span for truncation.
+function MenuInk({ seed, frame }: { seed: string; frame?: boolean }) {
+  return (
+    <i aria-hidden="true" data-slot="sumi-ink" className="contents">
+      {frame && (
+        <BrushFrame
+          seed={seed}
+          weight={1.4}
+          inset={2}
+          className="text-line-strong"
+        />
+      )}
+      <InkSwatch
+        seed={seed}
+        variant="wash"
+        overflowX={0}
+        overflowY={0}
+        className="sumi-wash"
+      />
+      <span className="sumi-mark pointer-events-none absolute top-1/2 left-0 h-[58%] w-1.5 -translate-y-1/2">
+        <BrushRule
+          seed={`${seed}:mark`}
+          orientation="vertical"
+          weight={2.6}
+          className="text-foreground"
+        />
+      </span>
+    </i>
+  )
+}
+
 const sidebarMenuButtonVariants = cva(
-  'peer/menu-button group/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding,scale] group-has-data-[sidebar=menu-action]/menu-item:pr-8 active:scale-[0.97] text-sidebar-foreground/70 group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:p-3! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-5 [&_svg]:shrink-0 [&>span:last-child]:truncate',
+  'peer/menu-button group/menu-button relative isolate flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding,scale,color] group-has-data-[sidebar=menu-action]/menu-item:pr-8 active:scale-[0.97] text-sidebar-foreground/70 group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:p-3! hover:text-sidebar-accent-foreground active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:text-sidebar-accent-foreground data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-5 [&_svg]:shrink-0 [&>span:last-of-type]:truncate',
   {
     variants: {
       variant: {
-        default: 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-        outline:
-          'bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_var(--sidebar-accent)]',
+        default: 'hover:text-sidebar-accent-foreground',
+        outline: 'hover:text-sidebar-accent-foreground',
       },
       size: {
         default: 'h-11 text-sm',
@@ -412,6 +462,8 @@ function SidebarMenuButton({
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const Comp = asChild ? Slot.Root : 'button'
   const { isMobile, state } = useSidebar()
+  const { children, ...rest } = props
+  const seed = `sidebar-item:${textOf(children)}`
 
   const button = (
     <Comp
@@ -420,8 +472,11 @@ function SidebarMenuButton({
       data-size={size}
       data-active={isActive}
       className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
-      {...props}
-    />
+      {...rest}
+    >
+      {asChild ? <Slot.Slottable>{children}</Slot.Slottable> : children}
+      <MenuInk seed={seed} frame={variant === 'outline'} />
+    </Comp>
   )
 
   if (!tooltip) {
@@ -568,6 +623,7 @@ function SidebarMenuSubButton({
   isActive?: boolean
 }) {
   const Comp = asChild ? Slot.Root : 'a'
+  const { children, ...rest } = props
 
   return (
     <Comp
@@ -576,11 +632,14 @@ function SidebarMenuSubButton({
       data-size={size}
       data-active={isActive}
       className={cn(
-        'flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-sm data-[size=sm]:text-xs data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground',
+        'relative isolate flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden hover:text-sidebar-accent-foreground active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-sm data-[size=sm]:text-xs data-active:text-sidebar-accent-foreground [&>span:last-of-type]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground',
         className,
       )}
-      {...props}
-    />
+      {...rest}
+    >
+      {asChild ? <Slot.Slottable>{children}</Slot.Slottable> : children}
+      <MenuInk seed={`sidebar-sub:${textOf(children)}`} />
+    </Comp>
   )
 }
 

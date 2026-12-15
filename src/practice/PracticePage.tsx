@@ -30,7 +30,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { cn } from '@/lib/utils'
+import { BrushRule } from '@/components/sumi/BrushRule'
+import { Enso } from '@/components/sumi/Enso'
+import { InkStone } from '@/components/sumi/InkStone'
 import {
   Sheet,
   SheetContent,
@@ -84,6 +86,7 @@ import { StageNotices } from './StageNotices'
 import { TabStrip } from './tab/TabStrip'
 import { Transport } from './Transport'
 import { useFullscreen } from './useFullscreen'
+import { ProgressRule } from './ink'
 import { mergeChecks, type SoundMarks, soundChecks } from './noteMarks'
 import { type Calibrating, TuningControl } from './TuningControl'
 import { TuningCalibration } from './tuningSetting'
@@ -163,7 +166,8 @@ function soundText(s: NoteCheckStatus, t: Messages): string {
 const pad = (n: number, of: number) =>
   String(n).padStart(String(of).length, '0')
 
-// the neck state as a mark: a ring while searching, half while unsure, a dot when held
+// the neck state as a mark: an open ensō while searching, a small stone in it while
+// unsure, a full stone when held
 function PhaseGlyph({
   phase,
 }: {
@@ -173,17 +177,19 @@ function PhaseGlyph({
     <span
       aria-hidden="true"
       data-phase={phase ?? 'off'}
-      className="relative grid size-2.5 shrink-0 place-items-center overflow-hidden rounded-full border border-current text-foreground data-[phase=off]:text-subtle"
+      className="group/phase relative grid size-2.5 shrink-0 place-items-center text-foreground data-[phase=off]:text-subtle"
     >
-      <span
-        className={cn(
-          'absolute inset-0 origin-left bg-current transition-transform duration-(--dur-state) ease-(--ease-out-ui)',
-          phase === 'locked'
-            ? 'scale-x-100'
-            : phase === 'unsure'
-              ? 'scale-x-50'
-              : 'scale-x-0',
-        )}
+      <Enso
+        size={12}
+        weight={1.5}
+        sweep={0.95}
+        seed="phase"
+        className="absolute inset-0 m-auto transition-opacity duration-(--dur-state) ease-(--ease-out-ui) group-data-[phase=locked]/phase:opacity-0"
+      />
+      <InkStone
+        size={10}
+        seed="phase"
+        className="absolute inset-0 m-auto scale-0 opacity-0 transition-[scale,opacity] duration-(--dur-state) ease-(--ease-out-ui) group-data-[phase=locked]/phase:scale-100 group-data-[phase=locked]/phase:opacity-100 group-data-[phase=unsure]/phase:scale-45 group-data-[phase=unsure]/phase:opacity-100"
       />
     </span>
   )
@@ -843,8 +849,15 @@ export default function PracticePage() {
               initial={{ opacity: 0, x: 24 }}
               animate={{ opacity: 1, x: 0, transition: PANEL_IN }}
               exit={{ opacity: 0, x: 24, transition: PANEL_OUT }}
-              className="flex w-72 shrink-0 flex-col border-l bg-surface"
+              className="relative flex w-72 shrink-0 flex-col bg-surface"
             >
+              <BrushRule
+                seed="practice:panel"
+                orientation="vertical"
+                weight={2}
+                drawIn
+                className="left-0 translate-x-0 text-line"
+              />
               {panel}
             </motion.aside>
           )}
@@ -855,9 +868,16 @@ export default function PracticePage() {
         aria-label={t.practice.tabStrip}
         id={tabStripId}
         data-slot="tab-strip"
-        className="shrink-0 border-t bg-surface"
+        className="relative shrink-0 bg-surface"
       >
-        <div className="relative flex min-h-9 flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-3 py-1.5 md:px-4">
+        <BrushRule
+          seed="practice:strip"
+          weight={2}
+          drawIn
+          delay={60}
+          className="top-0 text-line"
+        />
+        <div className="relative flex min-h-9 flex-wrap items-center gap-x-5 gap-y-1 px-3 py-1.5 md:px-4">
           <span className="sr-only" data-testid="position">
             {song
               ? t.practice.position(
@@ -885,17 +905,25 @@ export default function PracticePage() {
               }
             />
           </dl>
-          {song && (
+          {song ? (
+            <ProgressRule
+              seed="practice:stats"
+              testId="song-progress"
+              value={
+                song.beats.length > 1 ? view.beat / (song.beats.length - 1) : 1
+              }
+              className="inset-x-0 bottom-0 h-0"
+              inkClassName="text-foreground/60"
+            />
+          ) : (
             <span
               aria-hidden="true"
-              className="absolute inset-x-0 -bottom-px h-px overflow-hidden"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-0"
             >
-              <span
-                data-testid="song-progress"
-                className="block h-full origin-left bg-foreground/60 transition-transform duration-(--dur-state) ease-(--ease-out-ui)"
-                style={{
-                  transform: `scaleX(${song.beats.length > 1 ? view.beat / (song.beats.length - 1) : 1})`,
-                }}
+              <BrushRule
+                seed="practice:stats"
+                weight={1.5}
+                className="text-line"
               />
             </span>
           )}
@@ -1000,7 +1028,12 @@ export default function PracticePage() {
       {!wide && (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetContent side="right" className="gap-0">
-            <SheetHeader className="border-b">
+            <SheetHeader className="relative">
+              <BrushRule
+                seed="practice:sheet"
+                weight={1.6}
+                className="inset-x-4 top-auto bottom-0 translate-y-1/2 text-line"
+              />
               <SheetTitle>{t.practice.sheetTitle}</SheetTitle>
               <SheetDescription className="sr-only">
                 {t.practice.sheetDescription}
@@ -1091,7 +1124,13 @@ const PracticeHeader = memo(function PracticeHeader({
 }) {
   const t = useT()
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-2 py-2 md:flex-nowrap md:px-4">
+    <header className="relative z-10 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 md:flex-nowrap md:px-4">
+      <BrushRule
+        seed="practice:header"
+        weight={2}
+        drawIn
+        className="top-auto bottom-0 translate-y-1/2 text-line"
+      />
       <ActionButton label={t.practice.back} onClick={onBack}>
         <ArrowLeft01 size={22} />
       </ActionButton>
@@ -1099,7 +1138,7 @@ const PracticeHeader = memo(function PracticeHeader({
         name={sharedTitleName(songId)}
         className="min-w-0 flex-1 basis-40"
       >
-        <h1 className="truncate text-row leading-tight font-semibold tracking-[-0.01em]">
+        <h1 className="truncate font-display text-[1.0625rem] leading-tight font-semibold tracking-[0.015em]">
           {name}
         </h1>
         <p className="mt-0.5 flex min-w-0 items-baseline gap-1.5 truncate text-meta text-muted-foreground">
@@ -1112,7 +1151,7 @@ const PracticeHeader = memo(function PracticeHeader({
         </p>
       </PageTransitionShared>
 
-      <div className="flex w-full items-center gap-2 md:w-auto">
+      <div className="flex w-full items-center gap-2 md:w-auto md:gap-3">
         <Select
           value={activeId ?? ''}
           onValueChange={selectCamera}
@@ -1152,7 +1191,7 @@ const PracticeHeader = memo(function PracticeHeader({
             onPressedChange={setMirror}
             icon={<ChevronLeftRight size={18} />}
           />
-          <Divider />
+          <Divider seed="view:a" />
           <StateToggle
             grouped
             label={t.practice.neck}
@@ -1161,7 +1200,7 @@ const PracticeHeader = memo(function PracticeHeader({
             onPressedChange={setNeck}
             icon={<Target01 size={18} />}
           />
-          <Divider />
+          <Divider seed="view:b" />
           <StateToggle
             grouped
             label={t.practice.mic}
@@ -1176,12 +1215,23 @@ const PracticeHeader = memo(function PracticeHeader({
             aria-label={t.common.micLevel}
             aria-valuemin={0}
             aria-valuemax={1}
-            className="mr-3 ml-0.5 block h-1 w-6 shrink-0 overflow-hidden rounded-full bg-line-strong sm:w-8 lg:w-10"
+            className="relative mr-3 ml-0.5 block h-2 w-6 shrink-0 sm:w-8 lg:w-10"
           >
+            <BrushRule
+              seed="mic-level"
+              weight={2.5}
+              className="text-line-strong"
+            />
             <span
               ref={meterRef}
-              className="block h-full origin-left scale-x-0 bg-foreground"
-            />
+              className="absolute inset-0 block origin-left [transform:scaleX(0)]"
+            >
+              <BrushRule
+                seed="mic-level"
+                weight={2.5}
+                className="text-foreground"
+              />
+            </span>
           </span>
         </ControlGroup>
         {children}

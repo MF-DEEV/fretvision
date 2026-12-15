@@ -1,9 +1,11 @@
+import { InkStone } from '@/components/sumi/InkStone'
 import { cn } from '@/lib/utils'
 import { useT } from '../i18n'
 import { percent } from './format'
 import { useProgress } from './progress'
 
-// Three segments for the best accuracy, monochrome: 18% one, 62% two, 96% all three
+// Three ink stones for the best accuracy, white ink for each third reached: 18% one,
+// 62% two, 96% all three (the exact number always sits next to them)
 export function AccuracyMeter({
   value,
   className,
@@ -13,13 +15,15 @@ export function AccuracyMeter({
 }) {
   const filled = Math.min(3, Math.max(0, Math.round(value * 3)))
   return (
-    <span aria-hidden="true" className={cn('flex gap-0.5', className)}>
+    <span aria-hidden="true" className={cn('flex gap-[3px]', className)}>
       {[0, 1, 2].map((i) => (
-        <span
+        <InkStone
           key={i}
+          size={8}
+          seed={`accuracy:${i}`}
           className={cn(
-            'h-2 w-1.5 rounded-[2px] transition-colors duration-(--dur-state)',
-            i < filled ? 'bg-foreground' : 'bg-line-strong',
+            'transition-colors duration-(--dur-state)',
+            i < filled ? 'text-foreground' : 'text-line-strong',
           )}
         />
       ))}

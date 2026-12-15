@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { AnimateIcon } from '@animate-ui/react/icons'
 import { ShimmeringText } from '@animate-ui/react/primitives/texts/shimmering'
 import { SlidersHorizontal } from '@/components/animate-ui/icons/hugeicons/sliders-horizontal'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { BrushRule } from '@/components/sumi/BrushRule'
 import { Button } from '@/components/ui/button'
 import {
   Popover,
@@ -43,7 +45,13 @@ export function TuningPanel({
   const shown = calibrating?.preview ?? tuning
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5 rounded-lg border border-line px-3 py-2">
+      <div className="relative isolate flex flex-col gap-0.5 rounded-sm px-3 py-2">
+        <BrushFrame
+          seed="tuning-summary"
+          weight={1.4}
+          inset={1}
+          className="text-line"
+        />
         <span data-testid="tuning-summary">{tuningSummary(shown, t)}</span>
         <span className="font-mono text-xs text-muted-foreground">
           {stringNames(shown)}
@@ -60,17 +68,23 @@ export function TuningPanel({
           >
             <p className="m-0 text-sm">{t.tuning.calibrateHint}</p>
             <div className="flex items-center gap-3">
-              <div className="flex gap-1" aria-hidden="true">
+              <div className="flex gap-1.5" aria-hidden="true">
                 {Array.from({ length: 6 }, (_, i) => (
                   <span
                     key={i}
                     className={cn(
-                      'h-1.5 w-5 rounded-full transition-colors duration-(--dur-state)',
+                      'relative h-2 w-5 transition-colors duration-(--dur-state)',
                       i < calibrating.strings
-                        ? 'bg-foreground'
-                        : 'bg-line-strong',
+                        ? 'text-foreground'
+                        : 'text-line-strong',
                     )}
-                  />
+                  >
+                    <BrushRule
+                      seed={`tuning-string:${i}`}
+                      weight={3}
+                      className="text-current"
+                    />
+                  </span>
                 ))}
               </div>
               <span
@@ -90,7 +104,7 @@ export function TuningPanel({
               )}
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={onCancel}>
+              <Button variant="secondary" size="sm" onClick={onCancel}>
                 {t.common.cancel}
               </Button>
               <Button
@@ -110,9 +124,10 @@ export function TuningPanel({
             exit={{ opacity: 0, transition: { duration: 0.12 } }}
             className="flex justify-end gap-2"
           >
+            {/* back to standard tuning throws the calibration away: a seal */}
             {!isStandard(tuning) && (
               <Button
-                variant="ghost"
+                variant="destructive"
                 size="sm"
                 onClick={onStandard}
                 data-testid="tuning-standard"
@@ -158,8 +173,10 @@ export const TuningControl = memo(function TuningControl({
       </AnimateIcon>
       <PopoverContent align="end" className="flex flex-col gap-3">
         <div>
-          <h2 className="m-0 text-sm font-medium">{t.tuning.title}</h2>
-          <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+          <h2 className="m-0 font-display text-base leading-tight font-semibold tracking-[0.015em]">
+            {t.tuning.title}
+          </h2>
+          <p className="m-0 mt-1 text-xs text-muted-foreground">
             {t.tuning.intro}
           </p>
         </div>

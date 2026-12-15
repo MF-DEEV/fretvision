@@ -10,6 +10,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
+import { BrushRule } from '@/components/sumi/BrushRule'
 import { Kbd } from '@/components/ui/kbd'
 import { useT } from '../i18n'
 import { SongFingerprint } from '../library/SongFingerprint'
@@ -112,7 +113,12 @@ export function SongPalette({ children }: { children: ReactNode }) {
               </CommandGroup>
             )}
           </CommandList>
-          <footer className="flex items-center gap-4 border-t border-line px-4 py-2.5 text-xs text-subtle">
+          <footer className="relative flex items-center gap-4 px-4 py-3 text-xs text-subtle">
+            <BrushRule
+              seed="palette-footer"
+              weight={1.5}
+              className="inset-x-3 top-0 text-line"
+            />
             <span className="flex items-center gap-1.5">
               <Kbd className="font-mono">↑</Kbd>
               <Kbd className="font-mono">↓</Kbd>

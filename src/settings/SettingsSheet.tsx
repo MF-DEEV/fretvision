@@ -5,6 +5,8 @@ import { ShimmeringText } from '@animate-ui/react/primitives/texts/shimmering'
 import { SlidingNumber } from '@animate-ui/react/primitives/texts/sliding-number'
 import { Refresh } from '@/components/animate-ui/icons/hugeicons/refresh'
 import { Camera } from '@/components/animate-ui/icons/hugeicons/camera'
+import { BrushRule } from '@/components/sumi/BrushRule'
+import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import {
@@ -24,6 +26,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
+import { useFirstView } from '../app/firstView'
 import type { FingerCheckState } from '../hand/useFingerCheck'
 import { type Messages, setLang, useLang, useT } from '../i18n'
 import { LANG_NAMES, LANGS } from '../i18n/lang'
@@ -50,9 +53,8 @@ export type CameraControl = {
 
 export type ModelInfo = { detection: DetectionState; hand: FingerCheckState }
 
-const SECTION =
-  'flex flex-col gap-2 border-b border-line px-4 py-5 last:border-b-0'
-const HEADING = 'm-0 label-mono'
+const SECTION = 'relative flex flex-col gap-2.5 px-6 py-6'
+const HEADING = 'm-0 pb-0.5 label-mono'
 
 const OVERLAY_ROWS: (keyof OverlaySettings)[] = [
   'fingerNumbers',
@@ -86,9 +88,10 @@ export function SettingsSheet({
         className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
         data-testid="settings"
       >
-        <SheetHeader className="border-b border-line">
-          <SheetTitle>{t.settings.title}</SheetTitle>
+        <SheetHeader className="relative gap-1 px-6 pt-6 pb-5">
+          <SheetTitle className="text-xl">{t.settings.title}</SheetTitle>
           <SheetDescription>{t.settings.description}</SheetDescription>
+          <SectionRule seed="settings-header" index={0} />
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <LanguageSection />
@@ -103,6 +106,7 @@ export function SettingsSheet({
               {t.settings.tuningIntro}
             </p>
             {tuning ? <TuningPanel {...tuning} /> : <OwnTuning />}
+            <SectionRule seed="settings-tuning" index={5} />
           </section>
           <ModelSection model={model} />
           <ShortcutsSection />
@@ -113,7 +117,7 @@ export function SettingsSheet({
             </p>
             <AnimateIcon animateOnHover asChild>
               <Button
-                variant="outline"
+                variant="secondary"
                 className="self-start"
                 data-testid="rerun-wizard"
                 onClick={() => {
@@ -132,12 +136,26 @@ export function SettingsSheet({
   )
 }
 
+// The stroke under a group of settings that parts it from the next one (none under
+// the last). They paint themselves in, top to bottom, the first time the sheet opens.
+function SectionRule({ seed, index }: { seed: string; index: number }) {
+  const first = useFirstView(`settings-rule:${seed}`)
+  return (
+    <BrushRule
+      seed={seed}
+      weight={1.5}
+      drawIn={first}
+      delay={160 + index * 70}
+      className="inset-x-6 top-auto bottom-0 translate-y-1/2 text-line"
+    />
+  )
+}
+
 // Polski or English; each name is written in its own language. Until one is picked
 // the browser's language decides, and that one shows as selected.
 function LanguageSection() {
   const t = useT()
   const lang = useLang()
-  const index = LANGS.indexOf(lang)
   return (
     <section className={SECTION} aria-labelledby="settings-language">
       <h3 id="settings-language" className={HEADING}>
@@ -150,22 +168,17 @@ function LanguageSection() {
           if (v === 'pl' || v === 'en') setLang(v)
         }}
         aria-labelledby="settings-language"
-        spacing={0}
-        className="relative grid w-full grid-cols-2 rounded-lg border border-line p-1"
+        spacing={2}
+        className={CHOICE}
         data-testid="language"
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-md bg-raised transition-transform duration-(--dur-state) ease-(--ease-out-ui)"
-          style={{ transform: `translateX(${index * 100}%)` }}
-        />
         {LANGS.map((l) => (
           <ToggleGroupItem
             key={l}
             value={l}
             lang={l}
             data-testid={`language-${l}`}
-            className="relative h-11 rounded-md bg-transparent text-muted-foreground transition-[color,scale] hover:bg-transparent hover:text-foreground active:scale-[0.97] aria-checked:bg-transparent aria-checked:text-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
+            className={CHOICE_ITEM}
           >
             {LANG_NAMES[l]}
           </ToggleGroupItem>
@@ -174,6 +187,7 @@ function LanguageSection() {
       <p className="m-0 text-xs text-muted-foreground">
         {t.settings.languageHint}
       </p>
+      <SectionRule seed="settings-language" index={1} />
     </section>
   )
 }
@@ -196,8 +210,15 @@ function SwitchRow({
   return (
     <label
       htmlFor={id}
-      className="-mx-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 transition-colors duration-(--dur-micro) select-none hover:bg-raised active:bg-raised"
+      className="relative isolate -mx-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 select-none"
     >
+      <InkSwatch
+        seed={`switch-row:${testId ?? label}`}
+        variant="wash"
+        overflowX={4}
+        overflowY={0}
+        className="sumi-wash"
+      />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm text-foreground">{label}</span>
         {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
@@ -264,6 +285,7 @@ function CameraSection({
         onChange={(on) => updateSettings({ mirror: on })}
         testId="settings-mirror"
       />
+      <SectionRule seed="settings-camera" index={2} />
     </section>
   )
 }
@@ -286,16 +308,22 @@ function OverlaySection() {
           testId={`overlay-${key}`}
         />
       ))}
+      <SectionRule seed="settings-overlay" index={3} />
     </section>
   )
 }
 
 const HANDS: Handedness[] = ['right', 'left']
 
+// a choice of two: the picked one sits on grey ink that wipes in, the other gets the
+// ink wash on hover (the ink comes from the toggle group itself)
+const CHOICE = 'grid w-full grid-cols-2'
+const CHOICE_ITEM =
+  'h-11 text-muted-foreground transition-[color,scale] hover:text-foreground active:scale-[0.97] aria-checked:text-foreground data-[state=on]:text-foreground'
+
 export function HandChoice({ className }: { className?: string }) {
   const { handedness } = useSettings()
   const t = useT()
-  const index = HANDS.indexOf(handedness)
   return (
     <ToggleGroup
       type="single"
@@ -304,24 +332,12 @@ export function HandChoice({ className }: { className?: string }) {
         v && updateSettings({ handedness: v as Handedness })
       }
       aria-label={t.settings.guitar}
-      spacing={0}
-      className={cn(
-        'relative grid w-full grid-cols-2 rounded-lg border border-line p-1',
-        className,
-      )}
+      spacing={2}
+      className={cn(CHOICE, className)}
       data-testid="handedness"
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-md bg-raised transition-transform duration-(--dur-state) ease-(--ease-out-ui)"
-        style={{ transform: `translateX(${index * 100}%)` }}
-      />
       {HANDS.map((h) => (
-        <ToggleGroupItem
-          key={h}
-          value={h}
-          className="relative h-11 rounded-md bg-transparent text-muted-foreground transition-[color,scale] hover:bg-transparent hover:text-foreground active:scale-[0.97] aria-checked:bg-transparent aria-checked:text-foreground data-[state=on]:bg-transparent data-[state=on]:text-foreground"
-        >
+        <ToggleGroupItem key={h} value={h} className={CHOICE_ITEM}>
           {t.settings[h]}
         </ToggleGroupItem>
       ))}
@@ -341,6 +357,7 @@ function HandSection() {
       <p className="m-0 text-xs text-muted-foreground" aria-live="polite">
         {handedness === 'left' ? t.settings.leftHint : t.settings.rightHint}
       </p>
+      <SectionRule seed="settings-hand" index={4} />
     </section>
   )
 }
@@ -367,20 +384,27 @@ function OwnTuning() {
         onCancel={cal.cancel}
         onStandard={cal.standard}
       />
+      {/* a grey brush stroke, and the same stroke in white ink over it as far as the
+          level reaches: the hook writes transform: scaleX(level) inline, so the start
+          value is a transform too (Tailwind's scale-x-0 sets the separate `scale`
+          property, which would multiply the level by zero forever) */}
       <span
         role="meter"
         aria-label={t.common.micLevel}
         aria-valuemin={0}
         aria-valuemax={1}
         className={cn(
-          'block h-1.5 overflow-hidden rounded-full bg-line-strong transition-opacity duration-(--dur-state)',
+          'relative block h-3 transition-opacity duration-(--dur-state)',
           stream ? 'opacity-100' : 'opacity-0',
         )}
       >
+        <BrushRule seed="mic-level" weight={3} />
         <span
           ref={meterRef}
-          className="block h-full origin-left scale-x-0 bg-foreground"
-        />
+          className="absolute inset-0 block origin-left [transform:scaleX(0)]"
+        >
+          <BrushRule seed="mic-level" weight={3} className="text-foreground" />
+        </span>
       </span>
       {mic.state.status === 'error' && (
         <p className="m-0 text-sm" role="alert">
@@ -493,6 +517,7 @@ function ModelSection({ model }: { model?: ModelInfo }) {
           {t.settings.modelsLater}
         </p>
       )}
+      <SectionRule seed="settings-models" index={6} />
     </section>
   )
 }
@@ -518,6 +543,7 @@ function ShortcutsSection() {
           </div>
         ))}
       </dl>
+      <SectionRule seed="settings-keys" index={7} />
     </section>
   )
 }

@@ -13,6 +13,9 @@ import {
 } from '@/components/ui/dialog'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { SearchIcon } from 'lucide-react'
+import { BrushRule } from '@/components/sumi/BrushRule'
+import { InkSwatch } from '@/components/sumi/InkSwatch'
+import { textOf } from '@/components/sumi/utils'
 import { useT } from '@/i18n'
 
 function Command({
@@ -23,7 +26,7 @@ function Command({
     <CommandPrimitive
       data-slot="command"
       className={cn(
-        'flex size-full flex-col overflow-hidden rounded-xl! bg-popover p-1 text-popover-foreground',
+        'flex size-full flex-col overflow-hidden rounded-xl! bg-popover p-1 text-popover-foreground in-data-[slot=dialog-content]:rounded-sm! in-data-[slot=dialog-content]:bg-transparent',
         className,
       )}
       {...props}
@@ -54,10 +57,7 @@ function CommandDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogContent
-        className={cn(
-          'top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0',
-          className,
-        )}
+        className={cn('top-1/3 translate-y-0 p-0', className)}
         showCloseButton={showCloseButton}
       >
         {children}
@@ -72,7 +72,7 @@ function CommandInput({
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
     <div data-slot="command-input-wrapper" className="p-1 pb-0">
-      <InputGroup className="h-11! rounded-lg! border-line bg-background shadow-none! *:data-[slot=input-group-addon]:pl-2!">
+      <InputGroup className="h-11! rounded-md! bg-background shadow-none! *:data-[slot=input-group-addon]:pl-2!">
         <CommandPrimitive.Input
           data-slot="command-input"
           className={cn(
@@ -141,12 +141,15 @@ function CommandSeparator({
   return (
     <CommandPrimitive.Separator
       data-slot="command-separator"
-      className={cn('-mx-1 h-px bg-border', className)}
+      className={cn('relative -mx-1 h-px', className)}
       {...props}
-    />
+    >
+      <BrushRule seed="command-separator" weight={1.4} className="text-line" />
+    </CommandPrimitive.Separator>
   )
 }
 
+// Sumi: the selected item sits on the ink wash
 function CommandItem({
   className,
   children,
@@ -156,11 +159,17 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item relative flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-3 py-2 text-sm transition-colors duration-(--dur-micro) outline-hidden select-none in-data-[slot=dialog-content]:rounded-lg! data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-muted data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
+        "group/command-item relative isolate flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-3 py-2 text-sm transition-colors duration-(--dur-micro) outline-hidden select-none in-data-[slot=dialog-content]:rounded-lg! data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
         className,
       )}
       {...props}
     >
+      <InkSwatch
+        seed={`command-item:${props.value ?? textOf(children)}`}
+        overflowX={2}
+        overflowY={0}
+        className="sumi-wash"
+      />
       {children}
     </CommandPrimitive.Item>
   )

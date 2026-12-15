@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { cn } from 'cn'
 import { Popover as PopoverPrimitive } from '@animate-ui/react/primitives/radix-ui'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
 
 function Popover({
   ...props
@@ -14,10 +15,12 @@ function PopoverTrigger({
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
 }
 
+// Sumi: surface with grain inside a quiet grey brush frame
 function PopoverContent({
   className,
   align = 'center',
   sideOffset = 6,
+  children,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
@@ -27,11 +30,14 @@ function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          'z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-line-strong outline-none',
+          'grain relative z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-sm bg-popover p-4 text-sm text-popover-foreground outline-none',
           className,
         )}
         {...props}
-      />
+      >
+        <BrushFrame seed="popover" weight={1.6} />
+        {children}
+      </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>
   )
 }

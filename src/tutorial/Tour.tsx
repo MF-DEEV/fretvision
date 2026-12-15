@@ -10,7 +10,9 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Dialog } from 'radix-ui'
 import { AnimateIcon } from '@animate-ui/react/icons'
 import { RotateCcw } from '@/components/animate-ui/icons/hugeicons/rotate-ccw'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
 import { Button } from '@/components/ui/button'
+import { ProgressRule } from '../practice/ink'
 import { useT } from '../i18n'
 import type { Fingered } from '../song/fingering'
 import { describeBeat } from './describe'
@@ -99,8 +101,8 @@ export type TourProps = {
   onWaitMode: (on: boolean) => void
 }
 
-// Coach marks over the practice screen: the rest of the screen dims, a white-rimmed
-// window shows the control the card talks about. Modal (focus stays in the card), Esc
+// Coach marks over the practice screen: the rest of the screen dims, a window framed
+// in white brush strokes shows the control the card talks about. Modal (focus stays in the card), Esc
 // or "Pomiń" ends it, ← → walk the steps.
 export function Tour(props: TourProps) {
   return (
@@ -181,7 +183,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
         <motion.div
           aria-hidden="true"
           data-testid="tour-spotlight"
-          className="pointer-events-none fixed top-0 left-0 z-50 rounded-[14px]"
+          className="pointer-events-none fixed top-0 left-0 z-50 isolate rounded-sm"
           initial={{ opacity: 0 }}
           animate={{
             opacity: 1,
@@ -192,11 +194,17 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
             transition: { ...move, opacity: fade(260) },
           }}
           exit={{ opacity: 0, transition: fade(180) }}
-          style={{
-            boxShadow: `0 0 0 200vmax ${DIM}`,
-            outline: `1.5px solid ${rect ? 'rgba(255,255,255,0.85)' : 'transparent'}`,
-          }}
-        />
+          style={{ boxShadow: `0 0 0 200vmax ${DIM}` }}
+        >
+          {rect && (
+            <BrushFrame
+              seed="tour-spotlight"
+              weight={1.8}
+              inset={-1}
+              className="text-white/85"
+            />
+          )}
+        </motion.div>
         <Dialog.Content
           forceMount
           asChild
@@ -236,21 +244,26 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
             }
             exit={{ opacity: 0, transition: fade(180) }}
           >
-            <div className="relative max-h-[calc(100svh-2rem)] overflow-x-hidden overflow-y-auto rounded-xl border border-line-strong bg-surface text-sm text-foreground">
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-px bg-line"
-              >
-                <span
-                  className="block h-full origin-left bg-foreground transition-transform duration-(--dur-state) ease-(--ease-out-ui)"
-                  style={{
-                    transform: `scaleX(${(index + 1) / TOUR_STEPS.length})`,
-                  }}
-                />
-              </span>
+            <div className="grain relative isolate max-h-[calc(100svh-2rem)] overflow-x-hidden overflow-y-auto rounded-sm bg-surface text-sm text-foreground">
+              <BrushFrame
+                seed="tour-card"
+                weight={1.6}
+                inset={2}
+                className="text-line-strong"
+              />
               <div className="flex flex-col gap-3 p-4">
-                <div className="flex h-5 items-center justify-between">
+                <div className="flex h-5 items-center gap-3">
                   <span className="label-mono">{t.tour.label}</span>
+                  {/* how far along: a stroke of ink growing over a grey one */}
+                  <span className="relative h-2 flex-1">
+                    <ProgressRule
+                      seed="tour-progress"
+                      value={(index + 1) / TOUR_STEPS.length}
+                      weight={1.8}
+                      className="inset-0"
+                      trackClassName="text-line-strong"
+                    />
+                  </span>
                   <span
                     className="font-mono text-xs text-subtle tabular-nums"
                     data-testid="tour-count"
@@ -273,7 +286,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                           height={narrow ? 84 : 104}
                           replay={replay}
                           label={t.tour.example(text.title)}
-                          className="overflow-hidden rounded-[10px] border border-line bg-black"
+                          className="overflow-hidden rounded-sm bg-black"
                         />
                         {sample.duration > 0 && !reduce && (
                           <AnimateIcon animateOnHover asChild>
@@ -282,7 +295,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                               size="icon"
                               aria-label={t.tour.replay}
                               data-testid="tour-replay"
-                              className="absolute top-0 right-0 rounded-[10px] bg-black/60"
+                              className="absolute top-0 right-0 rounded-sm bg-black/60"
                               onClick={() => setReplay((r) => r + 1)}
                             >
                               <RotateCcw size={18} />
@@ -292,7 +305,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                       </div>
                     )}
                     <div className="flex flex-col gap-1.5">
-                      <Dialog.Title className="m-0 text-row font-semibold tracking-[-0.01em] text-balance">
+                      <Dialog.Title className="m-0 font-display text-[1.0625rem] leading-snug font-semibold tracking-[0.015em] text-balance">
                         {text.title}
                       </Dialog.Title>
                       <Dialog.Description className="m-0 text-meta text-pretty text-muted-foreground">
@@ -321,8 +334,8 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                 <div className="flex items-center gap-2 pt-1">
                   {last ? (
                     <Button
-                      variant="ghost"
-                      className="-ml-2"
+                      variant="secondary"
+                      inkDir="back"
                       data-testid="tour-back"
                       onClick={() => go(index - 1)}
                     >
@@ -341,7 +354,8 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                   <div className="ml-auto flex items-center gap-2">
                     {index > 0 && !last && (
                       <Button
-                        variant="outline"
+                        variant="secondary"
+                        inkDir="back"
                         data-testid="tour-back"
                         onClick={() => go(index - 1)}
                       >
@@ -351,7 +365,7 @@ function TourLayer({ onEnd, firstBeat, waitMode, onWaitMode }: TourProps) {
                     {last ? (
                       <>
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           data-testid="tour-done"
                           onClick={() => onEnd('done')}
                         >

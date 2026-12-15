@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import {
-  MotionGrid,
-  MotionGridCells,
-  type Frames,
-} from '@animate-ui/react/primitives/motion-grid'
 import { ShimmeringText } from '@animate-ui/react/primitives/texts/shimmering'
+import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { Enso } from '@/components/sumi/Enso'
+import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import type { CameraState } from '../media/useCamera'
@@ -15,17 +13,13 @@ import { noteName } from '../audio/pitch'
 import { useT } from '../i18n'
 import type { TuningNote } from './useTuningWatch'
 
+// a notice is a label painted in dark ink on the picture, light text on it
 const PILL =
-  'pointer-events-auto flex items-center gap-3 rounded-xl border border-line-strong bg-black/80 px-4 py-2.5 text-sm text-foreground'
+  'pointer-events-auto relative isolate flex items-center gap-3 px-5 py-2.5 text-sm text-foreground'
 const SHIMMER = { color: 'var(--muted)', shimmeringColor: 'var(--text)' }
 const ENTER = { duration: 0.26, ease: [0.23, 1, 0.32, 1] as const }
 const EXIT = { duration: 0.18, ease: [0, 0, 0.58, 1] as const }
 const SCAN_MS = 4000
-
-// a column of dots sweeping across, like the network scanning the frame
-const SCAN: Frames = Array.from({ length: 4 }, (_, c) =>
-  Array.from({ length: 3 }, (_, r) => [c, r] as [number, number]),
-)
 
 function Notice({
   id,
@@ -48,12 +42,19 @@ function Notice({
       exit={{ opacity: 0, y: from, transition: EXIT }}
       className={PILL}
     >
+      <InkSwatch
+        seed={`notice:${id}`}
+        variant="wash"
+        overflowX={4}
+        overflowY={2}
+        className="text-black/80"
+      />
       {children}
     </motion.div>
   )
 }
 
-// the grid sweeps only for the first seconds of a search, then the text alone stays
+// the ensō paints itself only for the first seconds of a search, then the text alone stays
 function useScanning(searching: boolean) {
   const [expired, setExpired] = useState(false)
   const [wasSearching, setWasSearching] = useState(searching)
@@ -114,16 +115,7 @@ export function StageNotices({
   else if (searching)
     bottom = (
       <Notice key="searching" id="searching" place="bottom">
-        {scanning && (
-          <MotionGrid
-            gridSize={[4, 3]}
-            frames={SCAN}
-            duration={140}
-            className="gap-0.5"
-          >
-            <MotionGridCells className="size-1 rounded-full bg-foreground/20 transition-colors duration-150 data-[active=true]:bg-foreground" />
-          </MotionGrid>
-        )}
+        {scanning && <Enso size={18} seed="searching" loading />}
         <ShimmeringText text={t.common.searchingNeck} {...SHIMMER} />
       </Notice>
     )
@@ -236,13 +228,12 @@ export function StageNotices({
             initial={{ opacity: 0, scale: 0.97 }}
             animate={{ opacity: 1, scale: 1, transition: ENTER }}
             exit={{ opacity: 0, transition: EXIT }}
-            className="pointer-events-auto flex max-w-sm flex-col items-center gap-3 rounded-xl border border-line-strong bg-black/85 px-5 py-4 text-center text-sm"
+            className="pointer-events-auto relative isolate flex max-w-sm flex-col items-center gap-3 rounded-sm bg-black/85 px-5 py-4 text-center text-sm"
           >
+            <BrushFrame seed="camera-error" weight={1.6} />
             <p className="m-0">{camera.message}</p>
             {onRetryCamera && (
-              <Button variant="outline" onClick={onRetryCamera}>
-                {t.common.retry}
-              </Button>
+              <Button onClick={onRetryCamera}>{t.common.retry}</Button>
             )}
           </motion.div>
         )}
