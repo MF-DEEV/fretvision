@@ -50,7 +50,7 @@ export function PracticeBoot({
             exit={{ opacity: 0, scale: 0.98, transition: OUT }}
             className="grain relative w-full max-w-sm overflow-hidden rounded-2xl border border-line-strong bg-surface/95 p-5 shadow-[0_24px_80px_-24px_rgb(0_0_0/0.9)]"
           >
-            <header className="mb-4 flex items-center gap-3 [--brand-ink:var(--surface)]">
+            <header className="mb-4 flex items-center gap-3">
               <BrandMark small className="size-7" />
               <div className="min-w-0">
                 <h2 className="m-0 text-row leading-tight font-semibold">

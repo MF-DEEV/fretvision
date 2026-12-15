@@ -195,25 +195,30 @@ h1[tabindex='-1']:focus-visible {
   stroke-linejoin: round;
 }
 
-/* Brand mark (docs/brand): hovering the logo plucks both strings and presses the dot */
+/* Brand mark (docs/brand): hovering the logo strums the six strings like a downstroke,
+   then the barre and the three stones press down like fingers on the chord */
 .brand-mark [data-string],
+.brand-mark [data-barre],
 .brand-mark [data-dot] {
   transform-box: fill-box;
   transform-origin: center;
 }
-@keyframes brand-pluck {
+@keyframes brand-strum {
   0%,
   100% {
     transform: none;
   }
-  22% {
-    transform: translateY(-14px);
+  18% {
+    transform: translateX(11px);
   }
-  48% {
-    transform: translateY(9px);
+  42% {
+    transform: translateX(-8px);
   }
-  74% {
-    transform: translateY(-4px);
+  66% {
+    transform: translateX(4px);
+  }
+  84% {
+    transform: translateX(-2px);
   }
 }
 @keyframes brand-press {
@@ -222,22 +227,65 @@ h1[tabindex='-1']:focus-visible {
     transform: none;
   }
   40% {
-    transform: scale(0.78);
+    transform: translateY(9px);
+  }
+}
+@keyframes brand-stone {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: scale(0.74);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.brand-hover:hover, .brand-hover:focus-visible)
     .brand-mark
     [data-string] {
-    animation: brand-pluck 460ms var(--ease-out-ui);
+    animation: brand-strum 480ms var(--ease-out-ui);
   }
+  :is(.brand-hover:hover, .brand-hover:focus-visible) .brand-mark [data-barre] {
+    animation: brand-press 320ms var(--ease-out-ui) 120ms;
+  }
+  :is(.brand-hover:hover, .brand-hover:focus-visible) .brand-mark [data-dot] {
+    animation: brand-stone 320ms var(--ease-out-ui) 160ms;
+  }
+  /* a downstroke: the low E string first, the high e last */
   :is(.brand-hover:hover, .brand-hover:focus-visible)
     .brand-mark
     [data-string='1'] {
-    animation-delay: 50ms;
+    animation-delay: 30ms;
   }
-  :is(.brand-hover:hover, .brand-hover:focus-visible) .brand-mark [data-dot] {
-    animation: brand-press 340ms var(--ease-out-ui);
+  :is(.brand-hover:hover, .brand-hover:focus-visible)
+    .brand-mark
+    [data-string='2'] {
+    animation-delay: 60ms;
+  }
+  :is(.brand-hover:hover, .brand-hover:focus-visible)
+    .brand-mark
+    [data-string='3'] {
+    animation-delay: 90ms;
+  }
+  :is(.brand-hover:hover, .brand-hover:focus-visible)
+    .brand-mark
+    [data-string='4'] {
+    animation-delay: 120ms;
+  }
+  :is(.brand-hover:hover, .brand-hover:focus-visible)
+    .brand-mark
+    [data-string='5'] {
+    animation-delay: 150ms;
+  }
+  :is(.brand-hover:hover, .brand-hover:focus-visible)
+    .brand-mark
+    [data-dot='1'] {
+    animation-delay: 200ms;
+  }
+  :is(.brand-hover:hover, .brand-hover:focus-visible)
+    .brand-mark
+    [data-dot='2'] {
+    animation-delay: 240ms;
   }
 }
 

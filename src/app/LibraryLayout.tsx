@@ -80,11 +80,7 @@ function AppSidebar({ onSettings }: { onSettings: () => void }) {
   const here = (path: string) => (pathname === path ? 'page' : undefined)
 
   return (
-    <Sidebar
-      collapsible="icon"
-      aria-label={t.nav.label}
-      className="[--brand-ink:var(--sidebar)]"
-    >
+    <Sidebar collapsible="icon" aria-label={t.nav.label}>
       <SidebarHeader className="h-16 justify-center border-b border-sidebar-border px-2">
         <SidebarMenu>
           <SidebarMenuItem>
