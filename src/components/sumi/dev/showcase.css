@@ -1,0 +1,58 @@
+/* Dev showcase only. A column labelled hover / press / focus pins that state with
+   data-demo, mirroring the real :hover / :active / :focus-visible rules of the base
+   components (button.tsx, toggle.tsx, select.tsx, input-group.tsx, index.css), so
+   the states can be compared side by side and in a screenshot. Live hovering works
+   everywhere too. */
+.showcase [data-demo='hover'] > .sumi-wash,
+.showcase [data-demo='press'] > .sumi-wash,
+.showcase [data-demo='focus'] > .sumi-wash {
+  opacity: 1;
+}
+.showcase [data-demo='press'] > .sumi-wash {
+  color: rgb(245 245 245 / 0.11);
+}
+.showcase [data-demo='hover'] > .sumi-underline,
+.showcase [data-demo='focus'] > .sumi-underline {
+  clip-path: inset(0);
+}
+.showcase [data-demo='press'] {
+  scale: 0.97;
+}
+.showcase [data-demo='focus'] {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.showcase
+  [data-demo='hover'][data-variant='default']
+  > [data-slot='ink-swatch'] {
+  color: #e6e6e6;
+}
+.showcase
+  [data-demo='press'][data-variant='default']
+  > [data-slot='ink-swatch'] {
+  color: #d4d4d4;
+}
+.showcase
+  [data-demo='hover'][data-variant='secondary']
+  > [data-slot='ink-swatch']:not(.sumi-wash) {
+  color: #474747;
+}
+.showcase
+  [data-demo='press'][data-variant='secondary']
+  > [data-slot='ink-swatch']:not(.sumi-wash) {
+  color: #333333;
+}
+.showcase
+  :is([data-demo='hover'], [data-demo='press'])
+  > [data-slot='brush-frame'] {
+  color: var(--subtle);
+}
+.showcase [data-demo='focus'] [data-slot='brush-frame'] {
+  color: var(--subtle);
+}
+.showcase [data-demo]:is([data-variant='ghost'], [data-slot='toggle']) {
+  color: var(--text);
+}
+.showcase input[data-demo='focus'] {
+  background-image: var(--sumi-frame-focus);
+}
