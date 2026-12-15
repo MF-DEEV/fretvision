@@ -37,7 +37,7 @@
   <a href="#accuracy">Accuracy</a>
 </p>
 
-https://github.com/user-attachments/assets/78067764-5d9e-4933-aba3-f9183bef14c5
+https://github.com/user-attachments/assets/aa386016-557f-4882-b2a2-b513a5fb1e2e
 
 ## What it does
 
