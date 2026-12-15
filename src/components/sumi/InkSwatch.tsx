@@ -56,7 +56,13 @@ export function InkSwatch({
       }}
     >
       {ink && (
-        <InkLayer inks={[ink]} width={width} height={height} {...reveal} />
+        <InkLayer
+          inherit
+          inks={[ink]}
+          width={width}
+          height={height}
+          {...reveal}
+        />
       )}
     </span>
   )

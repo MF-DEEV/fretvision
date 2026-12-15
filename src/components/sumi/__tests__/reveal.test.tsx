@@ -96,4 +96,10 @@ describe('decorations', () => {
     expect(html).toContain('pointer-events-none')
     expect(html).toContain('paint-order="stroke"')
   })
+
+  it('keep the colour of their element, whatever a descendant utility sets', () => {
+    // a list item's `**:text-…` must not turn a faint wash into opaque ink
+    const html = renderToStaticMarkup(<Enso size={24} />)
+    expect(html).toMatch(/<path [^>]*style="color:inherit"/)
+  })
 })

@@ -21,6 +21,9 @@ type InkLayerProps = Reveal & {
   loop?: boolean
   // a dark outline of this width around the ink, so it reads on any background
   halo?: number
+  // take the ink colour from the parent element even when a descendant utility
+  // (`**:text-…` on a list item) tries to recolour the SVG
+  inherit?: boolean
   className?: string
   style?: CSSProperties
 }
@@ -38,6 +41,7 @@ export function InkLayer({
   progress,
   loop = false,
   halo = 0,
+  inherit = false,
   className,
   style,
 }: InkLayerProps) {
@@ -51,14 +55,15 @@ export function InkLayer({
     inks.length > 1 ? (duration / inks.length) * 1.4 : Math.max(1, duration)
   const gap =
     inks.length > 1 ? (duration - each) / Math.max(1, inks.length - 1) : 0
+  // paths always take the SVG's colour, never one a descendant utility gives them
   const outline = halo
     ? {
         strokeWidth: halo * 2,
         strokeLinejoin: 'round' as const,
         paintOrder: 'stroke',
-        style: { stroke: 'var(--bg)' },
+        style: { stroke: 'var(--bg)', color: 'inherit' },
       }
-    : {}
+    : { style: { color: 'inherit' } }
   return (
     <svg
       aria-hidden="true"
@@ -71,7 +76,7 @@ export function InkLayer({
         loop && reduce && 'sumi-pulse',
         className,
       )}
-      style={{ width, height, ...style }}
+      style={{ width, height, ...(inherit && { color: 'inherit' }), ...style }}
     >
       {inks.map((ink, i) => {
         if (!masked)

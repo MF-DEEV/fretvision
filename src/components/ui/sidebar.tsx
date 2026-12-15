@@ -391,9 +391,39 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>) {
 }
 
 // Sumi: the active item sits on grey ink (#262626) that wipes in, the others get the
-// ink wash on hover; both are painted inside the button, which clips its overflow
+// ink wash on hover; both are painted inside the button, which clips its overflow.
+// The ink comes last, in a display: contents wrapper that is not a span: Animate UI's
+// collapse fades every child after the leading icon as a label, and fading a box-less
+// wrapper changes nothing, while the label stays the last span for truncation.
+function MenuInk({ seed, frame }: { seed: string; frame?: boolean }) {
+  return (
+    <i aria-hidden="true" data-slot="sumi-ink" className="contents">
+      {frame && (
+        <BrushFrame
+          seed={seed}
+          weight={1.4}
+          inset={2}
+          className="text-line-strong"
+        />
+      )}
+      <InkSwatch
+        seed={seed}
+        overflowX={0}
+        overflowY={0}
+        className="sumi-wash"
+      />
+      <InkSwatch
+        seed={seed}
+        overflowX={0}
+        overflowY={0}
+        className="sumi-select text-line"
+      />
+    </i>
+  )
+}
+
 const sidebarMenuButtonVariants = cva(
-  'peer/menu-button group/menu-button relative isolate flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding,scale,color] group-has-data-[sidebar=menu-action]/menu-item:pr-8 active:scale-[0.97] text-sidebar-foreground/70 group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:p-3! hover:text-sidebar-accent-foreground active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:text-sidebar-accent-foreground data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-5 [&_svg]:shrink-0 [&>span:last-child]:truncate',
+  'peer/menu-button group/menu-button relative isolate flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding,scale,color] group-has-data-[sidebar=menu-action]/menu-item:pr-8 active:scale-[0.97] text-sidebar-foreground/70 group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:p-3! hover:text-sidebar-accent-foreground active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:text-sidebar-accent-foreground data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-5 [&_svg]:shrink-0 [&>span:last-of-type]:truncate',
   {
     variants: {
       variant: {
@@ -440,27 +470,8 @@ function SidebarMenuButton({
       className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
       {...rest}
     >
-      {variant === 'outline' && (
-        <BrushFrame
-          seed={seed}
-          weight={1.4}
-          inset={2}
-          className="text-line-strong"
-        />
-      )}
-      <InkSwatch
-        seed={seed}
-        overflowX={0}
-        overflowY={0}
-        className="sumi-wash"
-      />
-      <InkSwatch
-        seed={seed}
-        overflowX={0}
-        overflowY={0}
-        className="sumi-select text-line"
-      />
       {asChild ? <Slot.Slottable>{children}</Slot.Slottable> : children}
+      <MenuInk seed={seed} frame={variant === 'outline'} />
     </Comp>
   )
 
@@ -617,24 +628,13 @@ function SidebarMenuSubButton({
       data-size={size}
       data-active={isActive}
       className={cn(
-        'relative isolate flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden hover:text-sidebar-accent-foreground active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-sm data-[size=sm]:text-xs data-active:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground',
+        'relative isolate flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground ring-sidebar-ring outline-hidden group-data-[collapsible=icon]:hidden hover:text-sidebar-accent-foreground active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-sm data-[size=sm]:text-xs data-active:text-sidebar-accent-foreground [&>span:last-of-type]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground',
         className,
       )}
       {...rest}
     >
-      <InkSwatch
-        seed={`sidebar-sub:${textOf(children)}`}
-        overflowX={0}
-        overflowY={0}
-        className="sumi-wash"
-      />
-      <InkSwatch
-        seed={`sidebar-sub:${textOf(children)}`}
-        overflowX={0}
-        overflowY={0}
-        className="sumi-select text-line"
-      />
       {asChild ? <Slot.Slottable>{children}</Slot.Slottable> : children}
+      <MenuInk seed={`sidebar-sub:${textOf(children)}`} />
     </Comp>
   )
 }

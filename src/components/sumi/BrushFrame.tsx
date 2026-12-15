@@ -49,6 +49,7 @@ export function BrushFrame({
       style={{ inset: inset - MARGIN, ...style }}
     >
       <InkLayer
+        inherit
         inks={inks}
         width={width}
         height={height}

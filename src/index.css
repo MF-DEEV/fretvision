@@ -495,8 +495,10 @@ h1[tabindex='-1']:focus-visible {
     opacity var(--dur-state) var(--ease-out-ui),
     color var(--dur-micro) var(--ease-out-ui);
 }
+/* (the ink sits right in its host, or in a box-less [data-slot=sumi-ink] wrapper) */
 @media (hover: hover) {
-  :hover > .sumi-wash {
+  :hover > .sumi-wash,
+  :hover > [data-slot='sumi-ink'] > .sumi-wash {
     opacity: 1;
   }
 }
@@ -508,10 +510,21 @@ h1[tabindex='-1']:focus-visible {
     [data-highlighted],
     [data-selected='true']
   )
+  > .sumi-wash,
+:is(
+    :focus-visible,
+    :active,
+    [aria-expanded='true'],
+    [data-state='open'],
+    [data-highlighted],
+    [data-selected='true']
+  )
+  > [data-slot='sumi-ink']
   > .sumi-wash {
   opacity: 1;
 }
-:active > .sumi-wash {
+:active > .sumi-wash,
+:active > [data-slot='sumi-ink'] > .sumi-wash {
   color: rgb(245 245 245 / 0.11);
 }
 
@@ -529,6 +542,14 @@ h1[tabindex='-1']:focus-visible {
     [data-state='on'],
     [data-active='true']
   )
+  > .sumi-select,
+:is(
+    [aria-pressed='true'],
+    [aria-checked='true'],
+    [data-state='on'],
+    [data-active='true']
+  )
+  > [data-slot='sumi-ink']
   > .sumi-select {
   opacity: 1;
   clip-path: inset(0);
