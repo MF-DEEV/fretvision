@@ -532,7 +532,9 @@ h1[tabindex='-1']:focus-visible {
   color: rgb(245 245 245 / 0.11);
 }
 
-/* a selected toggle's swatch wipes in along the brush's direction and fades out */
+/* a selected toggle's swatch wipes in along the brush's direction and fades out; it
+   follows the parent's pressed, checked, selected (tabs), current-page (nav links),
+   on, active (Radix tabs, bottom nav) or data-active state */
 .sumi-select {
   opacity: 0;
   clip-path: inset(0 100% 0 0);
@@ -543,14 +545,20 @@ h1[tabindex='-1']:focus-visible {
 :is(
     [aria-pressed='true'],
     [aria-checked='true'],
+    [aria-selected='true'],
+    [aria-current='page'],
     [data-state='on'],
+    [data-state='active'],
     [data-active='true']
   )
   > .sumi-select,
 :is(
     [aria-pressed='true'],
     [aria-checked='true'],
+    [aria-selected='true'],
+    [aria-current='page'],
     [data-state='on'],
+    [data-state='active'],
     [data-active='true']
   )
   > [data-slot='sumi-ink']

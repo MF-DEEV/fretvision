@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pathBounds } from '@/components/sumi/brush'
-import { dashedFramePaths } from '../dashedFrame'
+import { dashedFramePaths, pathBounds } from '../brush'
 
 const BOXES = [
   { width: 700, height: 60 },

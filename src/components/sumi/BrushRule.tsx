@@ -13,6 +13,8 @@ export type BrushRuleProps = Reveal & {
   period?: number
   // dry hairs at the tail
   dry?: number
+  // a dark outline in px, so the stroke reads over a picture or other lines
+  halo?: number
   className?: string
   style?: CSSProperties
 }
@@ -26,6 +28,7 @@ export function BrushRule({
   weight = 2,
   period,
   dry = 0,
+  halo,
   className,
   style,
   ...reveal
@@ -64,6 +67,7 @@ export function BrushRule({
         <InkLayer
           inherit
           inks={[ink]}
+          halo={halo}
           width={width}
           height={height}
           {...reveal}

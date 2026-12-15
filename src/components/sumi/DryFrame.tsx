@@ -1,12 +1,12 @@
 import { type CSSProperties, useMemo, useRef } from 'react'
-import { InkLayer, type Reveal } from '@/components/sumi/InkLayer'
-import { useElementSize } from '@/components/sumi/useElementSize'
 import { cn } from '@/lib/utils'
 import {
   DRY_MARGIN as MARGIN,
   type DashedFrameOptions,
   dashedFramePaths,
-} from './dashedFrame'
+} from './brush'
+import { InkLayer, type Reveal } from './InkLayer'
+import { useElementSize } from './useElementSize'
 
 export type DryFrameProps = Reveal &
   DashedFrameOptions & {
@@ -17,8 +17,10 @@ export type DryFrameProps = Reveal &
     style?: CSSProperties
   }
 
-// The dashed brush frame around a (positioned, isolated) host, painted for its real
-// size behind its content. Ink is currentColor, line-strong by default.
+// A dry dashed brush frame around a (positioned, isolated) host: short dabs with dry
+// gaps, the brush running low on ink. A place to drop something, or nothing here yet.
+// Painted for the host's real size behind its content; ink is currentColor,
+// line-strong by default.
 export function DryFrame({
   seed = 'dry-frame',
   weight = 1.4,

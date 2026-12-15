@@ -14,6 +14,7 @@ import {
   stonePath,
   strokePath,
   swatchPath,
+  washPath,
 } from '../brush'
 import { frameImage, textOf } from '../utils'
 
@@ -40,6 +41,7 @@ const BUILDERS: Record<string, Builder> = {
   swatch: (box, seed) => [
     swatchPath(box, seed, { overflowX: 6, overflowY: 3 }),
   ],
+  wash: (box, seed) => [washPath(box, seed, { overflowX: 4, overflowY: 0 })],
   enso: (box, seed) => [ensoPath(box, seed)],
   stone: (box, seed) => [stonePath(box, seed)],
   check: (box, seed) => [checkPath(box, seed)],
@@ -70,6 +72,14 @@ const BOXES: Record<string, Box[]> = {
     { width: 60, height: 26 },
     { width: 54, height: 50 },
     { width: 340, height: 50 },
+    { width: 24, height: 120 },
+  ],
+  wash: [
+    { width: 708, height: 72 },
+    { width: 96, height: 110 },
+    { width: 60, height: 60 },
+    { width: 40, height: 300 },
+    { width: 300, height: 30 },
   ],
   enso: [
     { width: 16, height: 16 },
@@ -202,6 +212,61 @@ describe('shapes', () => {
       expect(
         swatchPath(box, 'small', { overflowX: 2, overflowY: 1 }).d.match(/M/g),
       ).toHaveLength(1)
+  })
+
+  it('a wash stays a brushed swatch at any shape, never a stone', () => {
+    for (const box of [
+      { width: 96, height: 110 },
+      { width: 60, height: 60 },
+      { width: 708, height: 72 },
+    ]) {
+      const d = washPath(box, 'w', { overflowX: 4 }).d
+      expect(d).not.toBe(stonePath(box, 'w').d)
+      // a block of passes, each a few bristles: many strokes, not one blob
+      expect(d.match(/M/g)!.length).toBeGreaterThan(6)
+    }
+  })
+
+  it('a tall wash is a block of passes, a tall narrow one runs top to bottom', () => {
+    // a 72 px row: two passes of finer bristles instead of one chunky stroke
+    const row = washPath({ width: 708, height: 72 }, 'row', { overflowX: 4 })
+    expect(row.d.match(/M/g)!.length).toBeGreaterThan(16)
+    const tall = washPath({ width: 40, height: 300 }, 'tall')
+    const { x0, x1, y0, y1 } = pathBounds(tall.d)
+    expect(y1 - y0).toBeGreaterThan(280)
+    expect(x1 - x0).toBeLessThan(41)
+    // the spine runs down the box
+    const spine = pathBounds(tall.spine)
+    expect(spine.y1 - spine.y0).toBeGreaterThan(spine.x1 - spine.x0)
+  })
+
+  it('a tall swatch is brushed from the top down', () => {
+    const ink = swatchPath({ width: 24, height: 120 }, 'barre')
+    const spine = pathBounds(ink.spine)
+    expect(spine.y1 - spine.y0).toBeGreaterThan(80)
+    expect(ink.d).not.toBe(stonePath({ width: 24, height: 120 }, 'barre').d)
+  })
+
+  it('a small ensō travels further than a large one', () => {
+    const sweepOf = (size: number) => {
+      const pts = ensoPath({ width: size, height: size }, 'dot')
+        .spine.split(/[ML]/)
+        .filter(Boolean)
+        .map((p) => p.split(',').map(Number))
+      const c = size / 2
+      const angle = ([x, y]: number[]) => Math.atan2(y - c, x - c)
+      let total = 0
+      for (let i = 1; i < pts.length; i++) {
+        let d = angle(pts[i]) - angle(pts[i - 1])
+        if (d > Math.PI) d -= Math.PI * 2
+        if (d < -Math.PI) d += Math.PI * 2
+        total += d
+      }
+      return Math.abs(total) / (Math.PI * 2)
+    }
+    expect(sweepOf(12)).toBeGreaterThan(0.9)
+    expect(sweepOf(12)).toBeLessThan(0.97)
+    expect(sweepOf(12)).toBeGreaterThan(sweepOf(96))
   })
 
   it('a near-square swatch becomes a stone', () => {

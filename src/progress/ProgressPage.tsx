@@ -7,6 +7,7 @@ import { CountingNumber } from '@animate-ui/react/primitives/texts/counting-numb
 import { ChartLine } from '@/components/animate-ui/icons/hugeicons/chart-line'
 import { LibraryBig } from '@/components/animate-ui/icons/library-big'
 import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { DryFrame } from '@/components/sumi/DryFrame'
 import { BrushRule } from '@/components/sumi/BrushRule'
 import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,6 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { SidebarTrigger } from '@/components/ui/sidebar'
-import { DryFrame } from '../app/DryFrame'
 import { useFirstView } from '../app/firstView'
 import { HeaderRule } from '../app/HeaderRule'
 import { songsOf, useSongs } from '../app/songs-context'
@@ -258,6 +258,7 @@ function SongRow({
             >
               <InkSwatch
                 seed={`progress-row:${id}`}
+                variant="wash"
                 overflowX={4}
                 overflowY={0}
                 className="sumi-wash"

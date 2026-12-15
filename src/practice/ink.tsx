@@ -1,51 +1,16 @@
-import { type CSSProperties, useMemo, useRef } from 'react'
+import { type CSSProperties, useMemo } from 'react'
 import { cn } from '@/lib/utils'
 import { BrushRule } from '@/components/sumi/BrushRule'
-import {
-  type Box,
-  ensoPath,
-  rulePath,
-  strokePath,
-  swatchPath,
-} from '@/components/sumi/brush'
+import { type Box, strokePath, washPath } from '@/components/sumi/brush'
 import { InkLayer } from '@/components/sumi/InkLayer'
-import { useElementSize } from '@/components/sumi/useElementSize'
 
-// Brush shapes the practice screen needs beyond the shared primitives: ink with a
-// dark halo for marks over the camera picture or the tab, shapes for a box whose size
-// is already known (no ResizeObserver round trip), and the logo's barre stood upright.
+// Brush shapes the practice screen needs beyond the shared primitives: shapes for a
+// box whose size is already known (no ResizeObserver round trip), the logo's barre
+// stood upright and the progress rule.
 
-// An open ensō with a dark outline, for marks over the camera picture
-export function HaloEnso({
-  size,
-  seed,
-  weight,
-  halo = 1.5,
-  className,
-}: {
-  size: number
-  seed: string
-  weight?: number
-  halo?: number
-  className?: string
-}) {
-  const ink = useMemo(
-    () => ensoPath({ width: size, height: size }, seed, { weight }),
-    [size, seed, weight],
-  )
-  return (
-    <InkLayer
-      inks={[ink]}
-      width={size}
-      height={size}
-      halo={halo}
-      className={cn('shrink-0', className)}
-    />
-  )
-}
-
-// A filled swatch for a box of known size: the loop range and the hovered bar on the
-// tab. Painted a little past the box, behind whatever sits there.
+// A wash for a box of known size: the loop range and the hovered bar on the tab. A
+// brushed swatch at any shape (a one-bar range is a block of passes, never a blob),
+// painted a little past the box, behind whatever sits there.
 export function Wash({
   box,
   seed,
@@ -64,11 +29,7 @@ export function Wash({
   const ink = useMemo(
     () =>
       width > 2 && height > 2
-        ? swatchPath({ width, height }, seed, {
-            overflowX,
-            overflowY,
-            dryLength: Math.max(6, overflowX * 2),
-          })
+        ? washPath({ width, height }, seed, { overflowX, overflowY })
         : null,
     [width, height, seed, overflowX, overflowY],
   )
@@ -81,41 +42,6 @@ export function Wash({
       className={cn('absolute', className)}
       style={{ left: box.x - overflowX, top: box.y - overflowY }}
     />
-  )
-}
-
-// The tab cursor: one upright stroke, head at the top, tail at the bottom, with a thin
-// dark outline so it reads over the tab's own lines and digits. It is painted for the
-// cursor's height (which changes only with the layout), never per frame.
-export function CursorStroke({ seed = 'tab-cursor' }: { seed?: string }) {
-  const ref = useRef<HTMLSpanElement>(null)
-  const { width, height } = useElementSize(ref)
-  const ink = useMemo(
-    () =>
-      width && height
-        ? rulePath({ width, height }, seed, {
-            weight: 3,
-            orientation: 'vertical',
-          })
-        : null,
-    [width, height, seed],
-  )
-  return (
-    <span
-      ref={ref}
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 left-1/2 w-3 -translate-x-1/2"
-    >
-      {ink && (
-        <InkLayer
-          inks={[ink]}
-          width={width}
-          height={height}
-          halo={1}
-          style={{ color: 'inherit' }}
-        />
-      )}
-    </span>
   )
 }
 

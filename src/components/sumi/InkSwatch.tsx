@@ -1,6 +1,6 @@
 import { type CSSProperties, useMemo, useRef } from 'react'
 import { cn } from '@/lib/utils'
-import { swatchPath } from './brush'
+import { swatchPath, washPath } from './brush'
 import { InkLayer, type Reveal } from './InkLayer'
 import { useElementSize } from './useElementSize'
 
@@ -11,19 +11,25 @@ export type InkSwatchProps = Reveal & {
   overflowY?: number
   // px of the dry end, where the bristles run out (about a fifth of the length)
   dryLength?: number
+  // 'wash': stays a brushed swatch at any aspect ratio (never a stone): a tall host
+  // is painted as a block of overlapping passes with finer bristles, a tall narrow
+  // one top to bottom. For washes behind rows, bars and ranges.
+  variant?: 'swatch' | 'wash'
   className?: string
   style?: CSSProperties
 }
 
 // A filled brush swatch behind the (positioned, isolated) host, like the logo's barre:
 // a little larger than the host, round head, a body of bristles that run dry one by
-// one at the right end. Small hosts get one clean stroke, near-square ones a stone. Ink is currentColor, the text colour by default;
+// one at the right end. Small hosts get one clean stroke, near-square ones a stone,
+// tall ones a stroke from the top down (or, as a wash, a brushed block). Ink is currentColor, the text colour by default;
 // the host keeps its rectangular hit area.
 export function InkSwatch({
   seed = 'swatch',
   overflowX = 6,
   overflowY = 3,
   dryLength,
+  variant = 'swatch',
   className,
   style,
   ...reveal
@@ -33,13 +39,17 @@ export function InkSwatch({
   const ink = useMemo(
     () =>
       width && height
-        ? swatchPath({ width, height }, seed, {
-            overflowX,
-            overflowY,
-            dryLength,
-          })
+        ? (variant === 'wash' ? washPath : swatchPath)(
+            { width, height },
+            seed,
+            {
+              overflowX,
+              overflowY,
+              dryLength,
+            },
+          )
         : null,
-    [width, height, seed, overflowX, overflowY, dryLength],
+    [width, height, seed, overflowX, overflowY, dryLength, variant],
   )
   return (
     <span

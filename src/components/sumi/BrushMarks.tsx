@@ -8,6 +8,8 @@ export type BrushMarkProps = Reveal & {
   seed?: string
   // brush diameter in px; about an eighth of the size by default
   weight?: number
+  // a dark outline in px, for a mark over the camera picture
+  halo?: number
   className?: string
   style?: CSSProperties
 }
@@ -17,6 +19,7 @@ export function BrushCheck({
   size = 20,
   seed = 'check',
   weight,
+  halo,
   className,
   style,
   duration = 360,
@@ -32,6 +35,7 @@ export function BrushCheck({
       width={size}
       height={size}
       duration={duration}
+      halo={halo}
       className={cn('shrink-0', className)}
       style={style}
       {...reveal}
@@ -44,6 +48,7 @@ export function BrushCross({
   size = 20,
   seed = 'cross',
   weight,
+  halo,
   className,
   style,
   duration = 360,
@@ -59,6 +64,7 @@ export function BrushCross({
       width={size}
       height={size}
       duration={duration}
+      halo={halo}
       className={cn('shrink-0', className)}
       style={style}
       {...reveal}

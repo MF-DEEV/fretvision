@@ -22,6 +22,7 @@ import { Refresh } from '@/components/animate-ui/icons/hugeicons/refresh'
 import { Search01 } from '@/components/animate-ui/icons/hugeicons/search-01'
 import { Button as Press } from '@animate-ui/react/primitives/buttons/button'
 import { BrushFrame } from '@/components/sumi/BrushFrame'
+import { DryFrame } from '@/components/sumi/DryFrame'
 import { BrushRule } from '@/components/sumi/BrushRule'
 import { InkSwatch } from '@/components/sumi/InkSwatch'
 import { Button } from '@/components/ui/button'
@@ -37,7 +38,6 @@ import { Kbd } from '@/components/ui/kbd'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BrandMark } from '../app/BrandMark'
-import { DryFrame } from '../app/DryFrame'
 import { EmptyNeck } from '../app/EmptyNeck'
 import { useFirstView } from '../app/firstView'
 import { HeaderRule } from '../app/HeaderRule'
@@ -250,6 +250,7 @@ function SongRow({
           >
             <InkSwatch
               seed={`song-row:${song.id}`}
+              variant="wash"
               overflowX={4}
               overflowY={0}
               className="sumi-wash"

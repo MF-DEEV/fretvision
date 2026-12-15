@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
+import { Enso } from '@/components/sumi/Enso'
 import { InkStone } from '@/components/sumi/InkStone'
 import type { CountIn } from '../song/clock'
-import { HaloEnso } from './ink'
 
 const IN = { duration: 0.24, ease: [0.23, 1, 0.32, 1] as const }
 const OUT = { duration: 0.18, ease: [0.4, 0, 1, 1] as const }
@@ -50,7 +50,7 @@ export function CountInOverlay({ counting }: { counting: CountIn | null }) {
                 {i < counting.beat ? (
                   <InkStone size={15} seed={`count:${i}`} halo={1.5} />
                 ) : (
-                  <HaloEnso size={14} seed={`count:${i}`} weight={1.9} />
+                  <Enso size={14} seed={`count:${i}`} weight={1.9} halo={1.5} />
                 )}
               </span>
             ))}

@@ -16,8 +16,8 @@ import { shortcuts } from './shortcuts'
 
 export type HelpTab = 'marks' | 'keys'
 
-// the open tab sits on grey ink that wipes in (data-active drives .sumi-select), the
-// other gets the wash on hover
+// the open tab sits on grey ink that wipes in (its data-state="active" drives
+// .sumi-select), the other gets the wash on hover
 const TAB =
   'relative isolate flex h-11 flex-1 cursor-pointer items-center justify-center rounded-[10px] text-sm text-muted-foreground transition-colors duration-(--dur-state) ease-(--ease-out-ui) hover:text-foreground data-[state=active]:text-foreground'
 
@@ -79,17 +79,11 @@ export function HelpDialog({
               value="marks"
               className={TAB}
               data-testid="help-marks"
-              data-active={tab === 'marks'}
             >
               <TabInk seed="help:marks" />
               {t.help.marks}
             </Tabs.Trigger>
-            <Tabs.Trigger
-              value="keys"
-              className={TAB}
-              data-testid="help-keys"
-              data-active={tab === 'keys'}
-            >
+            <Tabs.Trigger value="keys" className={TAB} data-testid="help-keys">
               <TabInk seed="help:keys" />
               {t.help.keys}
             </Tabs.Trigger>

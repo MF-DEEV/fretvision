@@ -64,10 +64,14 @@ export type BrushOptions = {
   // small irregularities of the edge, relative, and their spacing in px
   grain?: number
   grainCell?: number
-  // dry hairs that leave the body near its edges and run on past its end
+  // dry hairs that split off near the tail
   dry?: number
-  // how far the hairs reach past the end of the body, in brush diameters
+  // how far the hairs reach past the end of the body, in brush diameters, or in px
   dryReach?: number
+  dryLength?: number
+  // 'hairs': thin hairs leave the body near its edges (thin strokes, the ensō);
+  // 'strands': a fat stroke's end splits into a few strands (the practice barre)
+  dryStyle?: 'hairs' | 'strands'
   // the shape of the tail taper (0..1 from the tip to the full width)
   tailEasing?: (t: number) => number
 }
@@ -84,6 +88,7 @@ const DEFAULTS = {
   grain: 0.04,
   dry: 0,
   dryReach: 1.2,
+  dryStyle: 'hairs' as 'hairs' | 'strands',
   tailEasing: (t: number) => t,
 }
 
@@ -170,7 +175,8 @@ function paint(guide: Guide, options: BrushOptions, rng: Rng): Painted {
   const wobble = Math.min(o.wobble * L, o.wobbleMax)
 
   // with dry hairs the body ends a little early and the hairs carry on to the end
-  const overhang = Math.min(L * 0.12, size * o.dryReach * between(rng, 0.7, 1))
+  const overhang =
+    o.dryLength ?? Math.min(L * 0.12, size * o.dryReach * between(rng, 0.7, 1))
   const bodyEnd = o.dry > 0 ? L - overhang : L
   const step = clamp(L / 70, 1, 8)
   const count = Math.max(10, Math.ceil(bodyEnd / step))
@@ -266,9 +272,34 @@ function paint(guide: Guide, options: BrushOptions, rng: Rng): Painted {
     }) as Vec[]
   }
 
-  // dry hairs leave the body near the edges and run on past its end
   let spread = 0
-  for (let h = 0; h < o.dry; h++) {
+  if (o.dryStyle === 'strands') {
+    // the end of a loaded brush splits into a few strands: mostly short and uneven,
+    // one of them, near an edge, drawn out into a longer wisp
+    const local = size * thickness(bodyEnd)
+    const wisp = rng() < 0.5 ? 0 : o.dry - 1
+    for (let h = 0; h < o.dry; h++) {
+      const slot = (h + 0.5) / o.dry - 0.5 + between(rng, -0.08, 0.08) / o.dry
+      const lane = slot * 0.8 * local
+      const width =
+        ((local * 0.9) / o.dry) *
+        between(rng, 0.55, 1.15) *
+        (h === wisp ? 0.6 : 1)
+      const s0 = Math.max(0, bodyEnd - Math.min(size * 0.8, tail + 4))
+      const reach = h === wisp ? between(rng, 0.8, 1) : rng() ** 1.6 * 0.6
+      const s1 = bodyEnd + overhang * Math.max(0.08, reach)
+      const fan = lane * between(rng, 0.02, 0.1)
+      spread = Math.max(spread, Math.abs(lane + fan) * 2 + width)
+      outlines.push(
+        offsetStroke(s0, s1, (t) => lane + fan * t * t, width, [
+          0,
+          (s1 - s0) * (h === wisp ? 0.55 : between(rng, 0.25, 0.4)),
+        ]),
+      )
+    }
+  }
+  // dry hairs leave the body near the edges and run on past its end
+  for (let h = 0; o.dryStyle === 'hairs' && h < o.dry; h++) {
     const s1 = L - overhang * between(rng, 0, 0.35)
     const s0 = Math.max(L * 0.4, bodyEnd - Math.max(size * 1.6, L * 0.12))
     const local = size * thickness(s0)
@@ -504,8 +535,8 @@ const smoothstep = (a: number, b: number, x: number) => {
 
 // A filled brush swatch for a box (a button, a label), painted like the logo's barre:
 // a slight rise, a round head, a body that breathes and thins a little to the right.
-// Hosts close to square get an ink stone, small ones a single clean stroke; the rest
-// are a dry brush, see bristleSwatch.
+// Hosts close to square get an ink stone, small ones a single clean stroke, tall ones
+// are brushed top to bottom; the rest are a dry brush, see bristles.
 export function swatchPath(
   box: Box,
   seed: string,
@@ -516,7 +547,20 @@ export function swatchPath(
   const oy = Math.max(0, options.overflowY ?? 0)
   const innerW = width - ox * 2
   const innerH = height - oy * 2
+  if (innerH > innerW * 1.6)
+    return transposed(box, (turned) =>
+      swatchShape(turned, seed, { ...options, overflowX: oy, overflowY: ox }),
+    )
   if (innerW < innerH * 1.35) return stonePath(box, seed)
+  return toInk(swatchShape(box, seed, options), digitsFor(box))
+}
+
+function swatchShape(box: Box, seed: string, options: SwatchOptions): Painted {
+  const { width, height } = box
+  const ox = Math.max(0, options.overflowX ?? 0)
+  const oy = Math.max(0, options.overflowY ?? 0)
+  const innerW = width - ox * 2
+  const innerH = height - oy * 2
   const rng = seeded(seed)
   const D = innerH * 0.98
   const rise = Math.min(innerW * 0.025, oy * 1.2 + innerH * 0.04)
@@ -543,41 +587,154 @@ export function swatchPath(
       rng,
     )
     fitInto([shape], box)
-    return toInk(shape, digitsFor(box))
+    return shape
   }
-  return bristleSwatch(box, rng, {
-    D,
+  const L = width - 1
+  const shape = bristles(rng, {
+    x0: 0.5,
+    x1: width - 0.5,
+    mid,
     tilt,
-    ox,
-    oy,
+    D,
+    bowAmp: Math.min(L * 0.006, oy * 0.6),
     dryLength: options.dryLength,
+    // past this x the label has ended (overflow plus some padding)
+    labelEnd: width - ox - 7,
+    n: clamp(Math.round(L / 40 + D / 14), 6, 9),
+    hair: [0.34, 0.46],
   })
+  fitInto([shape], box)
+  return shape
 }
 
-// The dry brush: 6-9 overlapping bristle strokes laid side by side. Through the head
-// and the body they overlap into one solid stroke whose width breathes; over the last
-// fifth or so they run dry one by one: the outer ones stop first and taper to a point,
-// the middle ones (behind the label) carry on, one or two run a little longer and
-// drift apart, leaving thin gaps and scratchy streaks.
-function bristleSwatch(
+// A wash behind a box of any shape: a row, a bar of tab, a loop range. Never a stone:
+// a box taller than a comfortable stroke is painted as a block of two to four
+// overlapping passes, and a tall narrow one is brushed top to bottom. The bristles are
+// finer than a button's, so a tall host doesn't get chunky strands.
+export function washPath(
   box: Box,
-  rng: Rng,
-  o: { D: number; tilt: number; ox: number; oy: number; dryLength?: number },
+  seed: string,
+  options: SwatchOptions = {},
 ): Ink {
+  const ox = Math.max(0, options.overflowX ?? 0)
+  const oy = Math.max(0, options.overflowY ?? 0)
+  const innerW = box.width - ox * 2
+  const innerH = box.height - oy * 2
+  if (innerH > innerW * 1.6)
+    return transposed(box, (turned) =>
+      washShape(turned, seed, { ...options, overflowX: oy, overflowY: ox }),
+    )
+  return toInk(washShape(box, seed, options), digitsFor(box))
+}
+
+function washShape(box: Box, seed: string, options: SwatchOptions): Painted {
   const { width, height } = box
-  const { D, tilt, ox, oy } = o
+  const ox = Math.max(0, options.overflowX ?? 0)
+  const oy = Math.max(0, options.overflowY ?? 0)
+  const innerW = Math.max(1, width - ox * 2)
+  const innerH = Math.max(1, height - oy * 2)
+  // a comfortable stroke is about half as thick as it is long, 26-46 px
+  const passes = clamp(Math.round(innerH / clamp(innerW * 0.5, 26, 46)), 1, 4)
+  const band = innerH / passes
+  const shapes: Painted[] = []
+  for (let i = 0; i < passes; i++) {
+    const rng = seeded(`${seed}:${i}`)
+    const D = Math.min(innerH * 0.98, band * (passes > 1 ? 1.45 : 0.98))
+    const mid = oy + band * (i + 0.5) + between(rng, -0.08, 0.08) * band
+    const x0 = 0.5 + between(rng, 0, Math.min(ox, innerW * 0.04))
+    const x1 = width - 0.5 - between(rng, 0, Math.min(ox, innerW * 0.06))
+    const L = x1 - x0
+    const tilt = between(rng, -0.5, 1) * Math.min(L * 0.02, band * 0.12)
+    if (L < 48 || D < 30) {
+      shapes.push(
+        paint(
+          lineGuide([x0 + D * 0.5, mid + tilt / 2], [x1, mid - tilt / 2]),
+          {
+            size: D,
+            thinning: 0.4,
+            smoothing: 0.7,
+            streamline: 0.4,
+            breathe: 0.05,
+            wobble: 0,
+            head: 0,
+            tail: Math.min(D * 0.7, L * 0.4),
+            tailEasing: (t) => Math.sqrt(t),
+            press: 0.04,
+            lift: 0.1,
+            grain: 0.02,
+          },
+          rng,
+        ),
+      )
+      continue
+    }
+    shapes.push(
+      bristles(rng, {
+        x0,
+        x1,
+        mid,
+        tilt,
+        D,
+        bowAmp: Math.min(L * 0.005, band * 0.08),
+        dryLength: options.dryLength,
+        labelEnd: null,
+        n: clamp(Math.round(D / 4.5 + L / 120), 7, 12),
+        hair: [0.22, 0.32],
+      }),
+    )
+  }
+  const shape: Painted = {
+    outlines: shapes.flatMap((s) => s.outlines),
+    spine: shapes[Math.floor(passes / 2)].spine,
+    reach: Math.max(...shapes.map((s) => s.reach)) + band * (passes - 1),
+  }
+  fitInto([shape], box)
+  return shape
+}
+
+// Paint a shape for a box turned on its side, then turn it back: a stroke along a
+// tall box runs from the top down
+function transposed(box: Box, build: (turned: Box) => Painted): Ink {
+  const shape = build({ width: box.height, height: box.width })
+  const swap = (p: Vec): Vec => [p[1], p[0]]
+  return toInk(
+    {
+      outlines: shape.outlines.map((line) => line.map(swap)),
+      spine: shape.spine.map(swap),
+      reach: shape.reach,
+    },
+    digitsFor(box),
+  )
+}
+
+type BristleSpec = {
+  x0: number
+  x1: number
+  mid: number
+  tilt: number
+  D: number
+  bowAmp: number
+  dryLength?: number
+  // where the label behind which the middle bristles keep their ink ends, if any
+  labelEnd: number | null
+  n: number
+  // bristle diameter range, as a fraction of the stroke
+  hair: [number, number]
+}
+
+// The dry brush: overlapping bristle strokes laid side by side. Through the head and
+// the body they overlap into one solid stroke whose width breathes; over the last
+// fifth or so they run dry one by one: the outer ones stop first and taper to a point,
+// the middle ones (behind a label) carry on, one or two run a little longer and drift
+// apart, leaving thin gaps and scratchy streaks.
+function bristles(rng: Rng, o: BristleSpec): Painted {
+  const { x0, x1, mid, tilt, D, bowAmp, labelEnd, n } = o
   const R = D / 2
-  const mid = height / 2
-  const x0 = 0.5
-  const x1 = width - 0.5
   const L = x1 - x0
   const dry = clamp(o.dryLength ?? L * between(rng, 0.17, 0.26), 6, L * 0.32)
 
-  // past this x the label has ended (overflow plus some padding)
-  const labelEnd = width - ox - 7
   const breath = swell(rng, [0.6, 1.4, 2.6], [0.55, 0.3, 0.15])
   const bow = swell(rng, [0.4, 0.9], [0.7, 0.3])
-  const bowAmp = Math.min(L * 0.006, oy * 0.6)
   // the centre line and the body's half-width factor at x
   const centreY = (x: number) => {
     const t = (x - x0) / L
@@ -588,8 +745,6 @@ function bristleSwatch(
     return 1 + 0.06 * breath(t) - 0.08 * t
   }
 
-  // more bristles for a longer, fuller stroke
-  const n = clamp(Math.round(L / 40 + D / 14), 6, 9)
   const spine: Vec[] = Array.from({ length: 24 }, (_, k) => {
     const x = x0 + R + ((x1 - x0 - R) * k) / 23
     return [x, centreY(x)]
@@ -601,7 +756,7 @@ function bristleSwatch(
       -1,
       1,
     )
-    return { u, d: D * between(rng, 0.34, 0.46) }
+    return { u, d: D * between(rng, o.hair[0], o.hair[1]) }
   })
   // the order they run out in: outer ones tend to go first, but not strictly; the
   // ends are spread over the dry part so no two stop at the same place
@@ -616,7 +771,7 @@ function bristleSwatch(
     // the bristles start inside the head's round press, which draws the head
     const start = x0 + R * (between(rng, 0.8, 1) + 0.6 * Math.abs(u))
     // the middle ones lie behind the label and keep their ink until it ends
-    const centre = Math.abs(u) < 0.35
+    const centre = labelEnd !== null && Math.abs(u) < 0.35
     const long = k >= n - 2 && rng() < 0.8
     const slot = (k + between(rng, 0.1, 0.9)) / n
     let end = long
@@ -626,8 +781,6 @@ function bristleSwatch(
       end = Math.max(end, Math.min(x1 - 1, labelEnd + 4 + dry * 0.3 * rng()))
     end = clamp(end, start + d, x1)
     const drift = long ? Math.sign(u || 1) * D * between(rng, 0.03, 0.09) : 0
-    // a bristle that stops early thins out over the dry part rather than ending in a
-    // tooth; a middle one keeps its width past the label
     // each bristle runs dry towards its own end: it thins to a hair, drifts a little
     // away from its neighbours and only then lifts off, so the ends are streaks, not
     // teeth; a middle one starts drying only once the label has ended
@@ -696,9 +849,7 @@ function bristleSwatch(
     },
   ) as Vec[]
   if (head.length > 3) outlines.unshift(head)
-  const shape: Painted = { outlines, spine, reach: D * 1.3 + 4 }
-  fitInto([shape], box)
-  return toInk(shape, digitsFor(box))
+  return { outlines, spine, reach: D * 1.3 + 4 }
 }
 
 export type EnsoOptions = {
@@ -717,7 +868,12 @@ export function ensoPath(
   const rng = seeded(seed)
   const size = Math.min(box.width, box.height)
   const weight = options.weight ?? Math.max(1.5, size * 0.085)
-  const sweep = (options.sweep ?? between(rng, 0.86, 0.93)) * TAU
+  // a small ensō (a status dot) travels further and keeps more ink to its end, or at
+  // 10-16 px it reads as a loose arc; it still stays open
+  const small = size <= 20
+  const sweep =
+    (options.sweep ??
+      (small ? between(rng, 0.93, 0.96) : between(rng, 0.86, 0.93))) * TAU
   const start = between(rng, 0.62, 0.82) * Math.PI
   const R = size / 2 - weight * 0.95 - 0.5
   const cx = box.width / 2
@@ -741,12 +897,12 @@ export function ensoPath(
     guide,
     {
       size: weight,
-      breathe: 0.22,
+      breathe: small ? 0.14 : 0.22,
       wobble: 0,
       head: weight * 0.9,
-      tail: length * 0.3,
-      press: 0.3,
-      lift: 0.38,
+      tail: length * (small ? 0.14 : 0.3),
+      press: small ? 0.18 : 0.3,
+      lift: small ? 0.2 : 0.38,
       grain: 0.05,
       dry: size >= 28 ? 3 : 0,
     },
@@ -862,6 +1018,101 @@ export function crossPaths(box: Box, seed: string, weight?: number): Ink[] {
   )
   fitInto(painted, box)
   return painted.map((shape) => toInk(shape, digitsFor(box)))
+}
+
+// the dry frame's lines sit this far inside the box the frame is painted for
+export const DRY_MARGIN = 6
+
+export type DashedFrameOptions = {
+  weight?: number
+  // the frame's lines sit this far inside the box
+  margin?: number
+  // the length of a dab and of the dry gap after it, px (each one varies a little)
+  dash?: number
+  gap?: number
+}
+
+// A frame of short brush dabs with dry gaps between them, the brush running low on
+// ink: a place to drop something, or nothing here yet. Horizontal sides are painted
+// left to right, vertical ones top to bottom.
+export function dashedFramePaths(
+  box: Box,
+  seed: string,
+  {
+    weight = 1.4,
+    margin = DRY_MARGIN,
+    dash = 16,
+    gap = 9,
+  }: DashedFrameOptions = {},
+): Ink[] {
+  const rng = seeded(seed)
+  const vary = (a: number, b: number) => a + (b - a) * rng()
+  const x0 = margin
+  const y0 = margin
+  const x1 = box.width - margin
+  const y1 = box.height - margin
+  const sides: [Vec, Vec][] = [
+    [
+      [x0, y0],
+      [x1, y0],
+    ],
+    [
+      [x1, y0],
+      [x1, y1],
+    ],
+    [
+      [x0, y1],
+      [x1, y1],
+    ],
+    [
+      [x0, y0],
+      [x0, y1],
+    ],
+  ]
+  const inks: Ink[] = []
+  sides.forEach(([a, b], side) => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1])
+    // the hand drifts a little off the line, slowly, and each dab sits at a slight tilt
+    const nx = -(b[1] - a[1]) / length
+    const ny = (b[0] - a[0]) / length
+    const room = Math.max(0, margin - weight * 1.6)
+    let drift = 0
+    const at = (s: number, off: number): Vec => [
+      a[0] + ((b[0] - a[0]) * s) / length + nx * off,
+      a[1] + ((b[1] - a[1]) * s) / length + ny * off,
+    ]
+    let s = vary(-0.3, 0.4) * dash
+    let i = 0
+    while (s < length - weight) {
+      const start = Math.max(0, s)
+      const end = Math.min(length, s + dash * vary(0.55, 1.55))
+      drift = Math.max(-room, Math.min(room, drift + vary(-0.5, 0.5)))
+      const tilt = vary(-0.45, 0.45)
+      if (end - start > Math.max(weight * 3, dash * 0.3)) {
+        inks.push(
+          strokePath(
+            {
+              from: at(start, drift - tilt),
+              to: at(end, drift + tilt),
+              size: weight * vary(0.75, 1.35),
+              head: weight,
+              tail: (end - start) * vary(0.35, 0.6),
+              press: 0.5,
+              lift: 0.45,
+              breathe: 0.25,
+              wobble: 0.02,
+              wobbleMax: Math.min(1, room),
+            },
+            box,
+            `${seed}:${side}:${i}`,
+          ),
+        )
+      }
+      s = end + gap * vary(0.6, 1.7)
+      i++
+    }
+  })
+  return inks
 }
 
 // Every number in a path, for bounds checks in tests and callers

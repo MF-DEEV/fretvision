@@ -219,7 +219,6 @@ function MobileNav() {
               <BottomNavigationItem
                 value={item.value}
                 asChild
-                data-active={item.value === active}
                 className="relative isolate flex h-14 w-24 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md text-muted-foreground data-[state=active]:text-foreground"
               >
                 <Link to={item.to}>
@@ -234,12 +233,14 @@ function MobileNav() {
                   >
                     <InkSwatch
                       seed={`mobile-nav:${item.value}`}
+                      variant="wash"
                       overflowX={0}
                       overflowY={0}
                       className="sumi-wash"
                     />
                     <InkSwatch
                       seed={`mobile-nav:${item.value}`}
+                      variant="wash"
                       overflowX={0}
                       overflowY={0}
                       className="sumi-select text-line"

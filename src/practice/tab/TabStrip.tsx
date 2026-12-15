@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils'
 import { useT } from '../../i18n'
 import type { LoopRange, PracticeClock } from '../../song/clock'
 import type { Song } from '../../song/score'
-import { CursorStroke, Wash } from '../ink'
+import { BrushRule } from '@/components/sumi/BrushRule'
+import { Wash } from '../ink'
 import { useMediaQuery } from '../useMediaQuery'
 import type { TabMode, TabView } from './alphaTabView'
 import {
@@ -265,7 +266,16 @@ export const TabStrip = memo(function TabStrip({
             layout ? 'opacity-100' : 'opacity-0',
           )}
         >
-          <CursorStroke />
+          {/* one upright stroke, head at the top, with a thin dark outline so it
+              reads over the tab's lines and digits; painted for the cursor's height
+              (which changes only with the layout), never per frame */}
+          <BrushRule
+            seed="tab-cursor"
+            orientation="vertical"
+            weight={3}
+            halo={1}
+            className="text-current"
+          />
         </div>
         <div
           ref={hostRef}

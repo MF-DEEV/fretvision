@@ -14,6 +14,8 @@ export type EnsoProps = Reveal & {
   progress?: number
   // a loader: paints itself, rests, fades and paints again
   loading?: boolean
+  // a dark outline in px, for an ensō over a picture or other ink
+  halo?: number
   className?: string
   style?: CSSProperties
 }
@@ -27,6 +29,7 @@ export function Enso({
   sweep,
   progress,
   loading = false,
+  halo,
   className,
   style,
   duration = 900,
@@ -43,6 +46,7 @@ export function Enso({
       height={size}
       progress={progress}
       loop={loading}
+      halo={halo}
       duration={duration}
       className={cn('shrink-0', className)}
       style={style}

@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { BrushRule } from '@/components/sumi/BrushRule'
+import { Enso } from '@/components/sumi/Enso'
 import { InkStone } from '@/components/sumi/InkStone'
 import { Button } from '@/components/ui/button'
 import {
@@ -8,7 +9,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useT } from '../i18n'
-import { HaloEnso } from '../practice/ink'
 import { MarksLegend } from './MarksLegend'
 
 // a stone and an ensō: "play now" and "next", the two marks people ask about
@@ -17,7 +17,7 @@ function MarksGlyph() {
     <span aria-hidden="true" className="flex h-3.5 shrink-0 items-center gap-1">
       <InkStone size={13} seed="legend-glyph" />
       <span className="relative grid size-3.5 place-items-center">
-        <HaloEnso size={14} seed="legend-glyph" weight={1.5} halo={0} />
+        <Enso size={14} seed="legend-glyph" weight={1.5} />
         <InkStone
           size={4}
           seed="legend-glyph:dot"

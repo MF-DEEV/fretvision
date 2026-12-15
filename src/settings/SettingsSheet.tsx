@@ -214,6 +214,7 @@ function SwitchRow({
     >
       <InkSwatch
         seed={`switch-row:${testId ?? label}`}
+        variant="wash"
         overflowX={4}
         overflowY={0}
         className="sumi-wash"
