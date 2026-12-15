@@ -33,13 +33,12 @@
   color: #d4d4d4;
 }
 .showcase
-  :is([data-demo='hover'], [data-demo='focus'])[data-variant='secondary']
-  > [data-slot='brush-loop'] {
-  color: var(--muted);
-}
-.showcase
-  [data-demo='press'][data-variant='secondary']
-  > [data-slot='brush-loop'] {
+  :is(
+    [data-demo='hover'],
+    [data-demo='press'],
+    [data-demo='focus']
+  )[data-variant='secondary']
+  [data-slot='brush-rule'] {
   color: var(--text);
 }
 .showcase

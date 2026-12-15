@@ -236,10 +236,7 @@ export default function WelcomePage() {
             )}
             {step < STEPS.length - 1 ? (
               <AnimateIcon animateOnHover asChild>
-                {/* the step's own action is the primary until it is done; only
-                    then does Next take the white ink */}
                 <Button
-                  variant={ready ? 'default' : 'secondary'}
                   onClick={() => go(step + 1)}
                   disabled={!ready}
                   data-testid="wizard-next"

@@ -1288,7 +1288,7 @@ export default function Showcase() {
         <Section
           id="buttons"
           title="Button roles"
-          note="One gesture per role. 1 primary: white ink with a dry tail (only role that gets it). 2 secondary: an open grey loop, its gap pointing forward or back. 3 ghost: a tapered underline paints in on hover. 4 destructive: a seal with a broken corner. 5 outline: the four-stroke frame. 6 icon: a stone of wash; play is the white stone. 7 toggles: a soft wash block. 8 nav: a short upright mark. 9 tooltips, badges: wash blocks; keys: small seals. Press scales to 0.97 and darkens the ink."
+          note="One gesture per role, the same shape for the same action on every screen. 1 primary: white ink with a dry tail (only role that gets it; disabled it dims to grey). 2 secondary: a grey underline always under the label, white on hover, mirrored for back. 3 ghost: text only, a thinner underline paints in on hover. 4 destructive: a seal with a broken corner. 5 outline: the four-stroke frame. 6 icon: a stone of wash; play is the white stone. 7 toggles: a soft wash block. 8 nav: a short upright mark. 9 tooltips, badges: wash blocks; keys: small seals. Press scales to 0.97 and darkens the ink."
         >
           <Buttons />
         </Section>

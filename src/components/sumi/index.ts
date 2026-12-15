@@ -1,5 +1,4 @@
 export { BrushFrame, type BrushFrameProps } from './BrushFrame'
-export { BrushLoop, type BrushLoopProps } from './BrushLoop'
 export { BrushCheck, BrushCross, type BrushMarkProps } from './BrushMarks'
 export { BrushRule, type BrushRuleProps } from './BrushRule'
 export { BrushSeal, type BrushSealProps } from './BrushSeal'

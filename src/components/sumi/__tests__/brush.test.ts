@@ -13,7 +13,6 @@ import {
   seeded,
   stonePath,
   strokePath,
-  loopPath,
   sealPaths,
   swatchPath,
   washPath,
@@ -44,8 +43,6 @@ const BUILDERS: Record<string, Builder> = {
     swatchPath(box, seed, { overflowX: 6, overflowY: 3 }),
   ],
   wash: (box, seed) => [washPath(box, seed, { overflowX: 4, overflowY: 0 })],
-  loop: (box, seed) => [loopPath(box, seed)],
-  'loop, back': (box, seed) => [loopPath(box, seed, { reverse: true })],
   seal: (box, seed) => sealPaths(box, seed),
   enso: (box, seed) => [ensoPath(box, seed)],
   stone: (box, seed) => [stonePath(box, seed)],
@@ -86,12 +83,6 @@ const BOXES: Record<string, Box[]> = {
     { width: 40, height: 300 },
     { width: 300, height: 30 },
   ],
-  loop: [
-    { width: 140, height: 54 },
-    { width: 380, height: 54 },
-    { width: 60, height: 46 },
-  ],
-  'loop, back': [{ width: 140, height: 54 }],
   seal: [
     { width: 150, height: 54 },
     { width: 28, height: 28 },
@@ -282,25 +273,6 @@ describe('shapes', () => {
     expect(sweepOf(12)).toBeGreaterThan(0.9)
     expect(sweepOf(12)).toBeLessThan(0.97)
     expect(sweepOf(12)).toBeGreaterThan(sweepOf(96))
-  })
-
-  it('a secondary loop is one open stroke whose gap points forward or back', () => {
-    const box = { width: 160, height: 54 }
-    const ink = loopPath(box, 'loop')
-    expect(ink.d.match(/M/g)!.length).toBeGreaterThanOrEqual(1)
-    // the spine starts and ends near the middle of the right end, the gap between
-    const first = (spine: string) =>
-      spine.slice(1).split('L')[0].split(',').map(Number)
-    const last = (spine: string) =>
-      spine.split('L').at(-1)!.split(',').map(Number)
-    const [hx] = first(ink.spine)
-    const [tx] = last(ink.spine)
-    expect(hx).toBeGreaterThan(box.width * 0.8)
-    expect(tx).toBeGreaterThan(box.width * 0.8)
-    // reversed, the gap sits on the left
-    const back = loopPath(box, 'loop', { reverse: true })
-    expect(first(back.spine)[0]).toBeLessThan(box.width * 0.2)
-    expect(last(back.spine)[0]).toBeLessThan(box.width * 0.2)
   })
 
   it('a seal is four heavier strokes with one corner broken', () => {

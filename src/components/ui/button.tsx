@@ -4,7 +4,6 @@ import type { HTMLMotionProps } from 'motion/react'
 import { cn } from 'cn'
 import { Button as ButtonPrimitive } from '@animate-ui/react/primitives/buttons/button'
 import { BrushFrame } from '@/components/sumi/BrushFrame'
-import { BrushLoop } from '@/components/sumi/BrushLoop'
 import { BrushRule } from '@/components/sumi/BrushRule'
 import { BrushSeal } from '@/components/sumi/BrushSeal'
 import { InkSwatch } from '@/components/sumi/InkSwatch'
@@ -18,7 +17,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'text-primary-foreground',
+        // disabled, the primary keeps its stroke, only dimmed: grey ink, muted label
+        default:
+          'text-primary-foreground disabled:text-background/70 disabled:opacity-100 aria-disabled:text-background/70 aria-disabled:opacity-100',
         outline: 'text-foreground',
         secondary: 'text-foreground',
         ghost:
@@ -49,18 +50,19 @@ type Size = NonNullable<VariantProps<typeof buttonVariants>['size']>
 
 const ICON = new Set<Size>(['icon', 'icon-xs', 'icon-sm', 'icon-lg'])
 
-// One gesture per role, never shared between roles:
-// - default (primary: the view's main forward action): white ink, the dry-tailed
-//   stroke; only this role gets it. inkDir="back" paints it right to left.
-// - secondary (Back, Cancel, alternatives): an open grey loop round the label, its
-//   gap and dry end forward (on the left for inkDir="back"); lighter on hover, with
-//   a faint wash inside.
-// - ghost (Skip, Later, dismiss): nothing at rest, a short tapered underline that
-//   paints in left to right on hover and focus; as an icon button, a stone of wash.
+// One gesture per role, and the same action has the same shape on every screen:
+// - default (primary: Next, Start, turn the mic on): white ink, the dry-tailed
+//   stroke; only this role gets it. Disabled it keeps the stroke, dimmed to grey.
+//   inkDir="back" paints it right to left.
+// - secondary (Back, Cancel, alternatives): no outline, a short tapered grey
+//   underline always under the label; on hover it turns white and a faint wash
+//   appears. inkDir="back" mirrors it, its dry end on the left.
+// - ghost (Skip, Later, dismiss): text only at rest, a thinner underline paints in
+//   left to right on hover and focus; as an icon button, a stone of wash.
 // - destructive (Remove, Reset): a seal, a heavier square frame like a hanko stamp
 //   outline with one corner broken.
 // - outline (neutral choices): the four-stroke frame.
-// - link: the underline.
+// - link: the thinner underline, like ghost.
 // Pressing darkens the ink a touch while the button scales to 0.97.
 function ButtonInk({
   variant,
@@ -104,18 +106,28 @@ function ButtonInk({
           overflowX={overflowX}
           overflowY={overflowY}
           reverse={back}
-          className="text-foreground transition-colors duration-(--dur-micro) ease-(--ease-out-ui) group-hover/button:text-[#e6e6e6] group-active/button:text-[#d4d4d4]"
+          className="text-foreground transition-colors duration-(--dur-micro) ease-(--ease-out-ui) group-hover/button:text-[#e6e6e6] group-active/button:text-[#d4d4d4] group-disabled/button:text-subtle group-aria-disabled/button:text-subtle"
         />
       )
     case 'secondary':
+      // under the label, inset by the button's own padding; always there
       return (
         <>
-          <BrushLoop
-            seed={seed}
-            weight={small ? 1.6 : 1.9}
-            reverse={back}
-            className="text-subtle transition-colors duration-(--dur-state) ease-(--ease-out-ui) group-hover/button:text-muted-foreground group-focus-visible/button:text-muted-foreground group-active/button:text-foreground group-aria-expanded/button:text-muted-foreground"
-          />
+          <span
+            aria-hidden="true"
+            className={cn(
+              'pointer-events-none absolute bottom-[5px] h-2',
+              size === 'xs' ? 'inset-x-2' : small ? 'inset-x-3' : 'inset-x-4',
+              size === 'lg' && 'inset-x-5',
+              back && '-scale-x-100',
+            )}
+          >
+            <BrushRule
+              seed={seed}
+              weight={small ? 1.8 : 2.1}
+              className="text-subtle transition-colors duration-(--dur-state) ease-(--ease-out-ui) group-hover/button:text-foreground group-focus-visible/button:text-foreground group-active/button:text-foreground group-aria-expanded/button:text-foreground"
+            />
+          </span>
           {wash}
         </>
       )
@@ -155,11 +167,7 @@ function ButtonInk({
             size === 'lg' && 'inset-x-5',
           )}
         >
-          <BrushRule
-            seed={seed}
-            weight={variant === 'link' ? 1.4 : 1.7}
-            className="text-current"
-          />
+          <BrushRule seed={seed} weight={1.3} className="text-current" />
         </span>
       )
   }
