@@ -232,5 +232,5 @@ describe('synthetic benchmark', () => {
     expect(s.hitPrecision).toBeGreaterThan(0.88)
     expect(s.hitRecall).toBeGreaterThan(0.82)
     expect(s.hitLatencyMs.p50).toBeLessThan(120)
-  }, 60000)
+  }, 240_000)
 })

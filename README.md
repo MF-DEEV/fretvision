@@ -11,6 +11,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/MF-DEEV/fretvision/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/MF-DEEV/fretvision/ci.yml?branch=dev&style=flat-square&labelColor=111111&label=CI" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-111111?style=flat-square" alt="Licence: MIT"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/runs%20in-the%20browser-111111?style=flat-square&logo=googlechrome&logoColor=white" alt="Runs in the browser"></a>
   <a href="#status"><img src="https://img.shields.io/badge/status-work%20in%20progress-111111?style=flat-square" alt="Status: work in progress"></a>
@@ -211,7 +212,7 @@ bun run dev
 
 Songs are alphaTex files in `songs/public` (in git, with Romanza, a public-domain piece) and `songs/private` (gitignored, for transcriptions you cannot share). The song list comes from a dev-only Vite plugin (`tools/labeler-api.ts`), so for now the app runs from `bun run dev` only, and a production build has no songs. Importing Guitar Pro files or screenshots is not built yet.
 
-The dev server also has three tool pages, which are in Polish:
+The dev server also has three tool pages:
 
 - `/hand.html` shows the fretting-hand fingertips, the string and fret each one maps to, and timings.
 - `/audio.html` covers free listening, the note check, tuning calibration and wait mode on Romanza.
@@ -247,7 +248,7 @@ Run these from `ml/` unless noted:
 1. `uv sync` installs Python 3.12, Ultralytics, OpenCV and ONNX.
 2. `uv run python extract.py` turns each clip into a 1080p30 proxy and frames every 0.1 s (needs ffmpeg).
 3. `bun run label` (from the repo root) opens the labelling tool. Click four points on one seed frame per clip: where the nut and a fret meet both fretboard edges.
-4. `uv run python autolabel.py` tracks the neck through every clip and snaps each frame to the fret wires. Frames it is unsure about show up under "Do sprawdzenia" in the labelling tool, where Enter accepts a frame and dragging a point fixes it.
+4. `uv run python autolabel.py` tracks the neck through every clip and snaps each frame to the fret wires. Frames it is unsure about show up under "To review" in the labelling tool, where Enter accepts a frame and dragging a point fixes it.
 5. `uv run python export_yolo.py` builds the YOLO pose dataset in `ml/data/yolo`. The last 15% of every clip goes to validation.
 6. `uv run python train.py --imgsz 800 --epochs 35` trains from the COCO-pretrained `yolo26s-pose.pt` into `ml/runs/yolo26s-pose-800/`.
 7. `uv run python export_onnx.py runs/yolo26s-pose-800/weights/best.pt --imgsz 800` writes `public/models/fretboard.onnx` and `fretboard.json`. With `--check <frame>` it also compares the ONNX output with PyTorch.
@@ -298,6 +299,10 @@ Work in progress. The camera overlay, tracking, tab strip and practice clock, no
 
 - legato (hammer-ons, slides) has no pluck, so the note check does not detect it;
 - songs can only be added as alphaTex files.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to set up and send a change, and [SECURITY.md](SECURITY.md) how to report a vulnerability.
 
 ## Licence
 

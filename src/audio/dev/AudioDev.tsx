@@ -191,15 +191,15 @@ export default function AudioDev() {
 
   return (
     <main className="dev">
-      <h1>fretvision · sprawdzanie dźwięku</h1>
+      <h1>fretvision · sound check</h1>
 
       <section className="panel">
         <div className="row">
           {stream ? (
-            <button onClick={stop}>Zatrzymaj mikrofon</button>
+            <button onClick={stop}>Stop the microphone</button>
           ) : (
             <button onClick={start} data-testid="start-mic">
-              Włącz mikrofon
+              Start the microphone
             </button>
           )}
           <span className="muted mono" data-testid="status">
@@ -218,15 +218,15 @@ export default function AudioDev() {
 
       <section className="panel">
         <div className="row">
-          <span className="muted">Strój</span>
+          <span className="muted">Tuning</span>
           <select
             value={semitones}
             onChange={(e) => setSemitones(Number(e.target.value))}
-            aria-label="przesunięcie stroju w półtonach"
+            aria-label="tuning shift in semitones"
           >
             {[-2, -1, 0, 1, 2, 3, 4, 5, 6, 7].map((s) => (
               <option key={s} value={s}>
-                {s === 0 ? 'standard E' : `${s > 0 ? '+' : ''}${s} półt.`}
+                {s === 0 ? 'standard E' : `${s > 0 ? '+' : ''}${s} st`}
               </option>
             ))}
           </select>
@@ -236,22 +236,22 @@ export default function AudioDev() {
             min={-50}
             max={50}
             onChange={(e) => setCents(Number(e.target.value))}
-            aria-label="centy"
+            aria-label="cents"
             style={{ width: 80 }}
           />
-          <span className="muted">centów</span>
+          <span className="muted">cents</span>
           <button
             onClick={() => setCalibrating([null, null, null, null, null, null])}
           >
-            Kalibruj (puste struny)
+            Calibrate (open strings)
           </button>
           <span className="mono muted">
-            puste: {tuning.open.map(noteName).reverse().join(' ')}
+            open: {tuning.open.map(noteName).reverse().join(' ')}
           </span>
         </div>
         {calibrating && (
           <div className="row">
-            <strong>Zagraj pustą strunę {calibString}</strong>
+            <strong>Play open string {calibString}</strong>
             <span className="mono muted">
               {calibrating
                 .map((m, i) =>
@@ -259,7 +259,7 @@ export default function AudioDev() {
                 )
                 .join('  ')}
             </span>
-            <button onClick={() => setCalibrating(null)}>Anuluj</button>
+            <button onClick={() => setCalibrating(null)}>Cancel</button>
           </div>
         )}
       </section>
@@ -273,10 +273,10 @@ export default function AudioDev() {
               onClick={() => setMode(m)}
             >
               {m === 'listen'
-                ? 'Słuchaj'
+                ? 'Listen'
                 : m === 'check'
-                  ? 'Sprawdź nuty'
-                  : 'Czekaj na mnie'}
+                  ? 'Check notes'
+                  : 'Wait for me'}
             </button>
           ))}
         </div>
@@ -285,7 +285,7 @@ export default function AudioDev() {
             <input
               value={text}
               onChange={(e) => setText(e.target.value)}
-              aria-label="nuty: struna.próg"
+              aria-label="notes: string.fret"
               style={{ minWidth: 260 }}
             />
             {Object.entries(PRESETS).map(([name, notes]) => (
@@ -321,7 +321,7 @@ export default function AudioDev() {
                 >
                   {n.string}.{n.fret}{' '}
                   {noteName(tuning.open[n.string - 1] + n.fret)}
-                  {r?.covered ? ' (okt.)' : ''}
+                  {r?.covered ? ' (oct.)' : ''}
                 </span>
               )
             })}
@@ -335,7 +335,7 @@ export default function AudioDev() {
             <span className="muted mono">
               {last.latencyMs !== null ? `${last.latencyMs.toFixed(0)} ms` : ''}
               {last.extra.length
-                ? ` · obce: ${last.extra.map(noteName).join(' ')}`
+                ? ` · extra: ${last.extra.map(noteName).join(' ')}`
                 : ''}
             </span>
           </div>
@@ -345,14 +345,14 @@ export default function AudioDev() {
       <section className="panel">
         <div className="row mono muted">
           <span>
-            werdykty:{' '}
+            verdicts:{' '}
             {Object.entries(counts)
               .map(([k, v]) => `${k} ${v}`)
               .join(', ') || '-'}
           </span>
           <span>
-            opóźnienie p50 {lat.length ? lat[lat.length >> 1].toFixed(0) : '-'}{' '}
-            ms, p90{' '}
+            latency p50 {lat.length ? lat[lat.length >> 1].toFixed(0) : '-'} ms,
+            p90{' '}
             {lat.length ? lat[Math.floor(lat.length * 0.9)].toFixed(0) : '-'} ms
           </span>
         </div>

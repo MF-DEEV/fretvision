@@ -1,0 +1,24 @@
+name: Bug
+description: Something doesn't work the way the README says
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead. For a problem with finding the neck or the marks, a screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Browser and system
+      placeholder: Chrome 158 on macOS 26, M4 Pro
+    validations:
+      required: true
+  - type: input
+    id: gear
+    attributes:
+      label: Camera and guitar
+      description: If it matters
+      placeholder: iPhone through Continuity Camera, classical guitar

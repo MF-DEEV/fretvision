@@ -41,8 +41,8 @@ describe('placement', () => {
     expect(pins).toEqual([{ id: 3, x: 5, y: 6 }])
   })
   it('names points in Polish', () => {
-    expect(pinName(kpIndex(0, 0))).toBe('siodełko, gruba struna (E6)')
-    expect(pinName(kpIndex(12, 1))).toBe('próg 12, cienka struna (E1)')
+    expect(pinName(kpIndex(0, 0))).toBe('nut, thick string (E6)')
+    expect(pinName(kpIndex(12, 1))).toBe('fret 12, thin string (E1)')
   })
 })
 

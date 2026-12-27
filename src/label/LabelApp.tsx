@@ -128,10 +128,9 @@ export default function LabelApp() {
       .then((list) => {
         setClips(list)
         if (list.length) setClip((c) => c ?? list[0].clip)
-        else
-          setMessage('Brak klatek. Uruchom: cd ml && uv run python extract.py')
+        else setMessage('No frames. Run: cd ml && uv run python extract.py')
       })
-      .catch((e) => setMessage(`Nie mogę pobrać listy klipów: ${e}`))
+      .catch((e) => setMessage(`Can't load the clip list: ${e}`))
   }, [])
 
   useEffect(() => {
@@ -167,12 +166,12 @@ export default function LabelApp() {
         if (!cancelled)
           setEd(label ? editorFromLabel(label) : { ...EMPTY, loaded: true })
       })
-      .catch((e) => !cancelled && setMessage(`Błąd odczytu etykiety: ${e}`))
+      .catch((e) => !cancelled && setMessage(`Can't read the label: ${e}`))
 
     const image = new Image()
     image.decoding = 'async'
     image.onload = () => !cancelled && setImg(image)
-    image.onerror = () => !cancelled && setMessage('Nie mogę wczytać klatki')
+    image.onerror = () => !cancelled && setMessage("Can't load the frame")
     image.src = `/data/frames/${clip}/${frameName(clip, t)}.jpg`
     return () => {
       cancelled = true
@@ -286,7 +285,7 @@ export default function LabelApp() {
         })
         return true
       } catch (err) {
-        setMessage(`Nie zapisano: ${err}`)
+        setMessage(`Not saved: ${err}`)
         return false
       }
     },
@@ -347,8 +346,7 @@ export default function LabelApp() {
     const prev = [...frames]
       .reverse()
       .find((f) => f < t && summaries[f]?.status === 'labeled')
-    if (prev === undefined)
-      return setMessage('Brak wcześniejszej zaznaczonej klatki')
+    if (prev === undefined) return setMessage('No earlier labelled frame')
     const l = await api<FrameLabel>(`/api/clips/${clip}/labels/${prev}`)
     const pins = l.source === 'manual' ? l.pins : pinsFromPoints(l.points)
     edit((e) => ({
@@ -682,29 +680,29 @@ export default function LabelApp() {
   const keyTotal = info ? Math.ceil(info.count / KEY_EVERY) : 0
 
   let hint: string
-  if (ed.status === 'empty') hint = 'Oznaczona jako: brak gitary'
-  else if (ed.status === 'skip') hint = 'Oznaczona jako: pominięta'
-  else if (placing !== null) hint = `Kliknij: ${pinName(placing)}`
+  if (ed.status === 'empty') hint = 'Marked as: no guitar'
+  else if (ed.status === 'skip') hint = 'Marked as: skipped'
+  else if (placing !== null) hint = `Click: ${pinName(placing)}`
   else if (fit)
-    hint = `Dopasowanie: ${fit.rmsError.toFixed(1)} px błędu przypiętych punktów. Przeciągnij punkt, żeby poprawić.`
+    hint = `Fit: ${fit.rmsError.toFixed(1)} px error at the pinned points. Drag a point to correct it.`
   else if (shown.length)
     hint = ed.reviewed
-      ? 'Automatyczna, sprawdzona'
+      ? 'Automatic, checked'
       : ed.quality === null
         ? ed.source === 'auto'
-          ? 'Automatyczna, niepewna (siodełko zasłonięte albo gryf poza kadrem). Enter = dobra, przeciągnij punkt = popraw.'
-          : 'Automatyczna, liczona tylko z jednej strony. Enter = dobra, przeciągnij punkt = popraw.'
+          ? 'Automatic, unsure (the nut is covered or the neck leaves the frame). Enter = accept, drag a point = correct.'
+          : 'Automatic, tracked from one side only. Enter = accept, drag a point = correct.'
         : ed.source === 'auto'
-          ? `Automatyczna, dociągnięta do progów (błąd ${ed.quality.toFixed(2)} px).`
-          : `Automatyczna, rozjazd ${ed.quality.toFixed(1)} px. Enter = dobra, przeciągnij punkt = popraw.`
+          ? `Automatic, snapped to the frets (error ${ed.quality.toFixed(2)} px).`
+          : `Automatic, ${ed.quality.toFixed(1)} px apart. Enter = accept, drag a point = correct.`
   else hint = ''
 
   return (
     <div className="lab">
       <header className="lab-bar">
-        <span className="brand">fretvision · zaznaczanie</span>
+        <span className="brand">fretvision · labelling</span>
         <label className="field">
-          <span>Klip</span>
+          <span>Clip</span>
           <select
             value={clip ?? ''}
             onChange={(e) => void changeClip(e.target.value)}
@@ -716,12 +714,12 @@ export default function LabelApp() {
             ))}
           </select>
         </label>
-        <div className="seg" role="group" aria-label="Które klatki">
+        <div className="seg" role="group" aria-label="Which frames">
           {(
             [
-              ['key', 'Kluczowe'],
-              ['review', 'Do sprawdzenia'],
-              ['all', 'Wszystkie'],
+              ['key', 'Key frames'],
+              ['review', 'To review'],
+              ['all', 'All'],
             ] as const
           ).map(([f, name]) => (
             <button
@@ -735,7 +733,7 @@ export default function LabelApp() {
           ))}
         </div>
         <label className="field">
-          <span>Od</span>
+          <span>From</span>
           <select
             value={nearFret}
             onChange={(e) => setNearFret(Number(e.target.value))}
@@ -748,7 +746,7 @@ export default function LabelApp() {
           </select>
         </label>
         <label className="field">
-          <span>do</span>
+          <span>to</span>
           <select
             value={farFret}
             onChange={(e) => setFarFret(Number(e.target.value))}
@@ -764,19 +762,19 @@ export default function LabelApp() {
           </select>
         </label>
         <span className="progress" data-testid="progress">
-          Kluczowe: {keyDone}/{keyTotal}
+          Key frames: {keyDone}/{keyTotal}
         </span>
         <button
           type="button"
           className="ghost"
           onClick={() => setHelp((h) => !h)}
         >
-          Skróty
+          Shortcuts
         </button>
       </header>
 
       <aside className="lab-list" ref={listRef}>
-        {frames.length === 0 && <p className="empty">Nic tu nie ma</p>}
+        {frames.length === 0 && <p className="empty">Nothing here</p>}
         {frames.map((f) => (
           <button
             key={f}
@@ -801,44 +799,44 @@ export default function LabelApp() {
           onPointerLeave={() => setPointer(null)}
           data-testid="label-canvas"
         />
-        {!img && <p className="lab-notice">Ładuję klatkę…</p>}
+        {!img && <p className="lab-notice">Loading the frame…</p>}
         {help && (
-          <div className="lab-help" role="dialog" aria-label="Skróty">
-            <h2>Jak zaznaczać</h2>
+          <div className="lab-help" role="dialog" aria-label="Shortcuts">
+            <h2>How to label</h2>
             <p>
-              Kliknij 4 punkty tam, gdzie siodełko i wybrany próg stykają się z
-              krawędzią podstrunnicy: najpierw po stronie grubej struny, potem
-              cienkiej. Reszta progów dopasuje się sama. Przeciągnij dowolny
-              punkt, żeby go poprawić (zostanie przypięty).
+              Click 4 points where the nut and the chosen fret meet the edges of
+              the fretboard: first on the thick string's side, then on the thin
+              string's. The other frets fit themselves. Drag any point to
+              correct it (it stays pinned).
             </p>
             <dl>
               <dt>Enter / →</dt>
-              <dd>zapisz i dalej</dd>
+              <dd>save and go on</dd>
               <dt>←</dt>
-              <dd>poprzednia</dd>
+              <dd>previous</dd>
               <dt>C</dt>
-              <dd>skopiuj punkty z poprzedniej zaznaczonej</dd>
+              <dd>copy the points from the last labelled frame</dd>
               <dt>Z / Backspace</dt>
-              <dd>cofnij</dd>
+              <dd>undo</dd>
               <dt>R</dt>
-              <dd>wyczyść klatkę</dd>
+              <dd>clear the frame</dd>
               <dt>E</dt>
-              <dd>brak gitary w kadrze</dd>
+              <dd>no guitar in the frame</dd>
               <dt>X</dt>
-              <dd>pomiń (rozmazana, nie da się)</dd>
-              <dt>Alt + klik</dt>
-              <dd>odepnij punkt</dd>
+              <dd>skip (too blurred to label)</dd>
+              <dt>Alt + click</dt>
+              <dd>unpin a point</dd>
               <dt>[ ]</dt>
-              <dd>zmień dalszy próg</dd>
+              <dd>change the far fret</dd>
               <dt>V</dt>
-              <dd>pokaż / ukryj nakładkę</dd>
+              <dd>show / hide the overlay</dd>
             </dl>
             <button
               type="button"
               className="ghost"
               onClick={() => setHelp(false)}
             >
-              Zamknij
+              Close
             </button>
           </div>
         )}
@@ -846,8 +844,8 @@ export default function LabelApp() {
 
       <footer className="lab-status">
         <span>
-          {info ? `${(t / info.fps).toFixed(1)} s · klatka ${t}` : ''}
-          {ed.dirty ? ' · niezapisane' : ''}
+          {info ? `${(t / info.fps).toFixed(1)} s · frame ${t}` : ''}
+          {ed.dirty ? ' · not saved' : ''}
         </span>
         <span className="hint" data-testid="hint">
           {hint}

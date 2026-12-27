@@ -1,8 +1,8 @@
 {
   "name": "fretvision",
   "short_name": "fretvision",
-  "description": "Nauka gitary przed kamerą: palce na obrazie gryfu, tabulatura i sprawdzanie nut z mikrofonu.",
-  "lang": "pl",
+  "description": "Learn guitar in front of a camera: fingers on the picture of the neck, a tab, and a note check through the microphone.",
+  "lang": "en",
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",

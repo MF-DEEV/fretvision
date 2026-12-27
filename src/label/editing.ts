@@ -82,11 +82,10 @@ export function fitPins(pins: Pin[], spec: NeckSpec = CLASSICAL) {
   return fitNeck(pins, spec)
 }
 
-export const fretLabel = (fret: number) =>
-  fret === 0 ? 'siodełko' : `próg ${fret}`
+export const fretLabel = (fret: number) => (fret === 0 ? 'nut' : `fret ${fret}`)
 
 export function pinName(id: number): string {
   const fret = Math.floor(id / 2)
-  const side = id % 2 === 0 ? 'gruba struna (E6)' : 'cienka struna (E1)'
+  const side = id % 2 === 0 ? 'thick string (E6)' : 'thin string (E1)'
   return `${fretLabel(fret)}, ${side}`
 }

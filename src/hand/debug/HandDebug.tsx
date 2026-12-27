@@ -1,4 +1,4 @@
-// Dev page for F6: neck tracking + fretting-hand fingertips + finger verdicts, with
+// Dev page: neck tracking + fretting-hand fingertips + finger verdicts, with
 // timing numbers for the main thread, the neck tracker and the hand landmarker
 import { useEffect, useRef, useState } from 'react'
 import { useCamera } from '../../media/useCamera'
@@ -32,9 +32,9 @@ const HANDS = params.get('hands')
 const WHERE = HANDS === 'main' ? 'main' : 'worker'
 const HANDS_ON = HANDS !== 'off'
 const PHASE_TEXT: Record<string, string> = {
-  searching: 'szukam',
-  locked: 'złapany',
-  unsure: 'niepewny',
+  searching: 'searching',
+  locked: 'locked',
+  unsure: 'unsure',
 }
 
 export type HandStats = {
@@ -62,9 +62,9 @@ declare global {
 }
 
 const VERDICT_TEXT: Record<NoteCheck['verdict'], string> = {
-  correct: 'dobrze',
-  'wrong-place': 'źle',
-  missing: 'brak',
+  correct: 'correct',
+  'wrong-place': 'wrong place',
+  missing: 'missing',
 }
 
 export default function HandDebug() {
@@ -196,9 +196,9 @@ export default function HandDebug() {
   return (
     <div className="hd">
       <header className="hd-bar">
-        <strong>ręka · F6</strong>
+        <strong>hand</strong>
         <label>
-          Kamera{' '}
+          Camera{' '}
           <select
             value={activeId ?? ''}
             onChange={(e) => selectCamera(e.target.value)}
@@ -211,7 +211,7 @@ export default function HandDebug() {
           </select>
         </label>
         <label>
-          Chwyt{' '}
+          Chord{' '}
           <select
             value={chord}
             onChange={(e) => setChord(e.target.value)}
@@ -223,13 +223,13 @@ export default function HandDebug() {
           </select>
         </label>
         <label>
-          Ręka na gryfie{' '}
+          Fretting hand{' '}
           <select
             value={fretHand}
             onChange={(e) => setFretHand(e.target.value as 'Left' | 'Right')}
           >
-            <option value="Left">lewa</option>
-            <option value="Right">prawa</option>
+            <option value="Left">left</option>
+            <option value="Right">right</option>
           </select>
         </label>
         <button
@@ -237,9 +237,9 @@ export default function HandDebug() {
           aria-pressed={mirror}
           onClick={() => setMirror((m) => !m)}
         >
-          Lustro {mirror ? 'wł.' : 'wył.'}
+          Mirror {mirror ? 'on' : 'off'}
         </button>
-        <span className="hd-mode">tryb: {HANDS_ON ? WHERE : 'bez ręki'}</span>
+        <span className="hd-mode">mode: {HANDS_ON ? WHERE : 'no hand'}</span>
       </header>
 
       <main className="hd-main">
@@ -250,38 +250,38 @@ export default function HandDebug() {
         </div>
         <aside className="hd-side">
           <dl>
-            <dt>Gryf</dt>
+            <dt>Neck</dt>
             <dd data-testid="phase">
               {stats ? (PHASE_TEXT[stats.phase] ?? stats.phase) : '-'}
             </dd>
-            <dt>Gryf / s</dt>
+            <dt>Neck / s</dt>
             <dd data-testid="neck-hz">{stats?.neckHz ?? '-'}</dd>
-            <dt>Ręka</dt>
+            <dt>Hand</dt>
             <dd data-testid="hand">
               {stats?.delegate ?? '-'}
               {stats?.handMs != null ? ` ${stats.handMs} ms` : ''}
             </dd>
-            <dt>Ręka / s</dt>
+            <dt>Hand / s</dt>
             <dd data-testid="hand-hz">{stats?.handHz ?? '-'}</dd>
-            <dt>Klatka UI</dt>
+            <dt>UI frame</dt>
             <dd data-testid="ui">
               {stats
-                ? `śr. ${stats.ui.meanMs} · p95 ${stats.ui.p95Ms} · maks. ${stats.ui.maxMs} ms`
+                ? `mean ${stats.ui.meanMs} · p95 ${stats.ui.p95Ms} · max ${stats.ui.maxMs} ms`
                 : '-'}
             </dd>
           </dl>
-          <h2>Palce</h2>
+          <h2>Fingers</h2>
           <ul data-testid="tips">
             {stats?.tips.map((t) => (
               <li key={t.finger}>
                 {t.finger}:{' '}
                 {t.onBoard
-                  ? `struna ${t.string}, próg ${t.fret}`
-                  : 'poza gryfem'}
+                  ? `string ${t.string}, fret ${t.fret}`
+                  : 'off the neck'}
               </li>
             ))}
           </ul>
-          <h2>Chwyt {chord}</h2>
+          <h2>Chord {chord}</h2>
           <ul data-testid="checks">
             {stats?.checks.map((c) => (
               <li key={c.note}>
