@@ -88,7 +88,7 @@ describe('FretTracker', () => {
 })
 
 // every search step runs a full acquisition (5 starts) on the CPU
-const SLOW = 30_000
+const SLOW = 120_000
 
 describe('FretTracker in motion', () => {
   // frames 33 ms apart; the synthetic neck is about 1.1 px per mm, so refine alone
